@@ -1,4 +1,3 @@
-import { PersonalizedSections } from "@/components/home/PersonalizedSections";
 import { HeroBanner, type HeroSlide } from "@/components/media/HeroBanner";
 import { MediaCarousel } from "@/components/media/MediaCarousel";
 import { EmptyState, SetupNotice } from "@/components/ui/States";
@@ -476,8 +475,6 @@ export default async function HomePage() {
         items={feeds.sections.trendingTvShows}
         seeAllHref={`/tv?genre=${encodeURIComponent(TV_SHOW_GENRE_PARAM)}&releaseDateGte=${MIN_HOMEPAGE_MOVIE_DATE}&releaseDateLte=${feeds.todayIso}&sortBy=popularity.desc`}
       />
-
-      <PersonalizedSections />
     </div>
   );
 }

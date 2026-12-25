@@ -8,6 +8,7 @@ import { SetupNotice } from "@/components/ui/States";
 import { LibraryActionButtons } from "@/components/media/LibraryActionButtons";
 import { MediaCarousel } from "@/components/media/MediaCarousel";
 import { CastGrid } from "@/features/details/CastGrid";
+import { ScrollToTopOnMount } from "@/components/layout/ScrollToTopOnMount";
 import { InlineTrailerSection } from "@/features/details/InlineTrailerSection";
 import { TitleActions } from "@/features/details/TitleActions";
 import { HistoryTracker } from "@/features/library/HistoryTracker";
@@ -96,6 +97,7 @@ export default async function TvDetailPage({
 
     return (
       <div className="space-y-9 sm:space-y-10">
+        <ScrollToTopOnMount />
         <HistoryTracker media={summary} />
 
         {/* 1. Hero / Poster & Primary Series Info */}
@@ -213,7 +215,15 @@ export default async function TvDetailPage({
           posterBackdropUrl={backdropUrl}
         />
 
-        {/* 3. Series Information */}
+        {/* 3. WATCH NOW & DOWNLOAD SERIES (Immediately after Trailer) */}
+        <TitleActions
+          title={entry.title}
+          mediaType="tv"
+          watchNowUrl={entry.watchNowUrl}
+          downloadUrl={entry.downloadUrl}
+        />
+
+        {/* 4. Series Information */}
         <section className="rounded-2xl border border-border bg-surface p-5 sm:p-6">
           <h2 className="mb-4 font-display text-lg font-bold text-text">Series Information</h2>
           <dl className="grid grid-cols-2 gap-4 text-sm sm:grid-cols-3">
@@ -235,14 +245,6 @@ export default async function TvDetailPage({
             </div>
           </dl>
         </section>
-
-        {/* 4. WATCH NOW & DOWNLOAD SERIES (Strictly below trailer & metadata) */}
-        <TitleActions
-          title={entry.title}
-          mediaType="tv"
-          watchNowUrl={entry.watchNowUrl}
-          downloadUrl={entry.downloadUrl}
-        />
       </div>
     );
   }
@@ -289,6 +291,7 @@ export default async function TvDetailPage({
 
   return (
     <div className="space-y-9 sm:space-y-10">
+      <ScrollToTopOnMount />
       <HistoryTracker media={show} />
 
       {/* 1. Hero / Poster & Primary Series Info (No Watch/Download buttons at top) */}
@@ -416,7 +419,15 @@ export default async function TvDetailPage({
         posterBackdropUrl={backdropUrl}
       />
 
-      {/* 3. Series Information & Relevant Metadata */}
+      {/* 3. WATCH NOW & DOWNLOAD SERIES (Immediately after Trailer) */}
+      <TitleActions
+        title={show.title}
+        mediaType="tv"
+        watchNowUrl={override?.watchNowUrl ?? null}
+        downloadUrl={override?.downloadUrl ?? null}
+      />
+
+      {/* 4. Full Series Information & Crew */}
       <section className="rounded-2xl border border-border bg-surface p-5 sm:p-6">
         <h2 className="mb-4 font-display text-lg font-bold text-text">Series Information</h2>
         <dl className="grid grid-cols-2 gap-4 text-sm sm:grid-cols-3 lg:grid-cols-6">
@@ -467,14 +478,6 @@ export default async function TvDetailPage({
           </div>
         ) : null}
       </section>
-
-      {/* 4. WATCH NOW & DOWNLOAD SERIES (Strictly below trailer & metadata) */}
-      <TitleActions
-        title={show.title}
-        mediaType="tv"
-        watchNowUrl={override?.watchNowUrl ?? null}
-        downloadUrl={override?.downloadUrl ?? null}
-      />
 
       {/* Seasons Browser */}
       {show.seasons.length > 0 ? (

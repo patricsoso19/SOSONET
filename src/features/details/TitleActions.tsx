@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { CheckCircle2, Clock, Download, PlayCircle } from "lucide-react";
+import { useI18n } from "@/features/i18n/I18nContext";
 import { isSafeExternalUrl } from "@/lib/security";
 
 export function TitleActions({
@@ -15,11 +16,12 @@ export function TitleActions({
   watchNowUrl: string | null;
   downloadUrl: string | null;
 }) {
+  const { t } = useI18n();
   const [downloadNotice, setDownloadNotice] = useState(false);
 
   const safeWatch = watchNowUrl && isSafeExternalUrl(watchNowUrl) ? watchNowUrl : null;
   const safeDownload = downloadUrl && isSafeExternalUrl(downloadUrl) ? downloadUrl : null;
-  const downloadLabel = mediaType === "movie" ? "Download Movie" : "Download Series";
+  const downloadLabel = mediaType === "movie" ? t.downloadMovie : t.downloadSeries;
 
   return (
     <section
@@ -29,12 +31,10 @@ export function TitleActions({
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="space-y-1">
           <h2 className="font-display text-lg font-bold uppercase tracking-tight text-text sm:text-xl">
-            Watch &amp; Download
+            {t.watchAndDownload}
           </h2>
           <p className="text-xs text-text-muted sm:text-sm">
-            {safeWatch || safeDownload
-              ? `Verified playback and download options for "${title}".`
-              : "Verified streaming and download links are not available yet. Check back soon."}
+            {safeWatch || safeDownload ? t.verifiedLinksDesc : t.noVerifiedLinksDesc}
           </p>
         </div>
 
@@ -47,7 +47,7 @@ export function TitleActions({
               className="inline-flex h-12 items-center gap-2 rounded-xl bg-accent px-6 text-sm font-bold uppercase tracking-wide text-accent-contrast shadow-md transition-colors hover:bg-accent-hover"
             >
               <PlayCircle className="h-5 w-5" aria-hidden="true" />
-              Watch Now
+              {t.watchNow}
             </a>
           ) : (
             <span
@@ -55,7 +55,7 @@ export function TitleActions({
               className="inline-flex h-12 items-center gap-2 rounded-xl border border-border bg-surface-elevated px-5 text-xs font-bold uppercase tracking-wider text-text-muted"
             >
               <Clock className="h-4 w-4 text-accent" aria-hidden="true" />
-              Watch Now · Coming Soon
+              {t.watchNow} · {t.comingSoon}
             </span>
           )}
 
@@ -79,7 +79,7 @@ export function TitleActions({
               className="inline-flex h-12 items-center gap-2 rounded-xl border border-border bg-surface-elevated px-5 text-xs font-bold uppercase tracking-wider text-text-muted"
             >
               <Clock className="h-4 w-4 text-accent" aria-hidden="true" />
-              {downloadLabel} · Coming Soon
+              {downloadLabel} · {t.comingSoon}
             </span>
           )}
         </div>
@@ -91,7 +91,7 @@ export function TitleActions({
           className="mt-4 inline-flex items-center gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 text-xs font-medium text-emerald-500"
         >
           <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>Starting verified download for &ldquo;{title}&rdquo;...</span>
+          <span>{t.downloadStarting}</span>
         </div>
       ) : null}
     </section>

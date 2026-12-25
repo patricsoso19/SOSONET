@@ -8,6 +8,7 @@ import { SetupNotice } from "@/components/ui/States";
 import { LibraryActionButtons } from "@/components/media/LibraryActionButtons";
 import { MediaCarousel } from "@/components/media/MediaCarousel";
 import { CastGrid } from "@/features/details/CastGrid";
+import { ScrollToTopOnMount } from "@/components/layout/ScrollToTopOnMount";
 import { InlineTrailerSection } from "@/features/details/InlineTrailerSection";
 import { TitleActions } from "@/features/details/TitleActions";
 import { HistoryTracker } from "@/features/library/HistoryTracker";
@@ -99,6 +100,7 @@ export default async function MovieDetailPage({
 
     return (
       <div className="space-y-9 sm:space-y-10">
+        <ScrollToTopOnMount />
         <HistoryTracker media={summary} />
 
         {/* 1. Hero / Poster & Primary Movie Info */}
@@ -209,7 +211,15 @@ export default async function MovieDetailPage({
           posterBackdropUrl={backdropUrl}
         />
 
-        {/* 3. Movie Information */}
+        {/* 3. WATCH NOW & DOWNLOAD MOVIE (Immediately after Trailer) */}
+        <TitleActions
+          title={entry.title}
+          mediaType="movie"
+          watchNowUrl={entry.watchNowUrl}
+          downloadUrl={entry.downloadUrl}
+        />
+
+        {/* 4. Full Movie Information */}
         <section className="rounded-2xl border border-border bg-surface p-5 sm:p-6">
           <h2 className="mb-4 font-display text-lg font-bold text-text">Movie Information</h2>
           <dl className="grid grid-cols-2 gap-4 text-sm sm:grid-cols-3">
@@ -231,14 +241,6 @@ export default async function MovieDetailPage({
             </div>
           </dl>
         </section>
-
-        {/* 4. WATCH NOW & DOWNLOAD MOVIE (Strictly below trailer & metadata) */}
-        <TitleActions
-          title={entry.title}
-          mediaType="movie"
-          watchNowUrl={entry.watchNowUrl}
-          downloadUrl={entry.downloadUrl}
-        />
       </div>
     );
   }
@@ -279,8 +281,32 @@ export default async function MovieDetailPage({
       ? [override.productionCountry]
       : movie.productionCountries;
 
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@type": "Movie",
+    name: movie.title,
+    description: overview || undefined,
+    image: posterUrl,
+    datePublished: movie.releaseDate || undefined,
+    genre: movie.genres.map((g) => g.name),
+    aggregateRating:
+      movie.voteCount > 0
+        ? {
+            "@type": "AggregateRating",
+            ratingValue: movie.rating.toFixed(1),
+            bestRating: "10",
+            ratingCount: movie.voteCount,
+          }
+        : undefined,
+  };
+
   return (
     <div className="space-y-9 sm:space-y-10">
+      <ScrollToTopOnMount />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+      />
       <HistoryTracker media={movie} />
 
       {/* 1. Hero / Poster & Primary Movie Info (No Watch/Download buttons at top) */}
@@ -397,7 +423,15 @@ export default async function MovieDetailPage({
         posterBackdropUrl={backdropUrl}
       />
 
-      {/* 3. Movie Information & Relevant Metadata */}
+      {/* 3. WATCH NOW & DOWNLOAD MOVIE (Immediately after Trailer) */}
+      <TitleActions
+        title={movie.title}
+        mediaType="movie"
+        watchNowUrl={override?.watchNowUrl ?? null}
+        downloadUrl={override?.downloadUrl ?? null}
+      />
+
+      {/* 4. Full Movie Information & Crew */}
       <section className="rounded-2xl border border-border bg-surface p-5 sm:p-6">
         <h2 className="mb-4 font-display text-lg font-bold text-text">Movie Information</h2>
         <dl className="grid grid-cols-2 gap-4 text-sm sm:grid-cols-3 lg:grid-cols-6">
@@ -449,13 +483,7 @@ export default async function MovieDetailPage({
         ) : null}
       </section>
 
-      {/* 4. WATCH NOW & DOWNLOAD MOVIE (Strictly below trailer & metadata) */}
-      <TitleActions
-        title={movie.title}
-        mediaType="movie"
-        watchNowUrl={override?.watchNowUrl ?? null}
-        downloadUrl={override?.downloadUrl ?? null}
-      />
+      <CastGrid title="Top Cast" people={movie.cast} />
 
       {movie.collection ? (
         <Link
@@ -475,12 +503,13 @@ export default async function MovieDetailPage({
         </Link>
       ) : null}
 
-      <CastGrid title="Top Cast" people={movie.cast} />
+      {movie.similar.length > 0 ? (
+        <MediaCarousel title="Similar Movies" items={movie.similar} />
+      ) : null}
 
-      <MediaCarousel
-        title="Recommendations"
-        items={movie.recommendations.length > 0 ? movie.recommendations : movie.similar}
-      />
+      {movie.recommendations.length > 0 ? (
+        <MediaCarousel title="Recommended For You" items={movie.recommendations} />
+      ) : null}
     </div>
   );
 }

@@ -6,10 +6,12 @@ import { useRouter } from "next/navigation";
 import { AlertCircle, CheckCircle2, Loader2 } from "lucide-react";
 import { AuthCardShell, OAuthProviderButtons } from "@/components/auth/AuthCardShell";
 import { useAuth } from "@/features/auth/AuthContext";
+import { useI18n } from "@/features/i18n/I18nContext";
 
 export default function RegisterPage() {
   const router = useRouter();
   const { refreshSession } = useAuth();
+  const { t } = useI18n();
 
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
@@ -55,13 +57,13 @@ export default function RegisterPage() {
 
   return (
     <AuthCardShell
-      title="Create your SosoNet account"
-      subtitle="Save watchlists, track progress, and personalize your movie & series discovery."
+      title={t.createAccountTitle}
+      subtitle={t.createAccountSubtitle}
       footer={
         <span>
-          Already have an account?{" "}
+          {t.alreadyHaveAccount}{" "}
           <Link href="/account/login" className="font-semibold text-accent hover:text-accent-hover">
-            Sign In
+            {t.signIn}
           </Link>
         </span>
       }
@@ -72,7 +74,7 @@ export default function RegisterPage() {
         <div className="relative flex items-center py-1">
           <div className="flex-1 border-t border-border" />
           <span className="px-3 text-xs font-medium uppercase tracking-wider text-text-muted">
-            or email
+            {t.orEmail}
           </span>
           <div className="flex-1 border-t border-border" />
         </div>
@@ -100,7 +102,7 @@ export default function RegisterPage() {
 
           <div className="space-y-1">
             <label htmlFor="reg-name" className="block text-xs font-semibold text-text">
-              Full name
+              {t.fullName}
             </label>
             <input
               id="reg-name"
@@ -109,14 +111,14 @@ export default function RegisterPage() {
               autoComplete="name"
               value={fullName}
               onChange={(e) => setFullName(e.target.value)}
-              placeholder="Your full name"
+              placeholder={t.fullName}
               className="h-11 w-full rounded-xl border border-border bg-bg px-3.5 text-sm text-text placeholder:text-text-muted focus:border-accent focus:outline-none"
             />
           </div>
 
           <div className="space-y-1">
             <label htmlFor="reg-email" className="block text-xs font-semibold text-text">
-              Email address
+              {t.emailAddress}
             </label>
             <input
               id="reg-email"
@@ -132,7 +134,7 @@ export default function RegisterPage() {
 
           <div className="space-y-1">
             <label htmlFor="reg-password" className="block text-xs font-semibold text-text">
-              Password
+              {t.password}
             </label>
             <input
               id="reg-password"
@@ -149,7 +151,7 @@ export default function RegisterPage() {
 
           <div className="space-y-1">
             <label htmlFor="reg-confirm" className="block text-xs font-semibold text-text">
-              Confirm password
+              {t.confirmPassword}
             </label>
             <input
               id="reg-confirm"
@@ -159,7 +161,7 @@ export default function RegisterPage() {
               autoComplete="new-password"
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
-              placeholder="Re-enter your password"
+              placeholder={t.confirmPassword}
               className="h-11 w-full rounded-xl border border-border bg-bg px-3.5 text-sm text-text placeholder:text-text-muted focus:border-accent focus:outline-none"
             />
           </div>
@@ -170,7 +172,7 @@ export default function RegisterPage() {
             className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-accent text-sm font-bold text-accent-contrast shadow-sm transition-colors hover:bg-accent-hover disabled:opacity-60 cursor-pointer"
           >
             {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-            <span>{loading ? "Creating account..." : "Create Account"}</span>
+            <span>{loading ? "..." : t.createAccount}</span>
           </button>
         </form>
       </div>

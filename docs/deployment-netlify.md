@@ -1,0 +1,49 @@
+# SosoNet — Netlify Production Configuration Checklist
+
+## Required Environment Variables (Set in Netlify Dashboard → Site settings → Environment variables)
+
+### Core Catalog (Required)
+- `TMDB_READ_ACCESS_TOKEN` (recommended v4 token) or `TMDB_API_KEY` (v3 key)
+- `NEXT_PUBLIC_SITE_URL` (e.g. `https://your-sosonet-domain.netlify.app`)
+- `NEXT_PUBLIC_DEFAULT_REGION` (default: `US`)
+- `NEXT_PUBLIC_DEFAULT_LANGUAGE` (default: `en-US`)
+
+### Authentication & Persistent Storage (Required for permanent production data)
+- `AUTH_SECRET` — strong random secret (32+ characters)
+- `DATABASE_URL` — PostgreSQL / Supabase / Neon connection string (apply `docs/database/schema.sql`)
+
+> Note: Without `DATABASE_URL`, local development uses JSON files in `./data`. On Netlify serverless functions, local filesystem writes are **ephemeral** and must not be relied on for permanent production accounts, likes, comments, or saved Reels.
+
+### SosoNet AI Assistant (Optional — falls back to honest catalog assistant mode if unset)
+- `GEMINI_API_KEY` (and optional `GEMINI_MODEL=gemini-2.5-flash`)
+- OR `OPENAI_API_KEY` (and optional `OPENAI_MODEL=gpt-4o-mini`)
+
+### Optional OAuth, Email & SMS Providers
+- Email (Resend): `RESEND_API_KEY`, `EMAIL_FROM`
+- Google Sign-In: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`
+- Sign in with Apple: `APPLE_CLIENT_ID`, `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY`
+- Phone OTP (choose one): `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM_NUMBER` OR `AFRICASTALKING_API_KEY`, `AFRICASTALKING_USERNAME`
+
+### Admin Panel & Reels Discovery Engine (Optional / Required for automated Reels)
+- `ADMIN_PASSWORD` (6+ chars) — protects `/admin/reels` and all `/api/admin/**` routes
+- `ADMIN_SESSION_SECRET` (16+ chars) — HMAC signing secret for admin session cookie
+- `CRON_SECRET` (16+ chars) — Bearer token required for scheduled `POST /api/admin/reels/discover`
+- `YOUTUBE_API_KEY` — YouTube Data API v3 (embed-only `youtube-nocookie.com` short scenes)
+- `LICENSED_VIDEO_FEED_URL` / `LICENSED_VIDEO_FEED_TOKEN` — optional partner-licensed HTTPS JSON feed
+- `TIKTOK_CLIENT_KEY` / `TIKTOK_CLIENT_SECRET` — approved TikTok Developer API (embeds work manually)
+- `INSTAGRAM_GRAPH_ACCESS_TOKEN` / `INSTAGRAM_IG_USER_ID` — authorized Instagram business/creator accounts
+- `FACEBOOK_PAGE_ACCESS_TOKEN` / `FACEBOOK_PAGE_ID` — authorized Facebook Pages
+
+### Scheduled Discovery Setup (External Cron / Netlify Scheduled Function / GitHub Actions)
+Automated discovery is **NOT** executed on visitor requests and is **NOT** active until `CRON_SECRET`, source credentials, and durable storage (`DATABASE_URL` + driver) are configured:
+```bash
+curl -X POST https://your-sosonet-domain.netlify.app/api/admin/reels/discover \
+  -H "Authorization: Bearer $CRON_SECRET" \
+  -H "Content-Type: application/json" \
+  -d '{"query":"iconic movie scene","genreFilter":"all","platforms":["youtube_shorts_api"],"autoPublishEnabled":false,"maxResultsPerPlatform":8}'
+```
+
+## Build & Runtime Settings
+- Build command: `npm run build`
+- Node version: `22` (matches `.github/workflows/ci.yml`)
+- Framework preset: Next.js (handled automatically by Netlify OpenNext / Next.js Runtime)

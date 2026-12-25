@@ -4,6 +4,7 @@ import { Bookmark, CheckCircle2, Clock, Heart, PlayCircle, Settings, ShieldAlert
 import { MediaCarousel } from "@/components/media/MediaCarousel";
 import { getServerSessionUser } from "@/lib/auth/session";
 import { toPublicUserProfile, type UserMediaEntry } from "@/lib/auth/types";
+import { getUserSavedReels } from "@/lib/reels/store";
 import type { MediaSummary } from "@/lib/media-provider/types";
 
 export const dynamic = "force-dynamic";
@@ -35,6 +36,7 @@ export default async function AccountProfilePage() {
   }
 
   const profile = toPublicUserProfile(user);
+  const savedReels = await getUserSavedReels(user.id);
   const continueWatching = user.history.filter(
     (item) => !item.completed && (item.progressPercent ?? 0) > 0 && (item.progressPercent ?? 0) < 95,
   );
@@ -138,6 +140,32 @@ export default async function AccountProfilePage() {
           title="My Watchlist"
           items={user.watchlist.slice(0, 14).map(entryToSummary)}
           seeAllHref="/library"
+        />
+      ) : null}
+
+      {savedReels.length > 0 ? (
+        <MediaCarousel
+          title="Saved Reels"
+          subtitle="Short vertical videos you bookmarked from SosoNet Reels"
+          items={savedReels.map((r, idx) => ({
+            id: r.movieId > 0 ? r.movieId : 900_000_000 + idx,
+            mediaType: r.mediaType,
+            title: r.title,
+            originalTitle: r.title,
+            overview: "",
+            posterPath: r.posterPath,
+            backdropPath: r.backdropPath,
+            releaseDate: r.year !== "TBA" ? `${r.year}-01-01` : null,
+            rating: r.rating,
+            voteCount: 0,
+            popularity: 0,
+            originalLanguage: "en",
+            genreIds: [],
+            adult: false,
+            href: r.href,
+            badgeLabel: "Reel",
+          }))}
+          seeAllHref="/reels"
         />
       ) : null}
 

@@ -1,0 +1,588 @@
+import "server-only";
+import { z } from "zod";
+import { getAiProviderConfig } from "@/lib/ai/config";
+import { getMediaProvider } from "@/lib/media-provider";
+import type { ReelGenreTag } from "../types";
+import { classifyDefaultRights, extractReleaseYear, isLikelyTrailerText } from "./rights";
+import type { DiscoveryCandidate, IntegrationStatus, SourcePlatform } from "./types";
+
+export interface SourceDiscoveryResult {
+  candidates: DiscoveryCandidate[];
+  quotaUsed: number;
+  error: string | null;
+  retryable: boolean;
+}
+
+export interface DiscoverySourceAdapter {
+  platform: SourcePlatform;
+  discover(input: {
+    query: string;
+    genre?: ReelGenreTag | "all";
+    maxResults?: number;
+  }): Promise<SourceDiscoveryResult>;
+}
+
+const sourceRegistry = new Map<SourcePlatform, DiscoverySourceAdapter>();
+
+/**
+ * Registers an authorized discovery source adapter so new platforms can be
+ * integrated later without rewriting the discovery pipeline.
+ */
+export function registerDiscoverySource(adapter: DiscoverySourceAdapter): void {
+  sourceRegistry.set(adapter.platform, adapter);
+}
+
+export function getRegisteredDiscoverySources(): SourcePlatform[] {
+  return [...sourceRegistry.keys()];
+}
+
+function missingVars(vars: string[]): string[] {
+  return vars.filter((name) => !process.env[name]?.trim());
+}
+
+/**
+ * Parses an ISO-8601 duration such as "PT1M12S" or "PT45S" into seconds.
+ */
+export function parseIsoDurationSeconds(raw: string | undefined): number | null {
+  if (!raw) return null;
+  const match = /^PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/i.exec(raw.trim());
+  if (!match) return null;
+  const hours = Number.parseInt(match[1] ?? "0", 10);
+  const mins = Number.parseInt(match[2] ?? "0", 10);
+  const secs = Number.parseInt(match[3] ?? "0", 10);
+  const total = hours * 3600 + mins * 60 + secs;
+  return total > 0 ? total : null;
+}
+
+/**
+ * Returns truthful configuration status of every external integration.
+ * NEVER leaks secret values.
+ */
+export function getIntegrationStatuses(): IntegrationStatus[] {
+  const youtubeMissing = missingVars(["YOUTUBE_API_KEY"]);
+  const tiktokMissing = missingVars(["TIKTOK_CLIENT_KEY", "TIKTOK_CLIENT_SECRET"]);
+  const igMissing = missingVars(["INSTAGRAM_GRAPH_ACCESS_TOKEN", "INSTAGRAM_IG_USER_ID"]);
+  const fbMissing = missingVars(["FACEBOOK_PAGE_ACCESS_TOKEN", "FACEBOOK_PAGE_ID"]);
+  const licensedMissing = missingVars(["LICENSED_VIDEO_FEED_URL"]);
+  const dbMissing = missingVars(["DATABASE_URL"]);
+  const aiConfig = getAiProviderConfig();
+  const tmdbConfigured = getMediaProvider().isConfigured();
+
+  return [
+    {
+      id: "youtube_shorts_api",
+      name: "YouTube Data API v3 (Shorts / Clips)",
+      category: "video_source",
+      configured: youtubeMissing.length === 0,
+      mode: youtubeMissing.length === 0 ? "embed_only" : "unconfigured",
+      requiredEnvVars: ["YOUTUBE_API_KEY"],
+      missingEnvVars: youtubeMissing,
+      notes:
+        youtubeMissing.length === 0
+          ? "Configured. Searches embeddable short clips and embeds via youtube-nocookie.com only."
+          : "Add YOUTUBE_API_KEY to discover official embeddable short movie scenes via YouTube Data API v3.",
+    },
+    {
+      id: "tiktok_official_api",
+      name: "TikTok Official Developer / Embed API",
+      category: "video_source",
+      configured: tiktokMissing.length === 0,
+      mode: tiktokMissing.length === 0 ? "embed_only" : "unconfigured",
+      requiredEnvVars: ["TIKTOK_CLIENT_KEY", "TIKTOK_CLIENT_SECRET"],
+      missingEnvVars: tiktokMissing,
+      notes:
+        "No unauthorized scraping. Official TikTok embed playback works for admin-approved URLs; automated discovery requires approved TikTok Developer API access.",
+    },
+    {
+      id: "instagram_graph_api",
+      name: "Instagram Graph API (Permitted Accounts)",
+      category: "video_source",
+      configured: igMissing.length === 0,
+      mode: igMissing.length === 0 ? "embed_only" : "unconfigured",
+      requiredEnvVars: ["INSTAGRAM_GRAPH_ACCESS_TOKEN", "INSTAGRAM_IG_USER_ID"],
+      missingEnvVars: igMissing,
+      notes:
+        "No scraping of private/public feeds. Official Instagram Graph API only covers authorized business/creator accounts.",
+    },
+    {
+      id: "facebook_video_api",
+      name: "Facebook Video API (Permitted Pages)",
+      category: "video_source",
+      configured: fbMissing.length === 0,
+      mode: fbMissing.length === 0 ? "embed_only" : "unconfigured",
+      requiredEnvVars: ["FACEBOOK_PAGE_ACCESS_TOKEN", "FACEBOOK_PAGE_ID"],
+      missingEnvVars: fbMissing,
+      notes:
+        "No unauthorized scraping. Official Facebook Graph API accesses only permitted Page videos.",
+    },
+    {
+      id: "licensed_provider",
+      name: "Licensed Video Provider Feed",
+      category: "video_source",
+      configured: licensedMissing.length === 0,
+      mode: licensedMissing.length === 0 ? "live" : "unconfigured",
+      requiredEnvVars: ["LICENSED_VIDEO_FEED_URL"],
+      missingEnvVars: licensedMissing,
+      notes:
+        licensedMissing.length === 0
+          ? "Configured. Pulls validated JSON feed items; rights default to pending_verification unless explicitly licensed."
+          : "Optional: set LICENSED_VIDEO_FEED_URL (and optional LICENSED_VIDEO_FEED_TOKEN) for partner-licensed clip feeds.",
+    },
+    {
+      id: "creator_upload",
+      name: "Authorized Creator Submissions",
+      category: "video_source",
+      configured: true,
+      mode: "live",
+      requiredEnvVars: [],
+      missingEnvVars: [],
+      notes: "Available via admin curation workflow. Submissions default to pending_verification rights.",
+    },
+    {
+      id: "admin_curated",
+      name: "Administrator-Curated Short Scenes",
+      category: "video_source",
+      configured: true,
+      mode: "live",
+      requiredEnvVars: [],
+      missingEnvVars: [],
+      notes: "Available in /admin/reels with TMDB lookup and explicit rights tracking.",
+    },
+    {
+      id: "tmdb",
+      name: "TMDB Metadata API",
+      category: "metadata",
+      configured: tmdbConfigured,
+      mode: tmdbConfigured ? "live" : "unconfigured",
+      requiredEnvVars: ["TMDB_READ_ACCESS_TOKEN"],
+      missingEnvVars: tmdbConfigured ? [] : ["TMDB_READ_ACCESS_TOKEN or TMDB_API_KEY"],
+      notes: "Grounds AI movie scene matches in real TMDB IDs, posters, genres, and overviews.",
+    },
+    {
+      id: "ai_identifier",
+      name: "Movie Scene AI Identifier (Gemini / OpenAI)",
+      category: "ai",
+      configured: Boolean(aiConfig),
+      mode: aiConfig ? "live" : "unconfigured",
+      requiredEnvVars: ["GEMINI_API_KEY"],
+      missingEnvVars: aiConfig ? [] : ["GEMINI_API_KEY (or OPENAI_API_KEY)"],
+      notes: aiConfig
+        ? `Using ${aiConfig.provider} (${aiConfig.model}) for scene identification and caption suggestions.`
+        : "Without an LLM key, identification uses conservative metadata matching against TMDB only.",
+    },
+    {
+      id: "database",
+      name: "PostgreSQL / Supabase Persistence",
+      category: "database",
+      configured: dbMissing.length === 0,
+      mode: dbMissing.length === 0 ? "live" : "unconfigured",
+      requiredEnvVars: ["DATABASE_URL"],
+      missingEnvVars: dbMissing,
+      notes:
+        dbMissing.length === 0
+          ? "DATABASE_URL is set. Ensure docs/database/schema.sql is applied and a DB driver (e.g. pg) is wired before serverless production writes."
+          : "Using local JSON fallback under ./data (ephemeral on Netlify serverless functions).",
+    },
+  ];
+}
+
+interface YouTubeSearchResponse {
+  items?: {
+    id?: { videoId?: string };
+    snippet?: {
+      title?: string;
+      description?: string;
+      channelTitle?: string;
+      publishedAt?: string;
+      thumbnails?: {
+        high?: { url?: string };
+        medium?: { url?: string };
+      };
+    };
+  }[];
+  error?: { message?: string };
+}
+
+interface YouTubeVideosResponse {
+  items?: {
+    id?: string;
+    contentDetails?: {
+      duration?: string;
+      regionRestriction?: { allowed?: string[]; blocked?: string[] };
+    };
+    status?: { embeddable?: boolean; privacyStatus?: string; uploadStatus?: string; madeForKids?: boolean };
+  }[];
+}
+
+async function verifyYouTubeEmbedPlayable(videoId: string): Promise<boolean> {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 5_000);
+  try {
+    const oembedUrl = `https://www.youtube.com/oembed?url=${encodeURIComponent(`https://www.youtube.com/watch?v=${videoId}`)}&format=json`;
+    const res = await fetch(oembedUrl, { signal: controller.signal });
+    return res.ok;
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+/**
+ * Official YouTube Data API v3 short-clip search.
+ * - Strictly embeddable public processed videos (verified via videos.list + oEmbed)
+ * - Short duration (10s - 180s)
+ * - Filters out promotional movie trailers, teasers, TV spots, ads, reviews & reactions
+ * - Prioritizes recent 2022-2026 movie scenes
+ * - Uses official youtube-nocookie.com embed only (no copying/downloading)
+ */
+export async function discoverFromYouTubeShortsApi(input: {
+  query: string;
+  genre?: ReelGenreTag | "all";
+  maxResults?: number;
+}): Promise<SourceDiscoveryResult> {
+  const apiKey = process.env.YOUTUBE_API_KEY?.trim();
+  if (!apiKey) {
+    return {
+      candidates: [],
+      quotaUsed: 0,
+      error: "YOUTUBE_API_KEY is not configured. Add it to enable YouTube Data API v3 discovery.",
+      retryable: false,
+    };
+  }
+
+  const genreHint = input.genre && input.genre !== "all" ? ` ${input.genre}` : "";
+  const searchQuery = `${input.query}${genreHint} movie scene -trailer -teaser -review -reaction -explained`.trim();
+  const maxResults = Math.min(Math.max(input.maxResults ?? 8, 1), 20);
+
+  const url = new URL("https://www.googleapis.com/youtube/v3/search");
+  url.searchParams.set("part", "snippet");
+  url.searchParams.set("type", "video");
+  url.searchParams.set("videoEmbeddable", "true");
+  url.searchParams.set("videoDuration", "short");
+  url.searchParams.set("safeSearch", "moderate");
+  url.searchParams.set("publishedAfter", "2022-01-01T00:00:00Z");
+  url.searchParams.set("maxResults", String(maxResults));
+  url.searchParams.set("q", searchQuery);
+  url.searchParams.set("key", apiKey);
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 12_000);
+  let quotaUsed = 0;
+
+  try {
+    const res = await fetch(url.toString(), { signal: controller.signal });
+    quotaUsed += 100;
+    const data = (await res.json().catch(() => null)) as YouTubeSearchResponse | null;
+    if (!res.ok) {
+      const retryable = res.status === 429 || res.status >= 500;
+      return {
+        candidates: [],
+        quotaUsed,
+        error: data?.error?.message ?? `YouTube Data API returned HTTP ${res.status}.`,
+        retryable,
+      };
+    }
+
+    const rawItems = (data?.items ?? []).filter((it) => Boolean(it.id?.videoId && it.snippet?.title));
+    const videoIds = rawItems.map((it) => it.id!.videoId!).slice(0, 15);
+
+    // Optional second lookup (1 quota unit) to confirm embeddability & exact duration
+    const metaById = new Map<string, { duration: number | null; embeddable: boolean }>();
+    if (videoIds.length > 0) {
+      try {
+        const metaUrl = new URL("https://www.googleapis.com/youtube/v3/videos");
+        metaUrl.searchParams.set("part", "contentDetails,status");
+        metaUrl.searchParams.set("id", videoIds.join(","));
+        metaUrl.searchParams.set("key", apiKey);
+        const metaRes = await fetch(metaUrl.toString(), { signal: controller.signal });
+        quotaUsed += 1;
+        if (metaRes.ok) {
+          const metaJson = (await metaRes.json()) as YouTubeVideosResponse;
+          for (const v of metaJson.items ?? []) {
+            if (!v.id) continue;
+            metaById.set(v.id, {
+              duration: parseIsoDurationSeconds(v.contentDetails?.duration),
+              embeddable:
+                v.status?.embeddable === true &&
+                v.status?.privacyStatus === "public" &&
+                (v.status?.uploadStatus === undefined || v.status.uploadStatus === "processed") &&
+                !(v.contentDetails?.regionRestriction?.blocked?.length ?? 0),
+            });
+          }
+        }
+      } catch {
+        // Proceed with search snippet data if detail lookup fails transiently
+      }
+    }
+
+    const rights = classifyDefaultRights("youtube_shorts_api");
+    const candidates: DiscoveryCandidate[] = [];
+
+    for (const item of rawItems) {
+      const videoId = item.id!.videoId!;
+      const snippet = item.snippet!;
+      const meta = metaById.get(videoId);
+      if (meta && !meta.embeddable) continue;
+      if (meta?.duration && (meta.duration < 10 || meta.duration > 180)) continue;
+
+      const title = snippet.title!;
+      const caption = snippet.description ?? "";
+      const hashtags = [...caption.matchAll(/#([a-z0-9_]+)/gi)].map((m) => m[1]!).slice(0, 10);
+
+      // Explicitly drop movie trailers, ads, reviews, reactions, teasers, etc.
+      if (isLikelyTrailerText(title, caption, hashtags).isTrailer) continue;
+
+      // Avoid old movies by default when a clear pre-2022 release year is present
+      const releaseYear = extractReleaseYear(title, caption, snippet.publishedAt);
+      if (releaseYear && releaseYear < 2022) continue;
+
+      // Confirm live embeddability via official YouTube oEmbed endpoint
+      const oembedOk = await verifyYouTubeEmbedPlayable(videoId);
+      if (!oembedOk) continue;
+
+      candidates.push({
+        sourcePlatform: "youtube_shorts_api",
+        sourceVideoId: videoId,
+        sourceType: "youtube_shorts",
+        videoUrl: null,
+        embedUrl: `https://www.youtube-nocookie.com/embed/${encodeURIComponent(videoId)}?enablejsapi=1&playsinline=1&rel=0&modestbranding=1&iv_load_policy=3`,
+        thumbnailUrl: null,
+        creatorName: snippet.channelTitle ?? "YouTube",
+        creatorHandle: null,
+        creatorAvatarUrl: null,
+        title,
+        caption: caption.slice(0, 300),
+        hashtags,
+        durationSeconds: meta?.duration ?? 60,
+        rightsStatus: rights.rightsStatus,
+        rightsBasis: rights.rightsBasis,
+        publishedAt: snippet.publishedAt,
+        explicitGenres: input.genre && input.genre !== "all" ? [input.genre] : undefined,
+      });
+    }
+
+    return { candidates, quotaUsed, error: null, retryable: false };
+  } catch (err) {
+    return {
+      candidates: [],
+      quotaUsed,
+      error: `YouTube Data API request failed: ${(err as Error).message}`,
+      retryable: true,
+    };
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+const licensedFeedItemSchema = z.object({
+  id: z.string().trim().min(1).max(120),
+  title: z.string().trim().min(1).max(200),
+  caption: z.string().trim().max(1000).optional().default(""),
+  videoUrl: z.string().trim().url().nullable().optional().default(null),
+  embedUrl: z.string().trim().url().nullable().optional().default(null),
+  thumbnailUrl: z.string().trim().url().nullable().optional().default(null),
+  creatorName: z.string().trim().min(1).max(80).default("Licensed Partner"),
+  creatorHandle: z.string().trim().max(60).nullable().optional().default(null),
+  hashtags: z.array(z.string().trim().min(1).max(40)).max(12).optional().default([]),
+  durationSeconds: z.number().int().min(1).max(600).nullable().optional().default(null),
+  rightsStatus: z
+    .enum([
+      "authorized_host",
+      "official_embed_only",
+      "pending_verification",
+      "permission_required",
+      "rights_expired",
+      "unauthorized_blocked",
+    ])
+    .optional(),
+  rightsBasis: z.string().trim().max(300).optional(),
+  rightsExpiresAt: z.string().trim().nullable().optional().default(null),
+  transcript: z.string().trim().max(2000).nullable().optional().default(null),
+  publishedAt: z.string().trim().optional(),
+});
+
+export async function discoverFromLicensedFeed(input: {
+  query: string;
+  genre?: ReelGenreTag | "all";
+  maxResults?: number;
+}): Promise<SourceDiscoveryResult> {
+  const feedUrl = process.env.LICENSED_VIDEO_FEED_URL?.trim();
+  if (!feedUrl) {
+    return {
+      candidates: [],
+      quotaUsed: 0,
+      error: "LICENSED_VIDEO_FEED_URL is not configured.",
+      retryable: false,
+    };
+  }
+
+  let parsedUrl: URL;
+  try {
+    parsedUrl = new URL(feedUrl);
+    if (parsedUrl.protocol !== "https:") {
+      return {
+        candidates: [],
+        quotaUsed: 0,
+        error: "LICENSED_VIDEO_FEED_URL must use HTTPS.",
+        retryable: false,
+      };
+    }
+  } catch {
+    return {
+      candidates: [],
+      quotaUsed: 0,
+      error: "LICENSED_VIDEO_FEED_URL is not a valid URL.",
+      retryable: false,
+    };
+  }
+
+  parsedUrl.searchParams.set("q", input.query);
+  if (input.genre && input.genre !== "all") parsedUrl.searchParams.set("genre", input.genre);
+  parsedUrl.searchParams.set("limit", String(Math.min(Math.max(input.maxResults ?? 8, 1), 20)));
+
+  const token = process.env.LICENSED_VIDEO_FEED_TOKEN?.trim();
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 12_000);
+  try {
+    const res = await fetch(parsedUrl.toString(), {
+      signal: controller.signal,
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    });
+    if (!res.ok) {
+      return {
+        candidates: [],
+        quotaUsed: 1,
+        error: `Licensed feed returned HTTP ${res.status}.`,
+        retryable: res.status === 429 || res.status >= 500,
+      };
+    }
+    const rawJson = (await res.json().catch(() => null)) as { items?: unknown[] } | unknown[] | null;
+    const rawItems = Array.isArray(rawJson)
+      ? rawJson
+      : Array.isArray(rawJson?.items)
+        ? rawJson.items
+        : [];
+    const defaultRights = classifyDefaultRights("licensed_provider");
+    const candidates: DiscoveryCandidate[] = [];
+    for (const rawItem of rawItems) {
+      const parsed = licensedFeedItemSchema.safeParse(rawItem);
+      if (!parsed.success) continue;
+      const item = parsed.data;
+      if (isLikelyTrailerText(item.title, item.caption, item.hashtags).isTrailer) continue;
+      candidates.push({
+        sourcePlatform: "licensed_provider",
+        sourceVideoId: item.id,
+        sourceType: item.videoUrl ? "direct_video" : "youtube_shorts",
+        videoUrl: item.videoUrl,
+        embedUrl: item.embedUrl,
+        thumbnailUrl: item.thumbnailUrl,
+        creatorName: item.creatorName,
+        creatorHandle: item.creatorHandle,
+        creatorAvatarUrl: null,
+        title: item.title,
+        caption: item.caption,
+        transcript: item.transcript,
+        hashtags: item.hashtags,
+        durationSeconds: item.durationSeconds,
+        rightsStatus: item.rightsStatus ?? defaultRights.rightsStatus,
+        rightsBasis: item.rightsBasis ?? defaultRights.rightsBasis,
+        rightsExpiresAt: item.rightsExpiresAt,
+        publishedAt: item.publishedAt,
+        explicitGenres: input.genre && input.genre !== "all" ? [input.genre] : undefined,
+      });
+    }
+    return { candidates, quotaUsed: 1, error: null, retryable: false };
+  } catch (err) {
+    return {
+      candidates: [],
+      quotaUsed: 0,
+      error: `Licensed provider feed failed: ${(err as Error).message}`,
+      retryable: true,
+    };
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+// Register built-in authorized adapters
+registerDiscoverySource({
+  platform: "youtube_shorts_api",
+  discover: discoverFromYouTubeShortsApi,
+});
+registerDiscoverySource({
+  platform: "licensed_provider",
+  discover: discoverFromLicensedFeed,
+});
+registerDiscoverySource({
+  platform: "tiktok_official_api",
+  async discover() {
+    return {
+      candidates: [],
+      quotaUsed: 0,
+      error:
+        "Automated discovery requires approved TikTok Developer API access. Admin-curated official TikTok embeds can be added manually.",
+      retryable: false,
+    };
+  },
+});
+registerDiscoverySource({
+  platform: "instagram_graph_api",
+  async discover() {
+    return {
+      candidates: [],
+      quotaUsed: 0,
+      error:
+        "Automated discovery requires INSTAGRAM_GRAPH_ACCESS_TOKEN and INSTAGRAM_IG_USER_ID for authorized business accounts.",
+      retryable: false,
+    };
+  },
+});
+registerDiscoverySource({
+  platform: "facebook_video_api",
+  async discover() {
+    return {
+      candidates: [],
+      quotaUsed: 0,
+      error:
+        "Automated discovery requires FACEBOOK_PAGE_ACCESS_TOKEN and FACEBOOK_PAGE_ID for authorized Pages.",
+      retryable: false,
+    };
+  },
+});
+
+export async function discoverCandidatesFromPlatforms(input: {
+  platforms: SourcePlatform[];
+  query: string;
+  genre?: ReelGenreTag | "all";
+  maxResultsPerPlatform?: number;
+}): Promise<{
+  candidates: DiscoveryCandidate[];
+  errors: string[];
+  quotaUsed: number;
+  retryable: boolean;
+}> {
+  const candidates: DiscoveryCandidate[] = [];
+  const errors: string[] = [];
+  let quotaUsed = 0;
+  let retryable = false;
+
+  for (const platform of input.platforms) {
+    const adapter = sourceRegistry.get(platform);
+    if (!adapter) {
+      errors.push(`[${platform}] No authorized discovery adapter registered for this platform.`);
+      continue;
+    }
+    const result = await adapter.discover({
+      query: input.query,
+      genre: input.genre,
+      maxResults: input.maxResultsPerPlatform,
+    });
+    candidates.push(...result.candidates);
+    quotaUsed += result.quotaUsed;
+    if (result.error) errors.push(`[${platform}] ${result.error}`);
+    if (result.retryable) retryable = true;
+  }
+
+  return { candidates, errors, quotaUsed, retryable };
+}

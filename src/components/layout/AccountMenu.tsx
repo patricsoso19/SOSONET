@@ -14,10 +14,12 @@ import {
   User,
 } from "lucide-react";
 import { useAuth } from "@/features/auth/AuthContext";
+import { useI18n } from "@/features/i18n/I18nContext";
 
 export function AccountMenu() {
   const router = useRouter();
   const { loading, authenticated, user, logout } = useAuth();
+  const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -54,13 +56,13 @@ export function AccountMenu() {
           href="/account/login"
           className="inline-flex h-10 items-center justify-center rounded-xl border border-border bg-surface px-3 text-xs font-semibold text-text transition-colors hover:border-accent/50 hover:text-accent sm:px-3.5 sm:text-sm"
         >
-          Sign In
+          {t.signIn}
         </Link>
         <Link
           href="/account/register"
           className="hidden h-10 items-center justify-center rounded-xl bg-accent px-3.5 text-sm font-semibold text-accent-contrast shadow-sm transition-colors hover:bg-accent-hover lg:inline-flex"
         >
-          Create Account
+          {t.createAccount}
         </Link>
       </div>
     );
@@ -113,7 +115,7 @@ export function AccountMenu() {
               className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm text-text hover:bg-surface-elevated"
             >
               <User className="h-4 w-4 text-accent" />
-              <span>Profile</span>
+              <span>{t.profile}</span>
             </Link>
             <Link
               role="menuitem"
@@ -122,7 +124,7 @@ export function AccountMenu() {
               className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm text-text hover:bg-surface-elevated"
             >
               <Bookmark className="h-4 w-4 text-text-muted" />
-              <span>My Watchlist</span>
+              <span>{t.footerWatchlist}</span>
             </Link>
             <Link
               role="menuitem"
@@ -131,7 +133,7 @@ export function AccountMenu() {
               className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm text-text hover:bg-surface-elevated"
             >
               <PlayCircle className="h-4 w-4 text-text-muted" />
-              <span>Continue Watching</span>
+              <span>{t.continueWatching}</span>
             </Link>
             <Link
               role="menuitem"
@@ -140,7 +142,7 @@ export function AccountMenu() {
               className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm text-text hover:bg-surface-elevated"
             >
               <Clock className="h-4 w-4 text-text-muted" />
-              <span>Viewing History</span>
+              <span>{t.footerViewingHistory}</span>
             </Link>
             <Link
               role="menuitem"
@@ -149,7 +151,7 @@ export function AccountMenu() {
               className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm text-text hover:bg-surface-elevated"
             >
               <Sliders className="h-4 w-4 text-text-muted" />
-              <span>Preferences</span>
+              <span>{t.preferences}</span>
             </Link>
             <Link
               role="menuitem"
@@ -158,7 +160,7 @@ export function AccountMenu() {
               className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm text-text hover:bg-surface-elevated"
             >
               <Settings className="h-4 w-4 text-text-muted" />
-              <span>Account Settings</span>
+              <span>{t.accountSettings}</span>
             </Link>
           </div>
 
@@ -170,7 +172,7 @@ export function AccountMenu() {
               className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium text-red-500 hover:bg-red-500/10 cursor-pointer"
             >
               <LogOut className="h-4 w-4" />
-              <span>Sign Out</span>
+              <span>{t.signOut}</span>
             </button>
           </div>
         </div>

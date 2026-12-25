@@ -106,11 +106,37 @@
   animation: shimmer 1.6s ease-in-out infinite;
 }
 
+@keyframes reelHeartPop {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.45);
+  }
+  30% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.22);
+  }
+  65% {
+    opacity: 0.95;
+    transform: translate(-50%, -54%) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -68%) scale(1.1);
+  }
+}
+
+.animate-reel-heart {
+  animation: reelHeartPop 760ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
   }
   .skeleton {
+    animation: none;
+  }
+  .animate-reel-heart {
     animation: none;
   }
 }

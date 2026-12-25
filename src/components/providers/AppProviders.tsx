@@ -11,6 +11,7 @@ import {
   type ReactNode,
 } from "react";
 import { AuthProvider } from "@/features/auth/AuthContext";
+import { I18nProvider } from "@/features/i18n/I18nContext";
 import { LibraryProvider } from "@/features/library/LibraryContext";
 
 type Theme = "dark" | "light";
@@ -87,11 +88,13 @@ export function AppProviders({ children }: { children: ReactNode }) {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <ThemeContext.Provider value={{ theme, toggleTheme }}>
-        <AuthProvider>
-          <LibraryProvider>{children}</LibraryProvider>
-        </AuthProvider>
-      </ThemeContext.Provider>
+      <I18nProvider>
+        <ThemeContext.Provider value={{ theme, toggleTheme }}>
+          <AuthProvider>
+            <LibraryProvider>{children}</LibraryProvider>
+          </AuthProvider>
+        </ThemeContext.Provider>
+      </I18nProvider>
     </QueryClientProvider>
   );
 }

@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { AlertCircle, Loader2 } from "lucide-react";
 import { AuthCardShell, OAuthProviderButtons } from "@/components/auth/AuthCardShell";
 import { useAuth } from "@/features/auth/AuthContext";
+import { useI18n } from "@/features/i18n/I18nContext";
 
 const ERROR_MESSAGES: Record<string, string> = {
   google_unconfigured: "Google Sign-In is not configured on this server yet.",
@@ -22,6 +23,7 @@ function LoginFormInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { refreshSession } = useAuth();
+  const { t } = useI18n();
   const oauthError = searchParams.get("error");
 
   const [email, setEmail] = useState("");
@@ -58,13 +60,13 @@ function LoginFormInner() {
 
   return (
     <AuthCardShell
-      title="Welcome back"
-      subtitle="Sign in to access your Watchlist, History, and personalized recommendations."
+      title={t.welcomeBack}
+      subtitle={t.signInSubtitle}
       footer={
         <span>
-          New to SosoNet?{" "}
+          {t.newToSosonet}{" "}
           <Link href="/account/register" className="font-semibold text-accent hover:text-accent-hover">
-            Create Account
+            {t.createAccount}
           </Link>
         </span>
       }
@@ -75,7 +77,7 @@ function LoginFormInner() {
         <div className="relative flex items-center py-1">
           <div className="flex-1 border-t border-border" />
           <span className="px-3 text-xs font-medium uppercase tracking-wider text-text-muted">
-            or email
+            {t.orEmail}
           </span>
           <div className="flex-1 border-t border-border" />
         </div>
@@ -93,7 +95,7 @@ function LoginFormInner() {
 
           <div className="space-y-1.5">
             <label htmlFor="login-email" className="block text-xs font-semibold text-text">
-              Email address
+              {t.emailAddress}
             </label>
             <input
               id="login-email"
@@ -110,13 +112,13 @@ function LoginFormInner() {
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
               <label htmlFor="login-password" className="block text-xs font-semibold text-text">
-                Password
+                {t.password}
               </label>
               <Link
                 href="/account/forgot-password"
                 className="text-xs font-medium text-accent hover:text-accent-hover"
               >
-                Forgot password?
+                {t.forgotPassword}
               </Link>
             </div>
             <input
@@ -126,7 +128,7 @@ function LoginFormInner() {
               autoComplete="current-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              placeholder="Enter your password"
+              placeholder={t.password}
               className="h-11 w-full rounded-xl border border-border bg-bg px-3.5 text-sm text-text placeholder:text-text-muted focus:border-accent focus:outline-none"
             />
           </div>
@@ -137,7 +139,7 @@ function LoginFormInner() {
             className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-accent text-sm font-bold text-accent-contrast shadow-sm transition-colors hover:bg-accent-hover disabled:opacity-60 cursor-pointer"
           >
             {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-            <span>{loading ? "Signing in..." : "Sign In"}</span>
+            <span>{loading ? "..." : t.signIn}</span>
           </button>
         </form>
       </div>
