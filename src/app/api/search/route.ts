@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
+import { listPublishedManagedTitles } from "@/lib/catalog/store";
 import { getMediaProvider, MediaProviderError } from "@/lib/media-provider";
 import { checkRateLimit, getClientIdentifier, searchQuerySchema } from "@/lib/security";
+import { dedupeAndRankSearchResults, filterLocalCatalogByQuery } from "@/lib/search-utils";
 
 export const dynamic = "force-dynamic";
 
@@ -30,27 +32,55 @@ export async function GET(request: NextRequest) {
   const provider = getMediaProvider();
   if (!provider.isConfigured()) {
     return NextResponse.json(
-      { error: "Metadata provider is not configured." },
+      { error: "Search service is temporarily unavailable." },
       { status: 503 },
     );
   }
 
   try {
-    const result =
+    const [remoteRes, localRes] = await Promise.allSettled([
       parsed.data.type === "all"
-        ? await provider.searchMulti(parsed.data.q, parsed.data.page)
-        : await provider.searchByType(parsed.data.type, parsed.data.q, parsed.data.page);
+        ? provider.searchMulti(parsed.data.q, parsed.data.page)
+        : provider.searchByType(parsed.data.type, parsed.data.q, parsed.data.page),
+      parsed.data.page === 1 ? listPublishedManagedTitles() : Promise.resolve([]),
+    ]);
 
-    return NextResponse.json(result, {
-      status: 200,
-      headers: {
-        "Cache-Control": "public, s-maxage=300, stale-while-revalidate=60",
+    if (remoteRes.status === "rejected") {
+      throw remoteRes.reason;
+    }
+
+    const localMatches =
+      localRes.status === "fulfilled"
+        ? filterLocalCatalogByQuery(localRes.value, parsed.data.q, parsed.data.type)
+        : [];
+
+    const rankedResults =
+      parsed.data.page === 1
+        ? dedupeAndRankSearchResults(
+            [...localMatches, ...remoteRes.value.results],
+            parsed.data.q,
+          )
+        : dedupeAndRankSearchResults(remoteRes.value.results, parsed.data.q);
+
+    return NextResponse.json(
+      {
+        ...remoteRes.value,
+        results: rankedResults,
       },
-    });
+      {
+        status: 200,
+        headers: {
+          "Cache-Control": "public, s-maxage=300, stale-while-revalidate=60",
+        },
+      },
+    );
   } catch (error) {
     if (error instanceof MediaProviderError) {
       return NextResponse.json({ error: error.message }, { status: error.status });
     }
-    return NextResponse.json({ error: "Search service is temporarily unavailable." }, { status: 500 });
+    return NextResponse.json(
+      { error: "Search service is temporarily unavailable." },
+      { status: 500 },
+    );
   }
 }

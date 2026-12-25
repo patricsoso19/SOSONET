@@ -59,8 +59,21 @@
   }
 
   :focus-visible {
-    outline: 2px solid var(--accent);
+    outline: 3px solid var(--accent);
     outline-offset: 2px;
+  }
+}
+
+/* Large desktop & Smart TV (1080p/1440p/4K) couch-distance readability */
+@media (min-width: 1920px) {
+  html {
+    font-size: 17px;
+  }
+}
+
+@media (min-width: 2400px) {
+  html {
+    font-size: 18px;
   }
 }
 

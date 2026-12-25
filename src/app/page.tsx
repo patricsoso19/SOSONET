@@ -1,69 +1,415 @@
-import { HeroBanner } from "@/components/media/HeroBanner";
+import { PersonalizedSections } from "@/components/home/PersonalizedSections";
+import { HeroBanner, type HeroSlide } from "@/components/media/HeroBanner";
 import { MediaCarousel } from "@/components/media/MediaCarousel";
 import { EmptyState, SetupNotice } from "@/components/ui/States";
-import { getMediaProvider, MediaProviderError, type MediaSummary } from "@/lib/media-provider";
+import { listPublishedManagedTitles } from "@/lib/catalog/store";
+import { managedTitleToSummary } from "@/lib/catalog/types";
+import { extractYouTubeKey, MIN_HOMEPAGE_MOVIE_DATE } from "@/lib/format";
+import {
+  addDaysToIso,
+  classifyHomepageSections,
+  COMING_SOON_WINDOW_DAYS,
+  computeCurationScore,
+  diversifyByPrimaryGenre,
+  getMediaKey,
+  isAnimeItem,
+  isEligibleManagedForHomepage,
+  isTheatricalWithoutDigital,
+  pickPrimaryOfficialTrailer,
+  TV_SHOW_GENRE_PARAM,
+  type HomepageSections,
+} from "@/lib/homepage-catalog";
+import {
+  getMediaProvider,
+  type MediaSummary,
+  type PaginatedResult,
+} from "@/lib/media-provider";
 
 export const revalidate = 1800;
 
-type HomeFeedsResult =
-  | {
-      ok: true;
-      featured: MediaSummary | undefined;
-      initialTrailerKey: string | null;
-      trendingRest: MediaSummary[];
-      nowPlaying: MediaSummary[];
-      airingToday: MediaSummary[];
-      topRatedMovies: MediaSummary[];
-      topRatedTv: MediaSummary[];
-      upcoming: MediaSummary[];
-    }
-  | { ok: false; message: string };
+const MAX_HERO_SLIDES = 15;
+const MAX_THEATRICAL_AVAILABILITY_CHECKS = 10;
+
+function unwrapResults(
+  settled: PromiseSettledResult<PaginatedResult<MediaSummary>>,
+): MediaSummary[] {
+  return settled.status === "fulfilled" ? settled.value.results : [];
+}
+
+function getDateIso(offsetDays = 0): string {
+  const date = new Date();
+  date.setUTCDate(date.getUTCDate() + offsetDays);
+  return date.toISOString().slice(0, 10);
+}
+
+interface HomeFeedsSuccess {
+  ok: true;
+  heroSlides: HeroSlide[];
+  sections: HomepageSections;
+  todayIso: string;
+  tomorrowIso: string;
+  comingSoonMaxIso: string;
+}
+
+type HomeFeedsResult = HomeFeedsSuccess | { ok: false; message: string };
 
 async function loadHomeFeeds(): Promise<HomeFeedsResult> {
   const provider = getMediaProvider();
-  try {
-    const [trendingDay, nowPlaying, airingToday, topRatedMovies, topRatedTv, upcoming] =
-      await Promise.all([
-        provider.getTrending("all", "day"),
-        provider.getNowPlayingMovies(),
-        provider.getAiringTodayTv(),
-        provider.getTopRated("movie"),
-        provider.getTopRated("tv"),
-        provider.getUpcomingMovies(),
-      ]);
+  const todayIso = getDateIso(0);
+  const tomorrowIso = getDateIso(1);
+  const comingSoonMaxIso = addDaysToIso(todayIso, COMING_SOON_WINDOW_DAYS);
 
-    const featured =
-      trendingDay.results.find((item) => item.backdropPath && item.overview) ??
-      trendingDay.results[0];
+  const [
+    managedTitlesRes,
+    nowPlayingRes,
+    upcomingNearMoviesP1,
+    upcomingNearMoviesP2,
+    upcomingNearTvP1,
+    trendingMoviesRes,
+    moviesTopRatedRes,
+    moviesPopP1,
+    moviesPopP2,
+    trendingTvRes,
+    seriesTopRatedRes,
+    seriesPopP1,
+    seriesPopP2,
+    kDramaPopP1,
+    kDramaPopP2,
+    kDramaTopRatedRes,
+    tvShowsPopP1,
+    tvShowsPopP2,
+    tvShowsTopRatedRes,
+  ] = await Promise.allSettled([
+    listPublishedManagedTitles(),
+    provider.getNowPlayingMovies(1),
+    provider.discover({
+      type: "movie",
+      releaseDateGte: tomorrowIso,
+      releaseDateLte: comingSoonMaxIso,
+      sortBy: "popularity.desc",
+      page: 1,
+    }),
+    provider.discover({
+      type: "movie",
+      releaseDateGte: tomorrowIso,
+      releaseDateLte: comingSoonMaxIso,
+      sortBy: "popularity.desc",
+      page: 2,
+    }),
+    provider.discover({
+      type: "tv",
+      releaseDateGte: tomorrowIso,
+      releaseDateLte: comingSoonMaxIso,
+      sortBy: "popularity.desc",
+      page: 1,
+    }),
+    provider.getTrending("movie", "week"),
+    provider.discover({
+      type: "movie",
+      releaseDateGte: MIN_HOMEPAGE_MOVIE_DATE,
+      releaseDateLte: todayIso,
+      sortBy: "vote_average.desc",
+      voteCountGte: 30,
+      page: 1,
+    }),
+    provider.discover({
+      type: "movie",
+      releaseDateGte: MIN_HOMEPAGE_MOVIE_DATE,
+      releaseDateLte: todayIso,
+      sortBy: "popularity.desc",
+      page: 1,
+    }),
+    provider.discover({
+      type: "movie",
+      releaseDateGte: MIN_HOMEPAGE_MOVIE_DATE,
+      releaseDateLte: todayIso,
+      sortBy: "popularity.desc",
+      page: 2,
+    }),
+    provider.getTrending("tv", "week"),
+    provider.discover({
+      type: "tv",
+      releaseDateGte: MIN_HOMEPAGE_MOVIE_DATE,
+      releaseDateLte: todayIso,
+      sortBy: "vote_average.desc",
+      voteCountGte: 20,
+      page: 1,
+    }),
+    provider.discover({
+      type: "tv",
+      releaseDateGte: MIN_HOMEPAGE_MOVIE_DATE,
+      releaseDateLte: todayIso,
+      sortBy: "popularity.desc",
+      page: 1,
+    }),
+    provider.discover({
+      type: "tv",
+      releaseDateGte: MIN_HOMEPAGE_MOVIE_DATE,
+      releaseDateLte: todayIso,
+      sortBy: "popularity.desc",
+      page: 2,
+    }),
+    provider.discover({
+      type: "tv",
+      originCountry: "KR",
+      releaseDateGte: MIN_HOMEPAGE_MOVIE_DATE,
+      releaseDateLte: todayIso,
+      sortBy: "popularity.desc",
+      page: 1,
+    }),
+    provider.discover({
+      type: "tv",
+      originCountry: "KR",
+      releaseDateGte: MIN_HOMEPAGE_MOVIE_DATE,
+      releaseDateLte: todayIso,
+      sortBy: "popularity.desc",
+      page: 2,
+    }),
+    provider.discover({
+      type: "tv",
+      originCountry: "KR",
+      releaseDateGte: MIN_HOMEPAGE_MOVIE_DATE,
+      releaseDateLte: todayIso,
+      sortBy: "vote_average.desc",
+      voteCountGte: 10,
+      page: 1,
+    }),
+    provider.discover({
+      type: "tv",
+      genre: TV_SHOW_GENRE_PARAM,
+      releaseDateGte: MIN_HOMEPAGE_MOVIE_DATE,
+      releaseDateLte: todayIso,
+      sortBy: "popularity.desc",
+      page: 1,
+    }),
+    provider.discover({
+      type: "tv",
+      genre: TV_SHOW_GENRE_PARAM,
+      releaseDateGte: MIN_HOMEPAGE_MOVIE_DATE,
+      releaseDateLte: todayIso,
+      sortBy: "popularity.desc",
+      page: 2,
+    }),
+    provider.discover({
+      type: "tv",
+      genre: TV_SHOW_GENRE_PARAM,
+      releaseDateGte: MIN_HOMEPAGE_MOVIE_DATE,
+      releaseDateLte: todayIso,
+      sortBy: "vote_average.desc",
+      voteCountGte: 5,
+      page: 1,
+    }),
+  ]);
 
-    let initialTrailerKey: string | null = null;
-    if (featured) {
-      try {
-        const videos = await provider.getVideos(featured.mediaType, featured.id);
-        initialTrailerKey = videos[0]?.key ?? null;
-      } catch {
-        initialTrailerKey = null;
+  // Verify theatrical-only status for top now-playing 2026+ non-anime movies using TMDB /release_dates
+  const nowPlayingCandidates = unwrapResults(nowPlayingRes)
+    .filter(
+      (item) =>
+        item.releaseDate &&
+        item.releaseDate >= MIN_HOMEPAGE_MOVIE_DATE &&
+        item.releaseDate <= todayIso &&
+        !isAnimeItem(item),
+    )
+    .sort((a, b) => b.popularity - a.popularity)
+    .slice(0, MAX_THEATRICAL_AVAILABILITY_CHECKS);
+
+  const theatricalOnlyMovies: MediaSummary[] = [];
+  if (provider.getMovieReleaseAvailability && nowPlayingCandidates.length > 0) {
+    const checks = await Promise.allSettled(
+      nowPlayingCandidates.map(async (movie) => {
+        const availability = await provider.getMovieReleaseAvailability!(
+          movie.id,
+          undefined,
+          todayIso,
+        );
+        return { movie, availability };
+      }),
+    );
+
+    for (const check of checks) {
+      if (check.status === "fulfilled" && isTheatricalWithoutDigital(check.value.availability)) {
+        theatricalOnlyMovies.push(check.value.movie);
       }
     }
-
-    return {
-      ok: true,
-      featured,
-      initialTrailerKey,
-      trendingRest: trendingDay.results.slice(1, 19),
-      nowPlaying: nowPlaying.results,
-      airingToday: airingToday.results,
-      topRatedMovies: topRatedMovies.results,
-      topRatedTv: topRatedTv.results,
-      upcoming: upcoming.results,
-    };
-  } catch (error) {
-    const message =
-      error instanceof MediaProviderError
-        ? error.message
-        : "Unable to load live discovery feeds right now.";
-    return { ok: false, message };
   }
+
+  const trendingMovieItems = unwrapResults(trendingMoviesRes);
+  const trendingTvItems = unwrapResults(trendingTvRes);
+  const trendingKeys = new Set<string>([
+    ...trendingMovieItems.map(getMediaKey),
+    ...trendingTvItems.map(getMediaKey),
+  ]);
+
+  const eligibleManaged = (
+    managedTitlesRes.status === "fulfilled" ? managedTitlesRes.value : []
+  ).filter(isEligibleManagedForHomepage);
+
+  const managedComingSoon = eligibleManaged
+    .filter((entry) => entry.availabilityStatus === "coming_soon")
+    .map(managedTitleToSummary);
+
+  const managedMovies = eligibleManaged
+    .filter((entry) => entry.availabilityStatus !== "coming_soon" && entry.mediaType === "movie")
+    .map(managedTitleToSummary);
+
+  const managedSeries = eligibleManaged
+    .filter(
+      (entry) =>
+        entry.availabilityStatus !== "coming_soon" &&
+        entry.mediaType === "tv" &&
+        entry.category !== "k-drama",
+    )
+    .map(managedTitleToSummary);
+
+  const managedKDrama = eligibleManaged
+    .filter(
+      (entry) =>
+        entry.availabilityStatus !== "coming_soon" && entry.category === "k-drama",
+    )
+    .map(managedTitleToSummary);
+
+  const sections = classifyHomepageSections({
+    todayIso,
+    windowDays: COMING_SOON_WINDOW_DAYS,
+    managedComingSoon,
+    theatricalOnlyMovies,
+    trendingKeys,
+    upcomingCandidates: [
+      ...unwrapResults(upcomingNearMoviesP1),
+      ...unwrapResults(upcomingNearMoviesP2),
+      ...unwrapResults(upcomingNearTvP1),
+    ],
+    movieCandidates: [
+      ...managedMovies,
+      ...unwrapResults(moviesTopRatedRes),
+      ...trendingMovieItems,
+      ...unwrapResults(moviesPopP1),
+      ...unwrapResults(moviesPopP2),
+    ],
+    tvSeriesCandidates: [
+      ...managedSeries,
+      ...unwrapResults(seriesTopRatedRes),
+      ...trendingTvItems,
+      ...unwrapResults(seriesPopP1),
+      ...unwrapResults(seriesPopP2),
+    ],
+    kDramaCandidates: [
+      ...managedKDrama,
+      ...unwrapResults(kDramaTopRatedRes),
+      ...unwrapResults(kDramaPopP1),
+      ...unwrapResults(kDramaPopP2),
+    ],
+    tvShowCandidates: [
+      ...unwrapResults(tvShowsTopRatedRes),
+      ...unwrapResults(tvShowsPopP1),
+      ...unwrapResults(tvShowsPopP2),
+    ],
+    limitPerSection: 20,
+    comingSoonLimit: 16,
+  });
+
+  const totalCount =
+    sections.comingSoon.length +
+    sections.trendingMovies.length +
+    sections.trendingSeries.length +
+    sections.trendingKDrama.length +
+    sections.trendingTvShows.length;
+
+  if (totalCount === 0) {
+    return {
+      ok: false,
+      message: "Unable to load live discovery feeds right now. Please try again shortly.",
+    };
+  }
+
+  // Build up to 15 curated, unique, high-artwork hero slides (strictly 2026+, zero anime)
+  const featuredManagedSlides: HeroSlide[] = eligibleManaged
+    .filter((entry) => entry.featured && entry.backdropUrl)
+    .map((entry) => ({
+      media: {
+        ...managedTitleToSummary(entry),
+        isComingSoon: entry.availabilityStatus === "coming_soon",
+      },
+      trailerKey: extractYouTubeKey(entry.trailerUrl),
+      trailerUrl: entry.trailerUrl,
+    }))
+    .filter((slide) => !isAnimeItem(slide.media));
+
+  const hasHeroArtwork = (item: MediaSummary) =>
+    Boolean(
+      item.backdropPath &&
+        item.posterPath &&
+        item.overview &&
+        item.overview.trim().length > 0 &&
+        !isAnimeItem(item),
+    );
+
+  // Score and diversify across movies (priority), series, K-drama, and near-term Coming Soon
+  const heroCandidates = diversifyByPrimaryGenre(
+    [
+      ...sections.trendingMovies.filter(hasHeroArtwork).slice(0, 7),
+      ...sections.comingSoon.filter(hasHeroArtwork).slice(0, 3),
+      ...sections.trendingSeries.filter(hasHeroArtwork).slice(0, 3),
+      ...sections.trendingKDrama.filter(hasHeroArtwork).slice(0, 2),
+      ...sections.trendingTvShows.filter(hasHeroArtwork).slice(0, 1),
+      ...sections.trendingMovies.filter(hasHeroArtwork).slice(7),
+      ...sections.trendingSeries.filter(hasHeroArtwork).slice(3),
+    ].sort(
+      (a, b) =>
+        computeCurationScore(b, { isTrending: trendingKeys.has(getMediaKey(b)) }) -
+        computeCurationScore(a, { isTrending: trendingKeys.has(getMediaKey(a)) }),
+    ),
+  );
+
+  const seenHero = new Set<string>();
+  const combinedSlides: HeroSlide[] = [];
+
+  for (const slide of featuredManagedSlides) {
+    if (combinedSlides.length >= MAX_HERO_SLIDES) break;
+    const key = getMediaKey(slide.media);
+    if (seenHero.has(key)) continue;
+    seenHero.add(key);
+    combinedSlides.push(slide);
+  }
+
+  for (const item of heroCandidates) {
+    if (combinedSlides.length >= MAX_HERO_SLIDES) break;
+    const key = getMediaKey(item);
+    if (seenHero.has(key)) continue;
+    seenHero.add(key);
+    combinedSlides.push({ media: item });
+  }
+
+  // Prefetch single official trailer key per hero slide in parallel
+  const trailerLookups = await Promise.allSettled(
+    combinedSlides.map(async (slide) => {
+      if (slide.trailerKey || slide.trailerUrl || slide.media.href?.includes("/custom-")) {
+        return slide.trailerKey ?? null;
+      }
+      const videos = await provider.getVideos(slide.media.mediaType, slide.media.id);
+      return pickPrimaryOfficialTrailer(videos).youtubeKey;
+    }),
+  );
+
+  const heroSlides: HeroSlide[] = combinedSlides.map((slide, idx) => {
+    const lookup = trailerLookups[idx];
+    return {
+      ...slide,
+      trailerKey:
+        lookup?.status === "fulfilled"
+          ? (lookup.value ?? slide.trailerKey ?? null)
+          : (slide.trailerKey ?? null),
+    };
+  });
+
+  return {
+    ok: true,
+    heroSlides,
+    sections,
+    todayIso,
+    tomorrowIso,
+    comingSoonMaxIso,
+  };
 }
 
 export default async function HomePage() {
@@ -88,52 +434,50 @@ export default async function HomePage() {
   }
 
   return (
-    <div className="space-y-12">
-      {feeds.featured ? (
-        <HeroBanner media={feeds.featured} initialTrailerKey={feeds.initialTrailerKey} />
-      ) : null}
+    <div className="space-y-10 sm:space-y-12 2xl:space-y-14">
+      {feeds.heroSlides.length > 0 ? <HeroBanner slides={feeds.heroSlides} /> : null}
 
       <MediaCarousel
-        title="Trending Today"
-        subtitle="What everyone is discovering right now"
-        items={feeds.trendingRest}
-        seeAllHref="/movies"
-      />
-
-      <MediaCarousel
-        title="Now Playing in Theaters"
-        subtitle="Recent theatrical releases"
-        items={feeds.nowPlaying}
-        seeAllHref="/movies?sortBy=primary_release_date.desc"
-      />
-
-      <MediaCarousel
-        title="Airing Today on TV"
-        subtitle="New episodes broadcasting today"
-        items={feeds.airingToday}
-        seeAllHref="/tv"
-      />
-
-      <MediaCarousel
-        title="Top Rated Movies"
-        subtitle="Critically acclaimed cinema of all time"
-        items={feeds.topRatedMovies}
-        seeAllHref="/movies?sortBy=vote_average.desc"
-      />
-
-      <MediaCarousel
-        title="Top Rated TV Series"
-        subtitle="Highest-rated shows worth binging"
-        items={feeds.topRatedTv}
-        seeAllHref="/tv?sortBy=vote_average.desc"
-      />
-
-      <MediaCarousel
+        indexLabel="01"
         title="Coming Soon"
-        subtitle="Upcoming theatrical premieres"
-        items={feeds.upcoming}
-        seeAllHref="/movies?sortBy=primary_release_date.desc"
+        subtitle="Upcoming releases within the next 60 days and theatrical titles awaiting digital release"
+        items={feeds.sections.comingSoon}
+        seeAllHref={`/movies?releaseDateGte=${feeds.tomorrowIso}&releaseDateLte=${feeds.comingSoonMaxIso}&sortBy=popularity.desc`}
       />
+
+      <MediaCarousel
+        indexLabel="02"
+        title="Trending Movies"
+        subtitle="Top-curated single films from 2026 onward, ranked by rating, popularity, and artwork"
+        items={feeds.sections.trendingMovies}
+        seeAllHref={`/movies?releaseDateGte=${MIN_HOMEPAGE_MOVIE_DATE}&releaseDateLte=${feeds.todayIso}&sortBy=popularity.desc`}
+      />
+
+      <MediaCarousel
+        indexLabel="03"
+        title="Trending Series"
+        subtitle="Top-curated scripted TV series released from 2026 onward"
+        items={feeds.sections.trendingSeries}
+        seeAllHref={`/tv?releaseDateGte=${MIN_HOMEPAGE_MOVIE_DATE}&releaseDateLte=${feeds.todayIso}&sortBy=popularity.desc`}
+      />
+
+      <MediaCarousel
+        indexLabel="04"
+        title="Trending K-Drama"
+        subtitle="Top-curated Korean dramas released from 2026 onward"
+        items={feeds.sections.trendingKDrama}
+        seeAllHref={`/tv?originCountry=KR&releaseDateGte=${MIN_HOMEPAGE_MOVIE_DATE}&releaseDateLte=${feeds.todayIso}&sortBy=popularity.desc`}
+      />
+
+      <MediaCarousel
+        indexLabel="05"
+        title="Trending TV Shows"
+        subtitle="Top-curated reality, talk, news, and variety shows from 2026 onward"
+        items={feeds.sections.trendingTvShows}
+        seeAllHref={`/tv?genre=${encodeURIComponent(TV_SHOW_GENRE_PARAM)}&releaseDateGte=${MIN_HOMEPAGE_MOVIE_DATE}&releaseDateLte=${feeds.todayIso}&sortBy=popularity.desc`}
+      />
+
+      <PersonalizedSections />
     </div>
   );
 }

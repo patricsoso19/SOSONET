@@ -5,11 +5,14 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
 import { useQuery } from "@tanstack/react-query";
-import { Film, Loader2, Search, Tv, User, X } from "lucide-react";
+import { AlertCircle, Film, Loader2, Search, Star, Tv, User, X } from "lucide-react";
 import type { PaginatedResult, SearchResultItem } from "@/lib/media-provider/types";
-import { buildImageUrl, formatRating, formatYear } from "@/lib/format";
+import { buildImageUrl, formatRating, formatYear, isTmdbImageUrl } from "@/lib/format";
+import { getSearchItemKey, splitTitleForHighlight } from "@/lib/search-utils";
+import { RequestTitleAction } from "./RequestTitleAction";
+import { cn } from "@/lib/utils";
 
-function useDebouncedValue(value: string, delay = 280) {
+function useDebouncedValue(value: string, delay = 220) {
   const [debounced, setDebounced] = useState(value);
   useEffect(() => {
     const id = window.setTimeout(() => setDebounced(value), delay);
@@ -28,7 +31,9 @@ export function SearchModal({
   const router = useRouter();
   const inputRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
-  const debouncedQuery = useDebouncedValue(query.trim(), 280);
+  const [activeIdx, setActiveIdx] = useState(-1);
+  const trimmed = query.trim();
+  const debouncedQuery = useDebouncedValue(trimmed, 220);
 
   useEffect(() => {
     if (!open) return;
@@ -48,16 +53,17 @@ export function SearchModal({
     };
   }, [open, onClose]);
 
-  const { data, isFetching, isError } = useQuery<PaginatedResult<SearchResultItem>>({
+  const { data, isFetching, isError, isSuccess } = useQuery<PaginatedResult<SearchResultItem>>({
     queryKey: ["instant-search", debouncedQuery],
     enabled: open && debouncedQuery.length >= 2,
-    queryFn: async () => {
+    staleTime: 5 * 60_000,
+    queryFn: async ({ signal }) => {
       const response = await fetch(
         `/api/search?q=${encodeURIComponent(debouncedQuery)}&page=1&type=all`,
+        { signal },
       );
       if (!response.ok) {
-        const body = (await response.json().catch(() => null)) as { error?: string } | null;
-        throw new Error(body?.error ?? "Unable to search right now.");
+        throw new Error("Search service is temporarily unavailable.");
       }
       return response.json() as Promise<PaginatedResult<SearchResultItem>>;
     },
@@ -66,84 +72,139 @@ export function SearchModal({
   if (!open) return null;
 
   const results = (data?.results ?? []).slice(0, 8);
+  const showLoading = isFetching || (trimmed.length >= 2 && trimmed !== debouncedQuery);
+  const showNoResults =
+    !showLoading &&
+    !isError &&
+    isSuccess &&
+    debouncedQuery.length >= 2 &&
+    results.length === 0;
+
+  const getItemHref = (item: SearchResultItem) =>
+    item.mediaType === "person"
+      ? `/person/${item.id}`
+      : (item.href ?? `/${item.mediaType}/${item.id}`);
 
   const handleSubmit = (event: React.FormEvent) => {
     event.preventDefault();
-    const trimmed = query.trim();
+    if (activeIdx >= 0 && results[activeIdx]) {
+      const href = getItemHref(results[activeIdx]!);
+      onClose();
+      router.push(href);
+      return;
+    }
     if (!trimmed) return;
     onClose();
     router.push(`/search?q=${encodeURIComponent(trimmed)}`);
   };
 
+  const handleKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === "ArrowDown" && results.length > 0) {
+      event.preventDefault();
+      setActiveIdx((prev) => (prev + 1) % results.length);
+    } else if (event.key === "ArrowUp" && results.length > 0) {
+      event.preventDefault();
+      setActiveIdx((prev) => (prev <= 0 ? results.length - 1 : prev - 1));
+    }
+  };
+
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center bg-black/70 px-4 pt-[10vh] backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-start justify-center bg-black/75 px-4 pt-[8vh] backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
-      aria-label="Search SOSONET"
+      aria-label="Search SosoNet"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-2xl overflow-hidden rounded-3xl border border-border bg-surface shadow-2xl"
+        className="w-full max-w-2xl overflow-hidden rounded-2xl border border-border bg-surface shadow-2xl"
         onClick={(event) => event.stopPropagation()}
       >
-        <form onSubmit={handleSubmit} className="flex items-center gap-3 border-b border-border px-5 py-4">
+        <form
+          onSubmit={handleSubmit}
+          className="flex items-center gap-3 border-b border-border px-4 py-3.5 sm:px-5"
+        >
           <Search className="h-5 w-5 shrink-0 text-text-muted" aria-hidden="true" />
           <input
             ref={inputRef}
             type="search"
             value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search movies, TV shows, actors, directors..."
+            onChange={(event) => {
+              setQuery(event.target.value);
+              setActiveIdx(-1);
+            }}
+            onKeyDown={handleKeyDown}
+            placeholder="Search movies, TV shows, actors..."
             className="w-full bg-transparent text-base text-text placeholder:text-text-muted focus:outline-none"
           />
-          {isFetching ? (
+          {showLoading ? (
             <Loader2 className="h-4 w-4 shrink-0 animate-spin text-accent" aria-label="Searching" />
           ) : null}
           <button
             type="button"
             onClick={onClose}
             aria-label="Close search"
-            className="rounded-lg p-1.5 text-text-muted transition-colors hover:bg-surface-elevated hover:text-text"
+            className="rounded-lg p-1.5 text-text-muted transition-colors hover:bg-surface-elevated hover:text-text cursor-pointer"
           >
             <X className="h-4 w-4" />
           </button>
         </form>
 
-        <div className="max-h-[60vh] overflow-y-auto p-3">
-          {debouncedQuery.length < 2 ? (
+        <div className="max-h-[60vh] overflow-y-auto p-2.5 sm:p-3">
+          {trimmed.length < 2 ? (
             <div className="px-4 py-10 text-center text-sm text-text-muted">
               Type at least 2 characters to search across movies, series, and people.
               <div className="mt-2 text-xs opacity-75">
-                Tip: press <kbd className="rounded border border-border px-1.5 py-0.5">Enter</kbd> for all results
+                Use Arrow keys to navigate, <kbd className="rounded border border-border px-1.5 py-0.5">Enter</kbd> to open.
               </div>
             </div>
-          ) : isError ? (
-            <div className="px-4 py-8 text-center text-sm text-text-muted">
-              Search is unavailable right now. Make sure your TMDB token is configured in{" "}
-              <code className="rounded bg-surface-elevated px-1 py-0.5 text-xs">.env.local</code>.
+          ) : showLoading ? (
+            <div className="flex items-center justify-center gap-2.5 px-4 py-10 text-sm text-text-muted">
+              <Loader2 className="h-4 w-4 animate-spin text-accent" aria-hidden="true" />
+              <span>Searching SosoNet...</span>
             </div>
-          ) : results.length === 0 && !isFetching ? (
-            <div className="px-4 py-8 text-center text-sm text-text-muted">
-              No matches found for &ldquo;{debouncedQuery}&rdquo;.
+          ) : isError ? (
+            <div className="flex flex-col items-center gap-2 px-4 py-8 text-center">
+              <AlertCircle className="h-6 w-6 text-amber-400" aria-hidden="true" />
+              <p className="text-sm font-medium text-text">
+                Search service is temporarily unavailable.
+              </p>
+              <p className="text-xs text-text-muted">
+                Please try again shortly.
+              </p>
+            </div>
+          ) : showNoResults ? (
+            <div className="px-4 py-8 text-center">
+              <p className="text-sm font-semibold text-text">
+                No matching movie or series found.
+              </p>
+              <p className="mt-1 text-xs text-text-muted">
+                This title is not currently available in the SosoNet catalog.
+              </p>
+              <RequestTitleAction title={debouncedQuery} />
             </div>
           ) : (
             <ul className="space-y-1">
-              {results.map((item) => {
+              {results.map((item, idx) => {
                 const isPerson = item.mediaType === "person";
-                const href = `/${item.mediaType}/${item.id}`;
+                const href = getItemHref(item);
                 const imageUrl = buildImageUrl(
                   isPerson ? item.profilePath : item.posterPath,
                   "w185",
                 );
                 const title = isPerson ? item.name : item.title;
+                const selected = idx === activeIdx;
 
                 return (
-                  <li key={`${item.mediaType}-${item.id}`}>
+                  <li key={getSearchItemKey(item)}>
                     <Link
                       href={href}
+                      onMouseEnter={() => setActiveIdx(idx)}
                       onClick={onClose}
-                      className="flex items-center gap-3.5 rounded-2xl p-2.5 transition-colors hover:bg-surface-elevated"
+                      className={cn(
+                        "flex items-center gap-3.5 rounded-xl p-2.5 transition-colors",
+                        selected ? "bg-surface-elevated" : "hover:bg-surface-elevated/70",
+                      )}
                     >
                       <div className="relative h-14 w-10 shrink-0 overflow-hidden rounded-lg bg-surface-elevated">
                         {imageUrl ? (
@@ -151,37 +212,55 @@ export function SearchModal({
                             src={imageUrl}
                             alt={title}
                             fill
+                            unoptimized={!isTmdbImageUrl(imageUrl)}
                             sizes="40px"
                             className="object-cover"
                           />
                         ) : (
                           <div className="flex h-full w-full items-center justify-center text-text-muted">
-                            {isPerson ? <User className="h-4 w-4" /> : item.mediaType === "tv" ? <Tv className="h-4 w-4" /> : <Film className="h-4 w-4" />}
+                            {isPerson ? (
+                              <User className="h-4 w-4" />
+                            ) : item.mediaType === "tv" ? (
+                              <Tv className="h-4 w-4" />
+                            ) : (
+                              <Film className="h-4 w-4" />
+                            )}
                           </div>
                         )}
                       </div>
                       <div className="min-w-0 flex-1">
-                        <div className="truncate text-sm font-semibold text-text">{title}</div>
-                        <div className="mt-0.5 flex items-center gap-2 text-xs text-text-muted">
-                          <span className="uppercase tracking-wide">
-                            {isPerson ? item.knownForDepartment : item.mediaType === "tv" ? "TV Series" : "Movie"}
+                        <div className="truncate text-sm font-semibold text-text">
+                          {splitTitleForHighlight(title, trimmed).map((seg, i) =>
+                            seg.match ? (
+                              <mark
+                                key={`${i}-${seg.text}`}
+                                className="rounded bg-accent/25 px-0.5 text-accent font-bold"
+                              >
+                                {seg.text}
+                              </mark>
+                            ) : (
+                              <span key={`${i}-${seg.text}`}>{seg.text}</span>
+                            ),
+                          )}
+                        </div>
+                        <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-text-muted">
+                          <span className="rounded bg-accent/15 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-accent">
+                            {isPerson
+                              ? item.knownForDepartment
+                              : (item.badgeLabel ?? (item.mediaType === "tv" ? "TV Series" : "Movie"))}
                           </span>
                           {!isPerson ? (
                             <>
-                              <span>•</span>
                               <span>{formatYear(item.releaseDate)}</span>
                               {item.rating > 0 ? (
-                                <>
-                                  <span>•</span>
-                                  <span className="text-accent font-medium">{formatRating(item.rating)}</span>
-                                </>
+                                <span className="inline-flex items-center gap-0.5 font-medium text-text">
+                                  <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
+                                  {formatRating(item.rating)}
+                                </span>
                               ) : null}
                             </>
                           ) : item.knownForTitles.length > 0 ? (
-                            <>
-                              <span>•</span>
-                              <span className="truncate">{item.knownForTitles.join(", ")}</span>
-                            </>
+                            <span className="truncate">{item.knownForTitles.join(", ")}</span>
                           ) : null}
                         </div>
                       </div>
@@ -193,14 +272,14 @@ export function SearchModal({
           )}
         </div>
 
-        {debouncedQuery.length >= 2 ? (
+        {trimmed.length >= 2 && !showNoResults ? (
           <div className="border-t border-border px-5 py-3 text-right">
             <Link
-              href={`/search?q=${encodeURIComponent(query.trim())}`}
+              href={`/search?q=${encodeURIComponent(trimmed)}`}
               onClick={onClose}
               className="text-xs font-semibold text-accent hover:text-accent-hover"
             >
-              View all results for &ldquo;{query.trim()}&rdquo; →
+              View all results for &ldquo;{trimmed}&rdquo; →
             </Link>
           </div>
         ) : null}

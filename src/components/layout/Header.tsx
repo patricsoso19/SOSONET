@@ -3,17 +3,20 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Bookmark, Clapperboard, Film, Home, Moon, Search, Sun, Tv } from "lucide-react";
+import { Bookmark, Clapperboard, Film, Home, Moon, Search, Sparkles, Sun, Tv } from "lucide-react";
 import { useTheme } from "@/components/providers/AppProviders";
 import { useLibrary } from "@/features/library/LibraryContext";
 import { cn } from "@/lib/utils";
+import { AccountMenu } from "./AccountMenu";
 import { SearchModal } from "./SearchModal";
+import { SmartSearchAutocomplete } from "./SmartSearchAutocomplete";
 
 const NAV_ITEMS = [
-  { href: "/", label: "Discover", icon: Home },
-  { href: "/movies", label: "Movies", icon: Film },
-  { href: "/tv", label: "TV Shows", icon: Tv },
-  { href: "/library", label: "Library", icon: Bookmark },
+  { href: "/", label: "Discover", mobileLabel: "Home", icon: Home },
+  { href: "/movies", label: "Movies", mobileLabel: "Movies", icon: Film },
+  { href: "/tv", label: "TV Shows", mobileLabel: "TV", icon: Tv },
+  { href: "/tv?originCountry=KR", label: "K-Drama", mobileLabel: "K-Drama", icon: Sparkles },
+  { href: "/library", label: "Library", mobileLabel: "Library", icon: Bookmark },
 ];
 
 export function Header() {
@@ -36,21 +39,25 @@ export function Header() {
   return (
     <>
       <header className="sticky top-0 z-40 border-b border-border bg-bg/85 backdrop-blur-xl">
-        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+        <div className="mx-auto flex h-16 max-w-[1600px] items-center justify-between gap-3 px-4 sm:gap-4 sm:px-6 lg:px-8 2xl:h-[72px] 2xl:max-w-[1920px] 2xl:px-10">
           <div className="flex items-center gap-8">
             <Link href="/" className="flex items-center gap-2.5 group">
               <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-accent text-accent-contrast shadow-sm transition-transform group-hover:scale-105">
                 <Clapperboard className="h-5 w-5" />
               </span>
               <span className="font-display text-lg font-bold tracking-tight text-text">
-                SOSO<span className="text-accent">NET</span>
+                Soso<span className="text-accent">Net</span>
               </span>
             </Link>
 
             <nav aria-label="Primary" className="hidden items-center gap-1 md:flex">
               {NAV_ITEMS.map(({ href, label }) => {
-                const active =
-                  href === "/" ? pathname === "/" : pathname.startsWith(href);
+                const isShortcut = href.includes("?");
+                const active = isShortcut
+                  ? false
+                  : href === "/"
+                    ? pathname === "/"
+                    : pathname.startsWith(href);
                 return (
                   <Link
                     key={href}
@@ -75,17 +82,15 @@ export function Header() {
           </div>
 
           <div className="flex items-center gap-2">
+            <SmartSearchAutocomplete className="hidden w-56 sm:block md:w-60 lg:w-72 xl:w-80" />
+
             <button
               type="button"
               onClick={() => setSearchOpen(true)}
               aria-label="Open search"
-              className="flex h-10 items-center gap-2.5 rounded-xl border border-border bg-surface px-3 text-sm text-text-muted transition-colors hover:border-accent/40 hover:text-text sm:w-56 lg:w-72"
+              className="flex h-10 w-10 items-center justify-center rounded-xl border border-border bg-surface text-text-muted transition-colors hover:border-accent/40 hover:text-text sm:hidden cursor-pointer"
             >
               <Search className="h-4 w-4 shrink-0" />
-              <span className="hidden truncate sm:inline">Search titles, people...</span>
-              <kbd className="ml-auto hidden rounded-md border border-border bg-surface-elevated px-1.5 py-0.5 text-[10px] font-medium lg:inline">
-                Ctrl K
-              </kbd>
             </button>
 
             <button
@@ -96,6 +101,8 @@ export function Header() {
             >
               {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             </button>
+
+            <AccountMenu />
           </div>
         </div>
       </header>
@@ -105,9 +112,14 @@ export function Header() {
         aria-label="Mobile navigation"
         className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-bg/95 backdrop-blur-xl md:hidden"
       >
-        <div className="grid grid-cols-4 px-2 py-1.5">
-          {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
-            const active = href === "/" ? pathname === "/" : pathname.startsWith(href);
+        <div className="grid grid-cols-5 px-1.5 py-1.5">
+          {NAV_ITEMS.map(({ href, mobileLabel, icon: Icon }) => {
+            const isShortcut = href.includes("?");
+            const active = isShortcut
+              ? false
+              : href === "/"
+                ? pathname === "/"
+                : pathname.startsWith(href);
             return (
               <Link
                 key={href}
@@ -118,7 +130,7 @@ export function Header() {
                 )}
               >
                 <Icon className="h-5 w-5" />
-                <span>{label}</span>
+                <span>{mobileLabel}</span>
               </Link>
             );
           })}

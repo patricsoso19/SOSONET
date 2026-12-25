@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import { MediaCard } from "@/components/media/MediaCard";
-import { Pagination } from "@/components/ui/Pagination";
 import { EmptyState, SetupNotice } from "@/components/ui/States";
 import { BrowseFilters } from "@/features/browse/BrowseFilters";
+import { InfiniteCatalogGrid } from "@/features/browse/InfiniteCatalogGrid";
+import { getCountryName, MIN_HOMEPAGE_MOVIE_DATE } from "@/lib/format";
 import { getMediaProvider, type MediaType } from "@/lib/media-provider";
 import { discoverQuerySchema } from "@/lib/security";
 
@@ -10,8 +10,8 @@ export const revalidate = 3600;
 
 export async function generateBrowseMetadata(type: MediaType): Promise<Metadata> {
   return type === "movie"
-    ? { title: "Movies", description: "Browse and filter popular, top-rated, and upcoming movies." }
-    : { title: "TV Shows", description: "Browse and filter popular, airing, and top-rated TV series." };
+    ? { title: "Movies", description: "Browse and filter 2026+ releases, action, sci-fi, and top-rated movies." }
+    : { title: "TV Shows", description: "Browse and filter popular TV series, K-Dramas, and top-rated shows." };
 }
 
 export async function BrowseCatalogPage({
@@ -41,6 +41,10 @@ export async function BrowseCatalogPage({
     genre: pick("genre") || undefined,
     year: pick("year") || undefined,
     language: pick("language") || undefined,
+    originCountry: pick("originCountry") || undefined,
+    releaseDateGte: pick("releaseDateGte") || undefined,
+    releaseDateLte: pick("releaseDateLte") || undefined,
+    voteCountGte: pick("voteCountGte") || undefined,
     minRating: pick("minRating") || undefined,
     sortBy: pick("sortBy") || "popularity.desc",
   });
@@ -51,20 +55,68 @@ export async function BrowseCatalogPage({
 
   const [genres, catalog] = await Promise.all([
     provider.getGenres(type),
-    provider.discover(filters),
+    provider.discover({
+      ...filters,
+      voteCountGte:
+        filters.sortBy === "vote_average.desc" && filters.releaseDateGte
+          ? (filters.voteCountGte ?? 50)
+          : filters.voteCountGte,
+    }),
   ]);
 
-  const basePath = type === "movie" ? "/movies" : "/tv";
+  const isKDrama = type === "tv" && filters.originCountry === "KR";
+  const isTvShowsFilter = type === "tv" && Boolean(filters.genre?.includes("|"));
+  const is2026PlusMovies =
+    type === "movie" &&
+    Boolean(filters.releaseDateGte && filters.releaseDateGte >= MIN_HOMEPAGE_MOVIE_DATE);
+
+  const activeGenreName = filters.genre && !filters.genre.includes("|")
+    ? genres.find((g) => String(g.id) === filters.genre)?.name
+    : undefined;
+
+  let heading = type === "movie" ? "Explore Movies" : "Explore TV Shows";
+  let subtitle =
+    "Filter by genre, country, release year, language, and rating — every view is shareable by URL.";
+
+  if (isKDrama) {
+    heading = activeGenreName ? `K-Drama · ${activeGenreName}` : "Trending K-Drama";
+    subtitle = "Popular Korean dramas, romances, thrillers, and trending series from South Korea.";
+  } else if (isTvShowsFilter) {
+    heading = "TV Shows";
+    subtitle = "Reality, talk, news, variety, and non-scripted television shows.";
+  } else if (is2026PlusMovies) {
+    heading = activeGenreName ? `2026+ ${activeGenreName} Movies` : "2026+ Movies";
+    subtitle = "Discover films released from 2026 onwards, sorted and filtered to your taste.";
+  } else if (activeGenreName) {
+    heading = `${activeGenreName} ${type === "movie" ? "Movies" : "TV Shows"}`;
+  } else if (filters.originCountry) {
+    heading = `${getCountryName(filters.originCountry)} ${type === "movie" ? "Movies" : "TV Shows"}`;
+  }
+
+  const displayResults = isKDrama
+    ? catalog.results.map((item) => ({ ...item, badgeLabel: item.badgeLabel ?? "K-Drama" }))
+    : catalog.results;
+
+  const baseFilterKey = JSON.stringify({
+    type,
+    genre: filters.genre ?? "",
+    year: filters.year ?? "",
+    language: filters.language ?? "",
+    originCountry: filters.originCountry ?? "",
+    releaseDateGte: filters.releaseDateGte ?? "",
+    releaseDateLte: filters.releaseDateLte ?? "",
+    voteCountGte: filters.voteCountGte ?? "",
+    minRating: filters.minRating ?? "",
+    sortBy: filters.sortBy,
+  });
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
       <div>
-        <h1 className="font-display text-3xl font-bold tracking-tight text-text sm:text-4xl">
-          {type === "movie" ? "Explore Movies" : "Explore TV Shows"}
+        <h1 className="font-display text-2xl font-bold tracking-tight text-text sm:text-3xl lg:text-4xl">
+          {heading}
         </h1>
-        <p className="mt-1.5 text-sm text-text-muted">
-          Filter by genre, release year, language, and rating — every view is shareable by URL.
-        </p>
+        <p className="mt-1 text-sm text-text-muted">{subtitle}</p>
       </div>
 
       <BrowseFilters
@@ -74,39 +126,40 @@ export async function BrowseCatalogPage({
         activeSort={filters.sortBy}
         activeYear={filters.year}
         activeLanguage={filters.language}
+        activeCountry={filters.originCountry}
+        activeReleaseDateGte={filters.releaseDateGte}
+        activeReleaseDateLte={filters.releaseDateLte}
         activeMinRating={filters.minRating}
       />
 
-      {catalog.results.length === 0 ? (
+      {displayResults.length === 0 ? (
         <EmptyState
           title="No matching titles"
           description="Try clearing one or more filters to broaden your discovery results."
         />
       ) : (
-        <>
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
-            {catalog.results.map((media, idx) => (
-              <MediaCard
-                key={`${media.mediaType}-${media.id}`}
-                media={media}
-                priority={idx < 6}
-              />
-            ))}
-          </div>
-
-          <Pagination
-            basePath={basePath}
-            currentPage={catalog.page}
-            totalPages={catalog.totalPages}
-            query={{
-              genre: filters.genre,
-              year: filters.year,
-              language: filters.language,
-              minRating: filters.minRating,
-              sortBy: filters.sortBy,
-            }}
-          />
-        </>
+        <InfiniteCatalogGrid
+          key={baseFilterKey}
+          initialItems={displayResults}
+          initialPage={catalog.page}
+          totalPages={catalog.totalPages}
+          filters={{
+            type,
+            genre: filters.genre,
+            year: filters.year,
+            language: filters.language,
+            originCountry: filters.originCountry,
+            releaseDateGte: filters.releaseDateGte,
+            releaseDateLte: filters.releaseDateLte,
+            voteCountGte:
+              filters.sortBy === "vote_average.desc" && filters.releaseDateGte
+                ? (filters.voteCountGte ?? 50)
+                : filters.voteCountGte,
+            minRating: filters.minRating,
+            sortBy: filters.sortBy,
+            isKDrama,
+          }}
+        />
       )}
     </div>
   );

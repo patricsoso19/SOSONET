@@ -4,10 +4,13 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
+  useState,
   useSyncExternalStore,
   type ReactNode,
 } from "react";
+import { useAuth } from "@/features/auth/AuthContext";
 import type { MediaSummary, MediaType } from "@/lib/media-provider/types";
 import {
   createLocalStorageLibraryRepository,
@@ -88,67 +91,173 @@ export function toLibraryEntryInput(
 }
 
 export function LibraryProvider({ children }: { children: ReactNode }) {
-  const state = useSyncExternalStore(subscribe, getClientSnapshot, getServerSnapshot);
+  const { authenticated, user } = useAuth();
+  const localState = useSyncExternalStore(subscribe, getClientSnapshot, getServerSnapshot);
   const hydrated = useSyncExternalStore(
     subscribeHydration,
     () => true,
     () => false,
   );
 
+  const [accountState, setAccountState] = useState<LibraryState | null>(null);
+
+  // Sync user-specific library from the server when signed in
+  useEffect(() => {
+    if (!authenticated || !user?.id) {
+      return;
+    }
+    let cancelled = false;
+    void fetch("/api/account/library", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: Partial<LibraryState> | null) => {
+        if (!cancelled && data) {
+          setAccountState({
+            version: 1,
+            watchlist: Array.isArray(data.watchlist) ? data.watchlist : [],
+            favorites: Array.isArray(data.favorites) ? data.favorites : [],
+            history: Array.isArray(data.history) ? data.history : [],
+          });
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [authenticated, user?.id]);
+
+  const effectiveState = authenticated && accountState ? accountState : localState;
+
   const isInBucket = useCallback(
     (bucket: LibraryBucket, mediaType: MediaType, id: number) =>
-      state[bucket].some((item) => item.mediaType === mediaType && item.id === id),
-    [state],
+      effectiveState[bucket].some((item) => item.mediaType === mediaType && item.id === id),
+    [effectiveState],
   );
 
   const toggleItem = useCallback(
     (bucket: "watchlist" | "favorites", item: Omit<LibraryEntry, "addedAt">) => {
+      const withTime: LibraryEntry = { ...item, addedAt: Date.now() };
+      if (authenticated) {
+        setAccountState((prev) => {
+          const base = prev ?? EMPTY_LIBRARY_STATE;
+          const exists = base[bucket].some(
+            (e) => e.mediaType === item.mediaType && e.id === item.id,
+          );
+          return {
+            ...base,
+            [bucket]: exists
+              ? base[bucket].filter((e) => !(e.mediaType === item.mediaType && e.id === item.id))
+              : [withTime, ...base[bucket]],
+          };
+        });
+        void fetch("/api/account/library", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ bucket, item: withTime }),
+        }).catch(() => {});
+        return;
+      }
+
       emitUpdate((prev) => {
         const list = prev[bucket];
         const exists = list.some((e) => e.mediaType === item.mediaType && e.id === item.id);
         const nextList = exists
           ? list.filter((e) => !(e.mediaType === item.mediaType && e.id === item.id))
-          : [{ ...item, addedAt: Date.now() }, ...list];
+          : [withTime, ...list];
         return { ...prev, [bucket]: nextList };
       });
     },
-    [],
+    [authenticated],
   );
 
-  const removeItem = useCallback((bucket: LibraryBucket, mediaType: MediaType, id: number) => {
-    emitUpdate((prev) => ({
-      ...prev,
-      [bucket]: prev[bucket].filter((e) => !(e.mediaType === mediaType && e.id === id)),
-    }));
-  }, []);
+  const removeItem = useCallback(
+    (bucket: LibraryBucket, mediaType: MediaType, id: number) => {
+      if (authenticated) {
+        setAccountState((prev) => {
+          const base = prev ?? EMPTY_LIBRARY_STATE;
+          return {
+            ...base,
+            [bucket]: base[bucket].filter((e) => !(e.mediaType === mediaType && e.id === id)),
+          };
+        });
+        void fetch("/api/account/library", {
+          method: "DELETE",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ bucket, mediaType, id }),
+        }).catch(() => {});
+        return;
+      }
 
-  const recordView = useCallback((item: Omit<LibraryEntry, "addedAt">) => {
-    emitUpdate((prev) => {
-      const filtered = prev.history.filter(
-        (e) => !(e.mediaType === item.mediaType && e.id === item.id),
-      );
-      const nextHistory = [{ ...item, addedAt: Date.now() }, ...filtered].slice(0, MAX_HISTORY);
-      return { ...prev, history: nextHistory };
-    });
-  }, []);
+      emitUpdate((prev) => ({
+        ...prev,
+        [bucket]: prev[bucket].filter((e) => !(e.mediaType === mediaType && e.id === id)),
+      }));
+    },
+    [authenticated],
+  );
 
-  const clearBucket = useCallback((bucket: LibraryBucket) => {
-    emitUpdate((prev) => ({ ...prev, [bucket]: [] }));
-  }, []);
+  const recordView = useCallback(
+    (item: Omit<LibraryEntry, "addedAt">) => {
+      const withTime: LibraryEntry = { ...item, addedAt: Date.now() };
+      if (authenticated) {
+        setAccountState((prev) => {
+          const base = prev ?? EMPTY_LIBRARY_STATE;
+          const filtered = base.history.filter(
+            (e) => !(e.mediaType === item.mediaType && e.id === item.id),
+          );
+          return { ...base, history: [withTime, ...filtered].slice(0, MAX_HISTORY) };
+        });
+        void fetch("/api/account/history", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ type: "media", item: withTime }),
+        }).catch(() => {});
+        return;
+      }
+
+      emitUpdate((prev) => {
+        const filtered = prev.history.filter(
+          (e) => !(e.mediaType === item.mediaType && e.id === item.id),
+        );
+        const nextHistory = [withTime, ...filtered].slice(0, MAX_HISTORY);
+        return { ...prev, history: nextHistory };
+      });
+    },
+    [authenticated],
+  );
+
+  const clearBucket = useCallback(
+    (bucket: LibraryBucket) => {
+      if (authenticated) {
+        setAccountState((prev) => ({
+          ...(prev ?? EMPTY_LIBRARY_STATE),
+          [bucket]: [],
+        }));
+        void fetch("/api/account/library", {
+          method: "DELETE",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ bucket, clearAll: true }),
+        }).catch(() => {});
+        return;
+      }
+
+      emitUpdate((prev) => ({ ...prev, [bucket]: [] }));
+    },
+    [authenticated],
+  );
 
   const value = useMemo<LibraryContextValue>(
     () => ({
       hydrated,
-      watchlist: state.watchlist,
-      favorites: state.favorites,
-      history: state.history,
+      watchlist: effectiveState.watchlist,
+      favorites: effectiveState.favorites,
+      history: effectiveState.history,
       isInBucket,
       toggleItem,
       removeItem,
       recordView,
       clearBucket,
     }),
-    [hydrated, state, isInBucket, toggleItem, removeItem, recordView, clearBucket],
+    [hydrated, effectiveState, isInBucket, toggleItem, removeItem, recordView, clearBucket],
   );
 
   return <LibraryContext.Provider value={value}>{children}</LibraryContext.Provider>;

@@ -2,15 +2,17 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Calendar, Globe, Layers, Star, Tv } from "lucide-react";
+import { Calendar, Clock, Globe, Layers, MapPin, Play, Star, Tv } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
 import { SetupNotice } from "@/components/ui/States";
 import { LibraryActionButtons } from "@/components/media/LibraryActionButtons";
 import { MediaCarousel } from "@/components/media/MediaCarousel";
 import { CastGrid } from "@/features/details/CastGrid";
-import { TrailerButton } from "@/features/details/TrailerButton";
-import { WatchProvidersPanel } from "@/features/details/WatchProvidersPanel";
+import { InlineTrailerSection } from "@/features/details/InlineTrailerSection";
+import { TitleActions } from "@/features/details/TitleActions";
 import { HistoryTracker } from "@/features/library/HistoryTracker";
+import { findOverrideByTmdb, getManagedTitleById } from "@/lib/catalog/store";
+import { managedTitleToSummary } from "@/lib/catalog/types";
 import {
   buildImageUrl,
   formatCompactNumber,
@@ -18,7 +20,9 @@ import {
   formatRating,
   formatYear,
   getLanguageName,
+  isTmdbImageUrl,
 } from "@/lib/format";
+import { pickPrimaryOfficialTrailer } from "@/lib/homepage-catalog";
 import { getMediaProvider, MediaProviderError } from "@/lib/media-provider";
 import { parsePositiveInt } from "@/lib/security";
 
@@ -30,16 +34,36 @@ export async function generateMetadata({
   params: Promise<{ id: string }>;
 }): Promise<Metadata> {
   const { id } = await params;
+
+  if (id.startsWith("custom-")) {
+    const entry = await getManagedTitleById(id.slice("custom-".length));
+    if (!entry || entry.mediaType !== "tv" || entry.availabilityStatus === "draft") {
+      return { title: "Series" };
+    }
+    return {
+      title: entry.title,
+      description: entry.overview || `Details and official trailer for ${entry.title}.`,
+      openGraph: {
+        title: entry.title,
+        description: entry.overview,
+        images:
+          entry.backdropUrl ?? entry.posterUrl
+            ? [entry.backdropUrl ?? entry.posterUrl!]
+            : undefined,
+      },
+    };
+  }
+
   const tvId = parsePositiveInt(id);
   const provider = getMediaProvider();
-  if (!tvId || !provider.isConfigured()) return { title: "TV Show" };
+  if (!tvId || !provider.isConfigured()) return { title: "Series" };
 
   try {
     const show = await provider.getTvDetail(tvId);
     const ogImage = buildImageUrl(show.backdropPath ?? show.posterPath, "w1280");
     return {
       title: show.title,
-      description: show.overview || `Seasons, episodes, cast, and watch info for ${show.title}.`,
+      description: show.overview || `Seasons, episodes, cast, and official trailer for ${show.title}.`,
       openGraph: {
         title: show.title,
         description: show.overview,
@@ -47,7 +71,7 @@ export async function generateMetadata({
       },
     };
   } catch {
-    return { title: "TV Show" };
+    return { title: "Series" };
   }
 }
 
@@ -57,6 +81,172 @@ export default async function TvDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+
+  if (id.startsWith("custom-")) {
+    const entry = await getManagedTitleById(id.slice("custom-".length));
+    if (!entry || entry.mediaType !== "tv" || entry.availabilityStatus === "draft") {
+      notFound();
+    }
+
+    const summary = managedTitleToSummary(entry);
+    const backdropUrl = buildImageUrl(entry.backdropUrl, "original");
+    const posterUrl = buildImageUrl(entry.posterUrl, "w500") ?? "/images/poster-fallback.svg";
+    const trailer = pickPrimaryOfficialTrailer([], entry.trailerUrl);
+    const hasTrailer = Boolean(trailer.youtubeKey || trailer.directVideoUrl);
+
+    return (
+      <div className="space-y-9 sm:space-y-10">
+        <HistoryTracker media={summary} />
+
+        {/* 1. Hero / Poster & Primary Series Info */}
+        <section className="relative overflow-hidden rounded-2xl border border-white/10 bg-[#090c12] text-white shadow-2xl">
+          {backdropUrl ? (
+            <Image
+              src={backdropUrl}
+              alt={entry.title}
+              fill
+              preload
+              quality={90}
+              unoptimized={!isTmdbImageUrl(backdropUrl)}
+              sizes="(max-width: 1600px) 100vw, 1600px"
+              className="object-cover object-[50%_20%] opacity-100"
+            />
+          ) : null}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#090c12]/90 via-[#090c12]/65 to-[#090c12]/30"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#090c12]/92 via-transparent to-[#090c12]/25"
+          />
+
+          <div className="relative flex flex-col gap-6 p-5 sm:flex-row sm:gap-8 sm:p-8 lg:p-10">
+            <div className="relative mx-auto aspect-[2/3] w-48 shrink-0 overflow-hidden rounded-xl border border-white/20 shadow-2xl sm:mx-0 sm:w-56 lg:w-64">
+              <Image
+                src={posterUrl}
+                alt={entry.title}
+                fill
+                preload
+                unoptimized={!isTmdbImageUrl(posterUrl)}
+                sizes="(max-width: 640px) 192px, (max-width: 1024px) 224px, 256px"
+                className="object-cover opacity-100"
+              />
+            </div>
+
+            <div className="flex flex-1 flex-col justify-end space-y-4">
+              <div>
+                <div className="mb-1.5 flex flex-wrap items-center gap-2">
+                  {entry.availabilityStatus === "coming_soon" ? (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-amber-500 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-[#090c12]">
+                      <Clock className="h-3 w-3" aria-hidden="true" />
+                      Coming Soon
+                    </span>
+                  ) : null}
+                  {entry.category === "k-drama" ? (
+                    <span className="rounded-full bg-accent px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-accent-contrast">
+                      K-Drama
+                    </span>
+                  ) : null}
+                </div>
+                <h1 className="font-display text-3xl font-bold tracking-tight drop-shadow-[0_2px_10px_rgba(0,0,0,0.6)] sm:text-4xl lg:text-5xl">
+                  {entry.title}
+                </h1>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-slate-100">
+                {entry.rating > 0 ? (
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-black/45 px-3 py-1 font-semibold backdrop-blur-md">
+                    <Star className="h-4 w-4 fill-amber-400 text-amber-400" />
+                    {formatRating(entry.rating)}
+                  </span>
+                ) : null}
+                <span className="inline-flex items-center gap-1.5">
+                  <Calendar className="h-4 w-4 text-slate-200" />
+                  {entry.releaseYear}
+                </span>
+                {entry.productionCountry ? (
+                  <span className="inline-flex items-center gap-1.5">
+                    <MapPin className="h-4 w-4 text-slate-200" />
+                    {entry.productionCountry}
+                  </span>
+                ) : null}
+              </div>
+
+              {entry.genres.length > 0 ? (
+                <div className="flex flex-wrap gap-2">
+                  {entry.genres.map((genre) => (
+                    <Badge key={genre} className="border-white/25 bg-black/40 text-white backdrop-blur-md">
+                      {genre}
+                    </Badge>
+                  ))}
+                </div>
+              ) : null}
+
+              {entry.overview ? (
+                <p className="max-w-3xl text-sm leading-relaxed text-slate-100/95 sm:text-[15px]">
+                  {entry.overview}
+                </p>
+              ) : null}
+
+              <div className="flex flex-wrap items-center gap-2.5 pt-1">
+                {hasTrailer ? (
+                  <a
+                    href="#trailer"
+                    className="inline-flex h-10 items-center gap-2 rounded-xl bg-accent px-4 text-sm font-semibold text-accent-contrast shadow-sm transition-colors hover:bg-accent-hover"
+                  >
+                    <Play className="h-4 w-4 fill-current" />
+                    Watch Trailer
+                  </a>
+                ) : null}
+                <LibraryActionButtons media={summary} />
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* 2. Single Primary Official Trailer */}
+        <InlineTrailerSection
+          title={entry.title}
+          youtubeKey={trailer.youtubeKey}
+          videoUrl={trailer.directVideoUrl}
+          posterBackdropUrl={backdropUrl}
+        />
+
+        {/* 3. Series Information */}
+        <section className="rounded-2xl border border-border bg-surface p-5 sm:p-6">
+          <h2 className="mb-4 font-display text-lg font-bold text-text">Series Information</h2>
+          <dl className="grid grid-cols-2 gap-4 text-sm sm:grid-cols-3">
+            <div>
+              <dt className="text-xs uppercase tracking-wider text-text-muted">First Aired</dt>
+              <dd className="mt-1 font-medium text-text">
+                {formatDate(entry.releaseDate ?? `${entry.releaseYear}-01-01`)}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs uppercase tracking-wider text-text-muted">Status</dt>
+              <dd className="mt-1 font-medium text-text">
+                {entry.availabilityStatus === "coming_soon" ? "Coming Soon" : "Released"}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs uppercase tracking-wider text-text-muted">Country</dt>
+              <dd className="mt-1 font-medium text-text">{entry.productionCountry ?? "—"}</dd>
+            </div>
+          </dl>
+        </section>
+
+        {/* 4. WATCH NOW & DOWNLOAD SERIES (Strictly below trailer & metadata) */}
+        <TitleActions
+          title={entry.title}
+          mediaType="tv"
+          watchNowUrl={entry.watchNowUrl}
+          downloadUrl={entry.downloadUrl}
+        />
+      </div>
+    );
+  }
+
   const tvId = parsePositiveInt(id);
   if (!tvId) notFound();
 
@@ -79,51 +269,83 @@ export default async function TvDetailPage({
     throw error;
   }
 
-  const backdropUrl = buildImageUrl(show.backdropPath, "original");
-  const posterUrl = buildImageUrl(show.posterPath, "w500") ?? "/images/poster-fallback.svg";
-  const trailerKey = show.videos[0]?.key ?? null;
+  const rawOverride = await findOverrideByTmdb("tv", tvId);
+  const override = rawOverride && rawOverride.availabilityStatus !== "draft" ? rawOverride : null;
+
+  const backdropUrl = buildImageUrl(override?.backdropUrl ?? show.backdropPath, "original");
+  const posterUrl =
+    buildImageUrl(override?.posterUrl ?? show.posterPath, "w500") ?? "/images/poster-fallback.svg";
+  const overview = override?.overview || show.overview;
+  const trailer = pickPrimaryOfficialTrailer(show.videos, override?.trailerUrl);
+  const hasTrailer = Boolean(trailer.youtubeKey || trailer.directVideoUrl);
+  const countries =
+    override?.productionCountry
+      ? [override.productionCountry]
+      : show.productionCountries;
+  const isKDrama =
+    override?.category === "k-drama" ||
+    show.originalLanguage === "ko" ||
+    countries.some((c) => c.toLowerCase().includes("korea"));
 
   return (
-    <div className="space-y-12">
+    <div className="space-y-9 sm:space-y-10">
       <HistoryTracker media={show} />
 
-      <section className="relative overflow-hidden rounded-3xl border border-border bg-[#0b1019] text-white shadow-xl">
+      {/* 1. Hero / Poster & Primary Series Info (No Watch/Download buttons at top) */}
+      <section className="relative overflow-hidden rounded-2xl border border-white/10 bg-[#090c12] text-white shadow-2xl">
         {backdropUrl ? (
           <Image
             src={backdropUrl}
             alt={show.title}
             fill
-            priority
-            sizes="(max-width: 1280px) 100vw, 1280px"
-            className="object-cover object-center opacity-40"
+            preload
+            quality={90}
+            unoptimized={!isTmdbImageUrl(backdropUrl)}
+            sizes="(max-width: 1600px) 100vw, 1600px"
+            className="object-cover object-[50%_20%] opacity-100"
           />
         ) : null}
-        <div className="absolute inset-0 bg-gradient-to-t from-[#090c12] via-[#090c12]/80 to-[#090c12]/40" />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#090c12]/90 via-[#090c12]/65 to-[#090c12]/30"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#090c12]/92 via-transparent to-[#090c12]/25"
+        />
 
-        <div className="relative flex flex-col gap-8 p-6 sm:flex-row sm:p-10">
-          <div className="relative mx-auto aspect-[2/3] w-52 shrink-0 overflow-hidden rounded-2xl border border-white/15 shadow-2xl sm:mx-0 sm:w-64">
+        <div className="relative flex flex-col gap-6 p-5 sm:flex-row sm:gap-8 sm:p-8 lg:p-10">
+          <div className="relative mx-auto aspect-[2/3] w-48 shrink-0 overflow-hidden rounded-xl border border-white/20 shadow-2xl sm:mx-0 sm:w-56 lg:w-64">
             <Image
               src={posterUrl}
               alt={show.title}
               fill
-              priority
-              sizes="256px"
-              className="object-cover"
+              preload
+              unoptimized={!isTmdbImageUrl(posterUrl)}
+              sizes="(max-width: 640px) 192px, (max-width: 1024px) 224px, 256px"
+              className="object-cover opacity-100"
             />
           </div>
 
-          <div className="flex flex-1 flex-col justify-end space-y-5">
+          <div className="flex flex-1 flex-col justify-end space-y-4">
             <div>
-              {show.tagline ? (
-                <p className="mb-2 text-sm italic text-amber-300/90">&ldquo;{show.tagline}&rdquo;</p>
-              ) : null}
-              <h1 className="font-display text-3xl font-bold tracking-tight sm:text-5xl">
+              <div className="mb-1.5 flex flex-wrap items-center gap-2">
+                {isKDrama ? (
+                  <span className="rounded-full bg-accent px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-accent-contrast">
+                    K-Drama
+                  </span>
+                ) : null}
+                {show.tagline ? (
+                  <p className="text-sm italic text-amber-300/95">&ldquo;{show.tagline}&rdquo;</p>
+                ) : null}
+              </div>
+              <h1 className="font-display text-3xl font-bold tracking-tight drop-shadow-[0_2px_10px_rgba(0,0,0,0.6)] sm:text-4xl lg:text-5xl">
                 {show.title}
               </h1>
             </div>
 
-            <div className="flex flex-wrap items-center gap-3 text-sm text-slate-200">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 font-semibold backdrop-blur-md">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-slate-100">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-black/45 px-3 py-1 font-semibold backdrop-blur-md">
                 <Star className="h-4 w-4 fill-amber-400 text-amber-400" />
                 {formatRating(show.rating)}
                 <span className="text-xs font-normal text-slate-300">
@@ -131,119 +353,157 @@ export default async function TvDetailPage({
                 </span>
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <Calendar className="h-4 w-4 text-slate-300" />
-                {formatDate(show.releaseDate)}
+                <Calendar className="h-4 w-4 text-slate-200" />
+                {formatYear(show.releaseDate)}
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <Layers className="h-4 w-4 text-slate-300" />
+                <Layers className="h-4 w-4 text-slate-200" />
                 {show.numberOfSeasons} {show.numberOfSeasons === 1 ? "Season" : "Seasons"}
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <Tv className="h-4 w-4 text-slate-300" />
+                <Tv className="h-4 w-4 text-slate-200" />
                 {show.numberOfEpisodes} Episodes
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <Globe className="h-4 w-4 text-slate-300" />
+                <Globe className="h-4 w-4 text-slate-200" />
                 {getLanguageName(show.originalLanguage)}
               </span>
+              {countries.length > 0 ? (
+                <span className="inline-flex items-center gap-1.5">
+                  <MapPin className="h-4 w-4 text-slate-200" />
+                  {countries.slice(0, 2).join(", ")}
+                </span>
+              ) : null}
             </div>
 
             <div className="flex flex-wrap gap-2">
               {show.genres.map((genre) => (
                 <Link key={genre.id} href={`/tv?genre=${genre.id}`}>
-                  <Badge className="border-white/20 bg-white/10 text-white hover:bg-white/20">
+                  <Badge className="border-white/25 bg-black/40 text-white backdrop-blur-md hover:bg-black/65">
                     {genre.name}
                   </Badge>
                 </Link>
               ))}
             </div>
 
-            {show.overview ? (
-              <p className="max-w-3xl text-sm leading-relaxed text-slate-200/90 sm:text-base">
-                {show.overview}
+            {overview ? (
+              <p className="max-w-3xl text-sm leading-relaxed text-slate-100/95 sm:text-[15px]">
+                {overview}
               </p>
             ) : null}
 
-            <div className="flex flex-wrap items-center gap-3 pt-1">
-              <TrailerButton title={show.title} youtubeKey={trailerKey} />
+            <div className="flex flex-wrap items-center gap-2.5 pt-1">
+              {hasTrailer ? (
+                <a
+                  href="#trailer"
+                  className="inline-flex h-10 items-center gap-2 rounded-xl bg-accent px-4 text-sm font-semibold text-accent-contrast shadow-sm transition-colors hover:bg-accent-hover"
+                >
+                  <Play className="h-4 w-4 fill-current" />
+                  Watch Trailer
+                </a>
+              ) : null}
               <LibraryActionButtons media={show} />
             </div>
           </div>
         </div>
       </section>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        <div className="lg:col-span-2">
-          <WatchProvidersPanel providers={show.watchProviders} />
-        </div>
+      {/* 2. Single Primary Official Trailer */}
+      <InlineTrailerSection
+        title={show.title}
+        youtubeKey={trailer.youtubeKey}
+        videoUrl={trailer.directVideoUrl}
+        posterBackdropUrl={backdropUrl}
+      />
 
-        <section className="rounded-3xl border border-border bg-surface p-5 sm:p-6">
-          <h2 className="mb-4 font-display text-lg font-bold text-text">Series Info</h2>
-          <dl className="grid grid-cols-2 gap-4 text-sm">
-            <div>
-              <dt className="text-xs uppercase tracking-wider text-text-muted">Status</dt>
-              <dd className="mt-1 font-medium text-text">{show.status}</dd>
-            </div>
-            <div>
-              <dt className="text-xs uppercase tracking-wider text-text-muted">Last Aired</dt>
-              <dd className="mt-1 font-medium text-text">{formatDate(show.lastAirDate)}</dd>
-            </div>
-            <div>
-              <dt className="text-xs uppercase tracking-wider text-text-muted">Networks</dt>
-              <dd className="mt-1 font-medium text-text">
-                {show.networks.map((n) => n.name).join(", ") || "—"}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-xs uppercase tracking-wider text-text-muted">Language</dt>
-              <dd className="mt-1 font-medium text-text">{getLanguageName(show.originalLanguage)}</dd>
-            </div>
-          </dl>
+      {/* 3. Series Information & Relevant Metadata */}
+      <section className="rounded-2xl border border-border bg-surface p-5 sm:p-6">
+        <h2 className="mb-4 font-display text-lg font-bold text-text">Series Information</h2>
+        <dl className="grid grid-cols-2 gap-4 text-sm sm:grid-cols-3 lg:grid-cols-6">
+          <div>
+            <dt className="text-xs uppercase tracking-wider text-text-muted">First Aired</dt>
+            <dd className="mt-1 font-medium text-text">{formatDate(show.releaseDate)}</dd>
+          </div>
+          <div>
+            <dt className="text-xs uppercase tracking-wider text-text-muted">Last Aired</dt>
+            <dd className="mt-1 font-medium text-text">{formatDate(show.lastAirDate)}</dd>
+          </div>
+          <div>
+            <dt className="text-xs uppercase tracking-wider text-text-muted">Status</dt>
+            <dd className="mt-1 font-medium text-text">{show.status}</dd>
+          </div>
+          <div>
+            <dt className="text-xs uppercase tracking-wider text-text-muted">Networks</dt>
+            <dd className="mt-1 font-medium text-text">
+              {show.networks.map((n) => n.name).join(", ") || "—"}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-xs uppercase tracking-wider text-text-muted">Country</dt>
+            <dd className="mt-1 font-medium text-text">
+              {countries.length > 0 ? countries.join(", ") : "—"}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-xs uppercase tracking-wider text-text-muted">Language</dt>
+            <dd className="mt-1 font-medium text-text">{getLanguageName(show.originalLanguage)}</dd>
+          </div>
+        </dl>
 
-          {show.creators.length > 0 ? (
-            <div className="mt-5 border-t border-border pt-4">
-              <div className="mb-2 text-xs uppercase tracking-wider text-text-muted">Created By</div>
-              <div className="flex flex-wrap gap-2">
-                {show.creators.map((creator) => (
-                  <Link
-                    key={creator.id}
-                    href={`/person/${creator.id}`}
-                    className="rounded-lg bg-surface-elevated px-2.5 py-1 text-xs font-medium text-text hover:text-accent"
-                  >
-                    {creator.name}
-                  </Link>
-                ))}
-              </div>
+        {show.creators.length > 0 ? (
+          <div className="mt-5 border-t border-border pt-4">
+            <div className="mb-2 text-xs uppercase tracking-wider text-text-muted">Created By</div>
+            <div className="flex flex-wrap gap-2">
+              {show.creators.map((creator) => (
+                <Link
+                  key={creator.id}
+                  href={`/person/${creator.id}`}
+                  className="rounded-lg bg-surface-elevated px-2.5 py-1 text-xs font-medium text-text hover:text-accent"
+                >
+                  {creator.name}
+                </Link>
+              ))}
             </div>
-          ) : null}
-        </section>
-      </div>
+          </div>
+        ) : null}
+      </section>
+
+      {/* 4. WATCH NOW & DOWNLOAD SERIES (Strictly below trailer & metadata) */}
+      <TitleActions
+        title={show.title}
+        mediaType="tv"
+        watchNowUrl={override?.watchNowUrl ?? null}
+        downloadUrl={override?.downloadUrl ?? null}
+      />
 
       {/* Seasons Browser */}
       {show.seasons.length > 0 ? (
         <section className="space-y-4">
-          <h2 className="font-display text-xl font-bold text-text sm:text-2xl">Seasons</h2>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <h2 className="flex items-center gap-2 font-display text-lg font-bold text-text sm:text-xl">
+            <span className="h-5 w-1 shrink-0 rounded-full bg-accent" aria-hidden="true" />
+            <span>Seasons</span>
+          </h2>
+          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {show.seasons.map((season) => {
               const sPoster = buildImageUrl(season.posterPath, "w342") ?? "/images/poster-fallback.svg";
               return (
                 <Link
                   key={season.id}
                   href={`/tv/${show.id}/season/${season.seasonNumber}`}
-                  className="group flex gap-4 overflow-hidden rounded-2xl border border-border bg-surface p-3 transition-colors hover:border-accent/40"
+                  className="group flex gap-3.5 overflow-hidden rounded-xl border border-border bg-surface p-3 transition-colors hover:border-accent/50"
                 >
-                  <div className="relative h-28 w-20 shrink-0 overflow-hidden rounded-xl bg-surface-elevated">
+                  <div className="relative h-28 w-20 shrink-0 overflow-hidden rounded-lg bg-surface-elevated">
                     <Image src={sPoster} alt={season.name} fill sizes="80px" className="object-cover" />
                   </div>
                   <div className="flex min-w-0 flex-1 flex-col justify-center">
-                    <h3 className="truncate font-display text-base font-bold text-text group-hover:text-accent">
+                    <h3 className="truncate font-display text-sm font-bold text-text group-hover:text-accent sm:text-base">
                       {season.name}
                     </h3>
                     <p className="mt-0.5 text-xs text-text-muted">
                       {formatYear(season.airDate)} • {season.episodeCount} episodes
                     </p>
                     {season.overview ? (
-                      <p className="mt-2 line-clamp-2 text-xs text-text-muted">{season.overview}</p>
+                      <p className="mt-1.5 line-clamp-2 text-xs text-text-muted">{season.overview}</p>
                     ) : null}
                   </div>
                 </Link>

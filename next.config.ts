@@ -4,9 +4,10 @@ const cspDirectives = [
   "default-src 'self'",
   "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob: https://image.tmdb.org",
+  "img-src 'self' data: blob: https:",
   "font-src 'self' data:",
   "frame-src https://www.youtube-nocookie.com https://www.youtube.com",
+  "media-src 'self' https: blob:",
   "connect-src 'self'",
   "object-src 'none'",
   "base-uri 'self'",
@@ -37,6 +38,7 @@ const nextConfig: NextConfig = {
       },
     ],
     formats: ["image/avif", "image/webp"],
+    qualities: [75, 90],
   },
   async headers() {
     return [

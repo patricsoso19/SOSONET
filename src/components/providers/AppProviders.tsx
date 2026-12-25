@@ -10,6 +10,7 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from "react";
+import { AuthProvider } from "@/features/auth/AuthContext";
 import { LibraryProvider } from "@/features/library/LibraryContext";
 
 type Theme = "dark" | "light";
@@ -87,7 +88,9 @@ export function AppProviders({ children }: { children: ReactNode }) {
   return (
     <QueryClientProvider client={queryClient}>
       <ThemeContext.Provider value={{ theme, toggleTheme }}>
-        <LibraryProvider>{children}</LibraryProvider>
+        <AuthProvider>
+          <LibraryProvider>{children}</LibraryProvider>
+        </AuthProvider>
       </ThemeContext.Provider>
     </QueryClientProvider>
   );

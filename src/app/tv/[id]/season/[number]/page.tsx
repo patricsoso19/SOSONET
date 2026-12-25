@@ -55,8 +55,8 @@ export default async function SeasonDetailPage({
         Back to Series
       </Link>
 
-      <header className="flex flex-col gap-6 rounded-3xl border border-border bg-surface p-6 sm:flex-row sm:p-8">
-        <div className="relative mx-auto aspect-[2/3] w-36 shrink-0 overflow-hidden rounded-2xl bg-surface-elevated sm:mx-0">
+      <header className="flex flex-col gap-6 rounded-2xl border border-border bg-surface p-5 sm:flex-row sm:p-7">
+        <div className="relative mx-auto aspect-[2/3] w-36 shrink-0 overflow-hidden rounded-xl bg-surface-elevated sm:mx-0">
           <Image src={posterUrl} alt={season.name} fill sizes="144px" className="object-cover" />
         </div>
         <div className="flex flex-col justify-center space-y-3">

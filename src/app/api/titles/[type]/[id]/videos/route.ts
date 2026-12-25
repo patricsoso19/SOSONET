@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
+import { findOverrideByTmdb } from "@/lib/catalog/store";
+import { pickPrimaryOfficialTrailer } from "@/lib/homepage-catalog";
 import { getMediaProvider, MediaProviderError } from "@/lib/media-provider";
 import { mediaTypeSchema, parsePositiveInt } from "@/lib/security";
 
@@ -25,9 +27,16 @@ export async function GET(
   }
 
   try {
-    const videos = await provider.getVideos(parsedType.data, numericId);
+    const [videos, override] = await Promise.all([
+      provider.getVideos(parsedType.data, numericId),
+      findOverrideByTmdb(parsedType.data, numericId),
+    ]);
+    const primaryTrailer = pickPrimaryOfficialTrailer(
+      videos,
+      override && override.availabilityStatus !== "draft" ? override.trailerUrl : null,
+    );
     return NextResponse.json(
-      { videos },
+      { videos, primaryTrailer },
       {
         status: 200,
         headers: {

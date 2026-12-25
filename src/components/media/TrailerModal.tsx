@@ -8,11 +8,13 @@ export function TrailerModal({
   onClose,
   title,
   youtubeKey,
+  videoUrl,
 }: {
   open: boolean;
   onClose: () => void;
   title: string;
-  youtubeKey: string | null;
+  youtubeKey?: string | null;
+  videoUrl?: string | null;
 }) {
   useEffect(() => {
     if (!open) return;
@@ -28,9 +30,7 @@ export function TrailerModal({
     };
   }, [open, onClose]);
 
-  if (!open || !youtubeKey) return null;
-
-  const safeKey = encodeURIComponent(youtubeKey);
+  if (!open || (!youtubeKey && !videoUrl)) return null;
 
   return (
     <div
@@ -41,10 +41,10 @@ export function TrailerModal({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-4xl overflow-hidden rounded-3xl border border-white/10 bg-[#090c12] shadow-2xl"
+        className="w-full max-w-4xl overflow-hidden rounded-2xl border border-white/10 bg-[#090c12] shadow-2xl"
         onClick={(event) => event.stopPropagation()}
       >
-        <div className="flex items-center justify-between border-b border-white/10 px-5 py-3.5">
+        <div className="flex items-center justify-between border-b border-white/10 px-5 py-3">
           <h2 className="truncate font-display text-sm font-semibold text-white">{title}</h2>
           <button
             type="button"
@@ -56,13 +56,17 @@ export function TrailerModal({
           </button>
         </div>
         <div className="relative aspect-video w-full bg-black">
-          <iframe
-            src={`https://www.youtube-nocookie.com/embed/${safeKey}?autoplay=1&rel=0`}
-            title={title}
-            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-            allowFullScreen
-            className="h-full w-full border-0"
-          />
+          {youtubeKey ? (
+            <iframe
+              src={`https://www.youtube-nocookie.com/embed/${encodeURIComponent(youtubeKey)}?autoplay=1&controls=1&rel=0&playsinline=1&cc_load_policy=1&modestbranding=1&iv_load_policy=3`}
+              title={title}
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+              allowFullScreen
+              className="h-full w-full border-0"
+            />
+          ) : videoUrl ? (
+            <video src={videoUrl} controls autoPlay playsInline className="h-full w-full" />
+          ) : null}
         </div>
       </div>
     </div>

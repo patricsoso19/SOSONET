@@ -9,11 +9,13 @@ import { MediaCard } from "./MediaCard";
 export function MediaCarousel({
   title,
   subtitle,
+  indexLabel,
   items,
   seeAllHref,
 }: {
   title: string;
   subtitle?: string;
+  indexLabel?: string;
   items: MediaSummary[];
   seeAllHref?: string;
 }) {
@@ -24,24 +26,59 @@ export function MediaCarousel({
   const scrollBy = (direction: -1 | 1) => {
     const el = scrollerRef.current;
     if (!el) return;
-    el.scrollBy({ left: direction * el.clientWidth * 0.8, behavior: "smooth" });
+    el.scrollBy({ left: direction * el.clientWidth * 0.85, behavior: "smooth" });
+  };
+
+  const handleCarouselKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === "ArrowRight") {
+      const target = event.target as HTMLElement;
+      const cards = Array.from(
+        scrollerRef.current?.querySelectorAll<HTMLAnchorElement>("a[href]") ?? [],
+      );
+      const idx = cards.indexOf(target as HTMLAnchorElement);
+      if (idx >= 0 && idx < cards.length - 1) {
+        event.preventDefault();
+        cards[idx + 1]?.focus();
+      }
+    } else if (event.key === "ArrowLeft") {
+      const target = event.target as HTMLElement;
+      const cards = Array.from(
+        scrollerRef.current?.querySelectorAll<HTMLAnchorElement>("a[href]") ?? [],
+      );
+      const idx = cards.indexOf(target as HTMLAnchorElement);
+      if (idx > 0) {
+        event.preventDefault();
+        cards[idx - 1]?.focus();
+      }
+    }
   };
 
   return (
-    <section className="space-y-4">
+    <section className="space-y-3.5">
       <div className="flex items-end justify-between gap-4">
-        <div>
-          <h2 className="font-display text-xl font-bold tracking-tight text-text sm:text-2xl">
-            {title}
-          </h2>
-          {subtitle ? <p className="mt-0.5 text-sm text-text-muted">{subtitle}</p> : null}
+        <div className="min-w-0">
+          <div className="flex items-center gap-2.5">
+            {indexLabel ? (
+              <span className="rounded-md bg-accent/15 px-1.5 py-0.5 font-mono text-[11px] font-bold tracking-wider text-accent">
+                {indexLabel}
+              </span>
+            ) : (
+              <span className="h-5 w-1 shrink-0 rounded-full bg-accent" aria-hidden="true" />
+            )}
+            <h2 className="truncate font-display text-lg font-bold uppercase tracking-tight text-text sm:text-xl">
+              {title}
+            </h2>
+          </div>
+          {subtitle ? (
+            <p className="mt-1 text-xs text-text-muted sm:text-[13px]">{subtitle}</p>
+          ) : null}
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-1.5">
           {seeAllHref ? (
             <Link
               href={seeAllHref}
-              className="mr-1 text-xs font-semibold text-accent hover:text-accent-hover sm:text-sm"
+              className="mr-1.5 text-xs font-semibold text-accent transition-colors hover:text-accent-hover sm:text-sm"
             >
               View all →
             </Link>
@@ -50,7 +87,7 @@ export function MediaCarousel({
             type="button"
             onClick={() => scrollBy(-1)}
             aria-label={`Scroll ${title} left`}
-            className="hidden h-9 w-9 items-center justify-center rounded-xl border border-border bg-surface text-text-muted transition-colors hover:bg-surface-elevated hover:text-text sm:inline-flex cursor-pointer"
+            className="hidden h-8 w-8 items-center justify-center rounded-lg border border-border bg-surface text-text-muted transition-colors hover:bg-surface-elevated hover:text-text sm:inline-flex cursor-pointer"
           >
             <ChevronLeft className="h-4 w-4" />
           </button>
@@ -58,7 +95,7 @@ export function MediaCarousel({
             type="button"
             onClick={() => scrollBy(1)}
             aria-label={`Scroll ${title} right`}
-            className="hidden h-9 w-9 items-center justify-center rounded-xl border border-border bg-surface text-text-muted transition-colors hover:bg-surface-elevated hover:text-text sm:inline-flex cursor-pointer"
+            className="hidden h-8 w-8 items-center justify-center rounded-lg border border-border bg-surface text-text-muted transition-colors hover:bg-surface-elevated hover:text-text sm:inline-flex cursor-pointer"
           >
             <ChevronRight className="h-4 w-4" />
           </button>
@@ -67,14 +104,15 @@ export function MediaCarousel({
 
       <div
         ref={scrollerRef}
-        className="no-scrollbar flex snap-x snap-mandatory gap-4 overflow-x-auto pb-2"
+        onKeyDown={handleCarouselKeyDown}
+        className="no-scrollbar flex snap-x snap-mandatory gap-3.5 overflow-x-auto pb-1.5"
       >
-        {items.map((media) => (
+        {items.map((media, idx) => (
           <div
-            key={`${media.mediaType}-${media.id}`}
-            className="w-[44vw] shrink-0 snap-start sm:w-[220px] lg:w-[205px]"
+            key={media.href ?? `${media.mediaType}-${media.id}`}
+            className="w-[43vw] shrink-0 snap-start sm:w-[172px] md:w-[180px] lg:w-[188px] xl:w-[198px] 2xl:w-[215px]"
           >
-            <MediaCard media={media} />
+            <MediaCard media={media} priority={indexLabel === "01" && idx < 4} />
           </div>
         ))}
       </div>

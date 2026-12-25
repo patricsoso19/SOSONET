@@ -1,12 +1,12 @@
-import Image from "next/image";
 import Link from "next/link";
-import { Search as SearchIcon, User } from "lucide-react";
+import { AlertCircle, Search as SearchIcon } from "lucide-react";
 import type { Metadata } from "next";
-import { MediaCard } from "@/components/media/MediaCard";
-import { Pagination } from "@/components/ui/Pagination";
+import { RequestTitleAction } from "@/components/layout/RequestTitleAction";
 import { EmptyState, SetupNotice } from "@/components/ui/States";
-import { getMediaProvider, type PersonSummary, type MediaSummary } from "@/lib/media-provider";
-import { buildImageUrl } from "@/lib/format";
+import { InfiniteSearchResults } from "@/features/browse/InfiniteSearchResults";
+import { listPublishedManagedTitles } from "@/lib/catalog/store";
+import { getMediaProvider } from "@/lib/media-provider";
+import { dedupeAndRankSearchResults, filterLocalCatalogByQuery } from "@/lib/search-utils";
 import { searchQuerySchema } from "@/lib/security";
 import { cn } from "@/lib/utils";
 
@@ -14,7 +14,7 @@ export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Search",
-  description: "Search movies, TV shows, actors, and directors on SOSONET.",
+  description: "Search movies, TV shows, actors, and directors on SosoNet.",
 };
 
 const TABS = [
@@ -37,7 +37,6 @@ export default async function SearchPage({
 
   const rawQuery = (pick("q") ?? "").trim();
   const activeType = (pick("type") ?? "all") as "all" | "movie" | "tv" | "person";
-  const page = pick("page") ?? "1";
 
   const provider = getMediaProvider();
   if (!provider.isConfigured()) {
@@ -49,22 +48,41 @@ export default async function SearchPage({
   }
 
   const parsed = rawQuery
-    ? searchQuerySchema.safeParse({ q: rawQuery, type: activeType, page })
+    ? searchQuerySchema.safeParse({ q: rawQuery, type: activeType, page: 1 })
     : null;
 
-  const data =
-    parsed && parsed.success
-      ? parsed.data.type === "all"
-        ? await provider.searchMulti(parsed.data.q, parsed.data.page)
-        : await provider.searchByType(parsed.data.type, parsed.data.q, parsed.data.page)
-      : null;
+  let data = null;
+  let searchFailed = false;
 
-  const mediaResults = (data?.results ?? []).filter(
-    (item): item is MediaSummary => item.mediaType === "movie" || item.mediaType === "tv",
-  );
-  const personResults = (data?.results ?? []).filter(
-    (item): item is PersonSummary => item.mediaType === "person",
-  );
+  if (parsed && parsed.success) {
+    try {
+      const [remoteRes, localRes] = await Promise.allSettled([
+        parsed.data.type === "all"
+          ? provider.searchMulti(parsed.data.q, 1)
+          : provider.searchByType(parsed.data.type, parsed.data.q, 1),
+        listPublishedManagedTitles(),
+      ]);
+
+      if (remoteRes.status === "rejected") {
+        throw remoteRes.reason;
+      }
+
+      const localMatches =
+        localRes.status === "fulfilled"
+          ? filterLocalCatalogByQuery(localRes.value, parsed.data.q, parsed.data.type)
+          : [];
+
+      data = {
+        ...remoteRes.value,
+        results: dedupeAndRankSearchResults(
+          [...localMatches, ...remoteRes.value.results],
+          parsed.data.q,
+        ),
+      };
+    } catch {
+      searchFailed = true;
+    }
+  }
 
   return (
     <div className="space-y-8">
@@ -118,81 +136,31 @@ export default async function SearchPage({
       {!rawQuery ? (
         <EmptyState
           icon={<SearchIcon className="h-6 w-6" />}
-          title="Start searching SOSONET"
-          description="Find movies, TV series, actors, directors, and franchises — or press Ctrl/Cmd+K from anywhere."
+          title="Start searching SosoNet"
+          description="Find movies, TV series, K-Dramas, TV shows, actors, and directors — or press Ctrl/Cmd+K from anywhere."
+        />
+      ) : searchFailed ? (
+        <EmptyState
+          icon={<AlertCircle className="h-6 w-6 text-amber-400" />}
+          title="Search service is temporarily unavailable"
+          description="We couldn't reach the search service right now. Please try again in a moment."
         />
       ) : data && data.results.length === 0 ? (
         <EmptyState
           icon={<SearchIcon className="h-6 w-6" />}
-          title={`No results for "${rawQuery}"`}
-          description="Check the spelling or try a broader search term."
+          title="No matching movie or series found."
+          description={`"${rawQuery}" is not currently available in the SosoNet catalog.`}
+          action={<RequestTitleAction title={rawQuery} />}
         />
       ) : data ? (
-        <div className="space-y-10">
-          {mediaResults.length > 0 ? (
-            <section className="space-y-4">
-              <h2 className="font-display text-lg font-bold text-text">
-                Titles ({mediaResults.length})
-              </h2>
-              <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
-                {mediaResults.map((media) => (
-                  <MediaCard key={`${media.mediaType}-${media.id}`} media={media} />
-                ))}
-              </div>
-            </section>
-          ) : null}
-
-          {personResults.length > 0 ? (
-            <section className="space-y-4">
-              <h2 className="font-display text-lg font-bold text-text">
-                People ({personResults.length})
-              </h2>
-              <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
-                {personResults.map((person) => {
-                  const profileUrl = buildImageUrl(person.profilePath, "w185");
-                  return (
-                    <Link
-                      key={person.id}
-                      href={`/person/${person.id}`}
-                      className="group overflow-hidden rounded-2xl border border-border bg-surface transition-colors hover:border-accent/40"
-                    >
-                      <div className="relative aspect-[2/3] w-full bg-surface-elevated">
-                        {profileUrl ? (
-                          <Image
-                            src={profileUrl}
-                            alt={person.name}
-                            fill
-                            sizes="180px"
-                            className="object-cover transition-transform duration-300 group-hover:scale-105"
-                          />
-                        ) : (
-                          <div className="flex h-full w-full items-center justify-center text-text-muted">
-                            <User className="h-8 w-8" />
-                          </div>
-                        )}
-                      </div>
-                      <div className="p-3">
-                        <div className="line-clamp-1 text-sm font-semibold text-text group-hover:text-accent">
-                          {person.name}
-                        </div>
-                        <div className="mt-0.5 line-clamp-1 text-xs text-text-muted">
-                          {person.knownForDepartment}
-                        </div>
-                      </div>
-                    </Link>
-                  );
-                })}
-              </div>
-            </section>
-          ) : null}
-
-          <Pagination
-            basePath="/search"
-            currentPage={data.page}
-            totalPages={data.totalPages}
-            query={{ q: rawQuery, type: activeType }}
-          />
-        </div>
+        <InfiniteSearchResults
+          key={`${rawQuery}:${activeType}`}
+          initialItems={data.results}
+          initialPage={data.page}
+          totalPages={data.totalPages}
+          query={rawQuery}
+          type={activeType}
+        />
       ) : null}
     </div>
   );

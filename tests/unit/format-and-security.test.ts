@@ -1,14 +1,23 @@
 import { describe, expect, it } from "vitest";
 import {
   buildImageUrl,
+  extractYouTubeKey,
   formatCurrency,
   formatDate,
   formatRating,
   formatRuntime,
   formatYear,
+  getCountryName,
   getLanguageName,
+  isReleased2026OrLater,
+  isTmdbImageUrl,
 } from "@/lib/format";
-import { isSafeExternalUrl, parsePositiveInt, searchQuerySchema } from "@/lib/security";
+import {
+  discoverQuerySchema,
+  isSafeExternalUrl,
+  parsePositiveInt,
+  searchQuerySchema,
+} from "@/lib/security";
 
 describe("format utilities", () => {
   it("formats runtime accurately", () => {
@@ -26,11 +35,34 @@ describe("format utilities", () => {
     expect(formatRating(0)).toBe("NR");
     expect(formatCurrency(63000000)).toBe("$63,000,000");
     expect(getLanguageName("ja")).toBe("Japanese");
+    expect(getCountryName("kr")).toBe("South Korea");
+    expect(getCountryName("zz")).toBe("ZZ");
   });
 
   it("builds TMDB image URLs safely", () => {
     expect(buildImageUrl("/abc.jpg", "w500")).toBe("https://image.tmdb.org/t/p/w500/abc.jpg");
     expect(buildImageUrl(null, "w500")).toBeNull();
+    expect(isTmdbImageUrl("https://image.tmdb.org/t/p/w500/abc.jpg")).toBe(true);
+    expect(isTmdbImageUrl("/images/poster-fallback.svg")).toBe(true);
+    expect(isTmdbImageUrl("https://example.com/poster.jpg")).toBe(false);
+  });
+
+  it("enforces 2026+ release date check accurately", () => {
+    expect(isReleased2026OrLater("2026-01-01")).toBe(true);
+    expect(isReleased2026OrLater("2027-05-14")).toBe(true);
+    expect(isReleased2026OrLater("2025-12-31")).toBe(false);
+    expect(isReleased2026OrLater("1999-03-31")).toBe(false);
+    expect(isReleased2026OrLater(null)).toBe(false);
+    expect(isReleased2026OrLater("")).toBe(false);
+  });
+
+  it("extracts YouTube video keys from supported formats", () => {
+    expect(extractYouTubeKey("vKQi3bBA1y8")).toBe("vKQi3bBA1y8");
+    expect(extractYouTubeKey("https://youtu.be/vKQi3bBA1y8")).toBe("vKQi3bBA1y8");
+    expect(extractYouTubeKey("https://www.youtube.com/watch?v=vKQi3bBA1y8")).toBe("vKQi3bBA1y8");
+    expect(extractYouTubeKey("https://www.youtube-nocookie.com/embed/vKQi3bBA1y8")).toBe("vKQi3bBA1y8");
+    expect(extractYouTubeKey("https://vimeo.com/123456")).toBeNull();
+    expect(extractYouTubeKey(null)).toBeNull();
   });
 });
 
@@ -46,6 +78,30 @@ describe("security helpers", () => {
     expect(searchQuerySchema.safeParse({ q: "Matrix" }).success).toBe(true);
     expect(searchQuerySchema.safeParse({ q: "   " }).success).toBe(false);
     expect(searchQuerySchema.safeParse({ q: "a".repeat(200) }).success).toBe(false);
+  });
+
+  it("validates discover filter params including country and date bounds", () => {
+    expect(
+      discoverQuerySchema.safeParse({
+        type: "movie",
+        releaseDateGte: "2026-01-01",
+        releaseDateLte: "2026-12-31",
+        originCountry: "KR",
+        voteCountGte: "50",
+      }).success,
+    ).toBe(true);
+    expect(
+      discoverQuerySchema.safeParse({
+        type: "movie",
+        releaseDateGte: "2026/01/01",
+      }).success,
+    ).toBe(false);
+    expect(
+      discoverQuerySchema.safeParse({
+        type: "tv",
+        originCountry: "kor",
+      }).success,
+    ).toBe(false);
   });
 
   it("allows only http/https external URLs", () => {

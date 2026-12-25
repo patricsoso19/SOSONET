@@ -34,10 +34,10 @@ export function SetupNotice({ context }: { context?: string }) {
         </div>
         <div className="space-y-3">
           <h2 className="font-display text-xl font-semibold text-text">
-            Connect TMDB API to activate SOSONET
+            Connect TMDB API to activate SosoNet
           </h2>
           <p className="text-sm leading-relaxed text-text-muted">
-            {context ?? "No metadata API credentials were detected in your environment."} SOSONET
+            {context ?? "No metadata API credentials were detected in your environment."} SosoNet
             keeps all API keys strictly server-side — copy{" "}
             <code className="rounded bg-surface-elevated px-1.5 py-0.5 text-xs text-text">
               .env.example

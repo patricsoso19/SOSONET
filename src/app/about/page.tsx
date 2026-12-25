@@ -3,7 +3,7 @@ import { ShieldCheck, Database, Sparkles } from "lucide-react";
 
 export const metadata: Metadata = {
   title: "About & Attribution",
-  description: "Learn about SOSONET architecture, security model, and TMDB data attribution.",
+  description: "Learn about SosoNet architecture, security model, and TMDB data attribution.",
 };
 
 export default function AboutPage() {
@@ -11,11 +11,12 @@ export default function AboutPage() {
     <div className="mx-auto max-w-3xl space-y-10 py-6">
       <header className="space-y-3">
         <h1 className="font-display text-3xl font-bold tracking-tight text-text sm:text-4xl">
-          About SOSONET
+          About SosoNet
         </h1>
         <p className="text-base leading-relaxed text-text-muted">
-          SOSONET is a fast, modern movie and TV discovery platform designed for exploring curated
-          catalogs, official trailers, cast filmographies, and regional watch availability.
+          SosoNet is a fast, modern movie and TV discovery platform designed for exploring curated
+          catalogs, official trailers, and cast filmographies across smartphones, tablets, desktops,
+          and Smart TVs.
         </p>
       </header>
 
@@ -55,13 +56,12 @@ export default function AboutPage() {
           >
             TMDB API
           </a>{" "}
-          but is not endorsed or certified by TMDB. Regional streaming availability data is sourced
-          via JustWatch through TMDB.
+          but is not endorsed or certified by TMDB.
         </p>
         <p className="text-sm leading-relaxed text-text-muted">
-          SOSONET provides discovery metadata, official trailers via privacy-enhanced YouTube
-          embeds, and links to legitimate watch providers. It does not host or stream copyrighted
-          video files.
+          SosoNet provides discovery metadata and official trailers embedded via privacy-enhanced
+          YouTube embeds, with verified Watch Now and Download actions shown as they become
+          available.
         </p>
       </section>
     </div>

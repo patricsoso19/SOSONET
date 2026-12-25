@@ -1,3 +1,4 @@
+import { getCountryName } from "@/lib/format";
 import type { z } from "zod";
 import type {
   CollectionDetail,
@@ -69,6 +70,7 @@ export function mapMediaSummary(raw: RawMediaSummary, fallbackType: MediaType): 
     voteCount: raw.vote_count ?? 0,
     popularity: raw.popularity ?? 0,
     originalLanguage: raw.original_language ?? "en",
+    originCountry: raw.origin_country ?? [],
     genreIds: raw.genre_ids ?? [],
     adult: raw.adult ?? false,
   };
@@ -231,6 +233,9 @@ export function mapMovieDetail(raw: RawMovieDetail, region: string): MovieDetail
       name: c.name,
       logoPath: c.logo_path ?? null,
     })),
+    productionCountries: raw.production_countries
+      .map((c) => c.name || getCountryName(c.iso_3166_1))
+      .filter(Boolean),
     collection: raw.belongs_to_collection
       ? {
           id: raw.belongs_to_collection.id,
@@ -281,6 +286,10 @@ export function mapTvDetail(raw: RawTvDetail, region: string): TvDetail {
       name: n.name,
       logoPath: n.logo_path ?? null,
     })),
+    productionCountries:
+      raw.production_countries.length > 0
+        ? raw.production_countries.map((c) => c.name || getCountryName(c.iso_3166_1)).filter(Boolean)
+        : raw.origin_country.map((code) => getCountryName(code)).filter(Boolean),
     creators: raw.created_by.map((c) => ({
       id: c.id,
       name: c.name,

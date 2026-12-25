@@ -93,6 +93,83 @@ export function getLanguageName(code: string | null | undefined): string {
   return LANGUAGE_LABELS[code.toLowerCase()] ?? code.toUpperCase();
 }
 
+export const MIN_HOMEPAGE_MOVIE_YEAR = 2026;
+export const MIN_HOMEPAGE_MOVIE_DATE = "2026-01-01";
+
+export function isReleased2026OrLater(dateString: string | null | undefined): boolean {
+  if (!dateString || dateString.length < 4) return false;
+  const year = Number.parseInt(dateString.slice(0, 4), 10);
+  return Number.isFinite(year) && year >= MIN_HOMEPAGE_MOVIE_YEAR;
+}
+
+export function isTmdbImageUrl(url: string | null | undefined): boolean {
+  if (!url) return false;
+  if (url.startsWith("/images/")) return true;
+  return url.startsWith("https://image.tmdb.org/");
+}
+
+export function extractYouTubeKey(input: string | null | undefined): string | null {
+  if (!input) return null;
+  const trimmed = input.trim();
+  if (!trimmed) return null;
+  if (/^[A-Za-z0-9_-]{11}$/.test(trimmed)) return trimmed;
+  try {
+    const parsed = new URL(trimmed);
+    const host = parsed.hostname.replace(/^www\./, "").toLowerCase();
+    if (host === "youtu.be") {
+      const id = parsed.pathname.slice(1).split("/")[0];
+      return id && /^[A-Za-z0-9_-]{11}$/.test(id) ? id : null;
+    }
+    if (host === "youtube.com" || host === "m.youtube.com" || host === "youtube-nocookie.com") {
+      const vParam = parsed.searchParams.get("v");
+      if (vParam && /^[A-Za-z0-9_-]{11}$/.test(vParam)) return vParam;
+      const parts = parsed.pathname.split("/").filter(Boolean);
+      const embedIdx = parts.findIndex((p) => p === "embed" || p === "shorts");
+      if (embedIdx >= 0) {
+        const id = parts[embedIdx + 1];
+        return id && /^[A-Za-z0-9_-]{11}$/.test(id) ? id : null;
+      }
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+const COUNTRY_LABELS: Record<string, string> = {
+  US: "United States",
+  GB: "United Kingdom",
+  KR: "South Korea",
+  JP: "Japan",
+  FR: "France",
+  DE: "Germany",
+  CA: "Canada",
+  AU: "Australia",
+  IN: "India",
+  ES: "Spain",
+  IT: "Italy",
+  CN: "China",
+  HK: "Hong Kong",
+  TW: "Taiwan",
+  MX: "Mexico",
+  BR: "Brazil",
+  NG: "Nigeria",
+  ZA: "South Africa",
+  SE: "Sweden",
+  NO: "Norway",
+  DK: "Denmark",
+  NL: "Netherlands",
+  TR: "Turkey",
+  TH: "Thailand",
+  NZ: "New Zealand",
+  IE: "Ireland",
+};
+
+export function getCountryName(code: string | null | undefined): string {
+  if (!code) return "Unknown";
+  return COUNTRY_LABELS[code.toUpperCase()] ?? code.toUpperCase();
+}
+
 export function getSafeMediaHref(type: "movie" | "tv" | "person" | "collection", id: number): string {
   return `/${type}/${id}`;
 }

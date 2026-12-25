@@ -28,8 +28,15 @@ export interface MediaSummary {
   voteCount: number;
   popularity: number;
   originalLanguage: string;
+  originCountry?: string[];
   genreIds: number[];
   adult: boolean;
+  /** Optional internal route override (e.g. for custom admin-managed titles). */
+  href?: string;
+  /** Optional badge label override (e.g. "K-Drama", "Series", "TV Show"). */
+  badgeLabel?: string;
+  /** Optional flag marking an unreleased / upcoming title. */
+  isComingSoon?: boolean;
 }
 
 export interface PaginatedResult<T> {
@@ -96,6 +103,7 @@ export interface MovieDetail extends MediaSummary {
   imdbId: string | null;
   genres: Genre[];
   productionCompanies: ProductionCompany[];
+  productionCountries: string[];
   collection: CollectionSummary | null;
   videos: VideoItem[];
   cast: CreditPerson[];
@@ -150,6 +158,7 @@ export interface TvDetail extends MediaSummary {
   homepage: string | null;
   genres: Genre[];
   networks: ProductionCompany[];
+  productionCountries: string[];
   creators: CreditPerson[];
   seasons: SeasonSummary[];
   videos: VideoItem[];
@@ -217,6 +226,10 @@ export interface DiscoverFilters {
   minRating?: number;
   sortBy?: SortOption;
   region?: string;
+  releaseDateGte?: string;
+  releaseDateLte?: string;
+  voteCountGte?: number;
+  originCountry?: string;
 }
 
 export type MediaProviderErrorCode =
@@ -238,6 +251,14 @@ export class MediaProviderError extends Error {
   }
 }
 
+export interface ReleaseAvailabilityInfo {
+  hasTheatricalRelease: boolean;
+  hasDigitalRelease: boolean;
+  hasPhysicalRelease: boolean;
+  earliestTheatricalDate: string | null;
+  earliestDigitalDate: string | null;
+}
+
 export interface MediaProvider {
   readonly name: string;
   isConfigured(): boolean;
@@ -257,4 +278,9 @@ export interface MediaProvider {
   getPersonDetail(id: number): Promise<PersonDetail>;
   getCollectionDetail(id: number): Promise<CollectionDetail>;
   getVideos(type: MediaType, id: number): Promise<VideoItem[]>;
+  getMovieReleaseAvailability?(
+    id: number,
+    region?: string,
+    todayIso?: string,
+  ): Promise<ReleaseAvailabilityInfo>;
 }

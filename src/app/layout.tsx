@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { AppProviders } from "@/components/providers/AppProviders";
 import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
+import { SosoNetAIWidget } from "@/components/ai/SosoNetAIWidget";
 import "./globals.css";
 
 const plusJakarta = Plus_Jakarta_Sans({
@@ -23,23 +24,23 @@ const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   title: {
-    default: "SOSONET — Discover Movies & TV Shows",
-    template: "%s | SOSONET",
+    default: "SosoNet — Discover Movies & TV Shows",
+    template: "%s | SosoNet",
   },
   description:
-    "Explore trending movies, acclaimed TV series, official trailers, cast filmographies, and where to watch — powered by SOSONET.",
+    "Explore trending 2026+ movies, acclaimed series, K-Dramas, TV shows, and official trailers — powered by SosoNet.",
   openGraph: {
     type: "website",
-    siteName: "SOSONET",
-    title: "SOSONET — Discover Movies & TV Shows",
+    siteName: "SosoNet",
+    title: "SosoNet — Discover Movies & TV Shows",
     description:
-      "Explore trending movies, acclaimed TV series, official trailers, cast filmographies, and where to watch.",
+      "Explore trending 2026+ movies, acclaimed series, K-Dramas, TV shows, and official trailers.",
   },
   twitter: {
     card: "summary_large_image",
-    title: "SOSONET — Discover Movies & TV Shows",
+    title: "SosoNet — Discover Movies & TV Shows",
     description:
-      "Explore trending movies, acclaimed TV series, official trailers, cast filmographies, and where to watch.",
+      "Explore trending 2026+ movies, acclaimed series, K-Dramas, TV shows, and official trailers.",
   },
 };
 
@@ -54,10 +55,11 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <AppProviders>
           <div className="flex min-h-screen flex-col">
             <Header />
-            <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
+            <main className="mx-auto w-full max-w-[1600px] flex-1 px-4 py-5 sm:px-6 sm:py-6 lg:px-8 2xl:max-w-[1920px] 2xl:px-10">
               {children}
             </main>
             <Footer />
+            <SosoNetAIWidget />
           </div>
         </AppProviders>
       </body>

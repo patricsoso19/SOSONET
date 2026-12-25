@@ -4,5 +4,5 @@
   <circle cx="200" cy="265" r="44" fill="#1C2433" stroke="#334155" stroke-width="2"/>
   <path d="M188 247L220 265L188 283V247Z" fill="#64748B"/>
   <text x="200" y="346" text-anchor="middle" fill="#94A3B8" font-family="system-ui, sans-serif" font-size="18" font-weight="600" letter-spacing="0.08em">NO POSTER</text>
-  <text x="200" y="372" text-anchor="middle" fill="#475569" font-family="system-ui, sans-serif" font-size="13">SOSONET</text>
+  <text x="200" y="372" text-anchor="middle" fill="#64748B" font-family="system-ui, sans-serif" font-size="13" font-weight="600">SosoNet</text>
 </svg>

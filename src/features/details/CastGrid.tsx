@@ -14,16 +14,19 @@ export function CastGrid({
   if (people.length === 0) return null;
 
   return (
-    <section className="space-y-4">
-      <h2 className="font-display text-xl font-bold text-text sm:text-2xl">{title}</h2>
-      <div className="no-scrollbar flex snap-x snap-mandatory gap-3.5 overflow-x-auto pb-2">
+    <section className="space-y-3.5">
+      <h2 className="flex items-center gap-2 font-display text-lg font-bold text-text sm:text-xl">
+        <span className="h-5 w-1 shrink-0 rounded-full bg-accent" aria-hidden="true" />
+        <span>{title}</span>
+      </h2>
+      <div className="no-scrollbar flex snap-x snap-mandatory gap-3.5 overflow-x-auto pb-1">
         {people.map((person) => {
           const profileUrl = buildImageUrl(person.profilePath, "w185");
           return (
             <Link
               key={`${person.id}-${person.role}`}
               href={`/person/${person.id}`}
-              className="group w-[138px] shrink-0 snap-start overflow-hidden rounded-2xl border border-border bg-surface transition-colors hover:border-accent/40 sm:w-[152px]"
+              className="group w-[134px] shrink-0 snap-start overflow-hidden rounded-xl border border-border bg-surface transition-colors hover:border-accent/50 sm:w-[148px]"
             >
               <div className="relative aspect-[2/3] w-full bg-surface-elevated">
                 {profileUrl ? (

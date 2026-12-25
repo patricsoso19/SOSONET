@@ -42,7 +42,7 @@ export function WatchProvidersPanel({ providers }: { providers: WatchProviderGro
   if (!providers) return null;
 
   return (
-    <section className="rounded-3xl border border-border bg-surface p-5 sm:p-6">
+    <section className="rounded-2xl border border-border bg-surface p-5 sm:p-6">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 className="font-display text-lg font-bold text-text">

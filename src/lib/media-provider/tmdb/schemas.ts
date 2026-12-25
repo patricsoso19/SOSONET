@@ -25,6 +25,7 @@ export const tmdbMediaSummarySchema = z.object({
   vote_count: z.number().nullable().optional(),
   popularity: z.number().nullable().optional(),
   original_language: z.string().nullable().optional(),
+  origin_country: z.array(z.string()).optional(),
   genre_ids: z.array(z.number()).optional(),
   adult: z.boolean().optional(),
 });
@@ -93,6 +94,11 @@ export const tmdbProductionCompanySchema = z.object({
   logo_path: z.string().nullable().optional(),
 });
 
+export const tmdbProductionCountrySchema = z.object({
+  iso_3166_1: z.string(),
+  name: z.string(),
+});
+
 export function createPaginatedSchema<T extends z.ZodTypeAny>(itemSchema: T) {
   return z.object({
     page: z.number().default(1),
@@ -128,6 +134,7 @@ export const tmdbMovieDetailSchema = z.object({
   adult: z.boolean().optional(),
   genres: z.array(tmdbGenreSchema).default([]),
   production_companies: z.array(tmdbProductionCompanySchema).default([]),
+  production_countries: z.array(tmdbProductionCountrySchema).default([]),
   belongs_to_collection: z
     .object({
       id: z.number(),
@@ -182,6 +189,8 @@ export const tmdbTvDetailSchema = z.object({
   adult: z.boolean().optional(),
   genres: z.array(tmdbGenreSchema).default([]),
   networks: z.array(tmdbProductionCompanySchema).default([]),
+  production_countries: z.array(tmdbProductionCountrySchema).default([]),
+  origin_country: z.array(z.string()).default([]),
   created_by: z
     .array(
       z.object({
@@ -267,4 +276,23 @@ export const tmdbCollectionDetailSchema = z.object({
   poster_path: z.string().nullable().optional(),
   backdrop_path: z.string().nullable().optional(),
   parts: z.array(tmdbMediaSummarySchema).default([]),
+});
+
+export const tmdbReleaseDatesResponseSchema = z.object({
+  id: z.number(),
+  results: z
+    .array(
+      z.object({
+        iso_3166_1: z.string(),
+        release_dates: z
+          .array(
+            z.object({
+              release_date: z.string().nullable().optional(),
+              type: z.number(),
+            }),
+          )
+          .default([]),
+      }),
+    )
+    .default([]),
 });

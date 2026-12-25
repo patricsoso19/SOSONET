@@ -23,13 +23,26 @@ export const discoverQuerySchema = z.object({
   page: z.coerce.number().int().min(1).max(500).default(1),
   genre: z
     .string()
-    .regex(/^\d+(,\d+)*$/)
+    .regex(/^\d+([,|]\d+)*$/)
     .optional(),
   year: z.coerce.number().int().min(1900).max(2035).optional(),
   language: z
     .string()
     .regex(/^[a-z]{2}$/)
     .optional(),
+  originCountry: z
+    .string()
+    .regex(/^[A-Z]{2}$/)
+    .optional(),
+  releaseDateGte: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .optional(),
+  releaseDateLte: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .optional(),
+  voteCountGte: z.coerce.number().int().min(0).max(100_000).optional(),
   minRating: z.coerce.number().min(0).max(10).optional(),
   sortBy: sortBySchema.default("popularity.desc"),
   region: z

@@ -11,6 +11,7 @@ import type {
   MovieDetail,
   PaginatedResult,
   PersonDetail,
+  ReleaseAvailabilityInfo,
   SearchResultItem,
   SeasonDetail,
   TimeWindow,
@@ -37,6 +38,7 @@ import {
   tmdbMultiSearchSchema,
   tmdbPersonDetailSchema,
   tmdbPersonListSchema,
+  tmdbReleaseDatesResponseSchema,
   tmdbSeasonDetailSchema,
   tmdbTvDetailSchema,
   tmdbVideosResponseSchema,
@@ -160,7 +162,29 @@ export class TmdbMediaProvider implements MediaProvider {
     };
 
     if (filters.sortBy?.startsWith("vote_average")) {
-      params["vote_count.gte"] = 100;
+      params["vote_count.gte"] = filters.voteCountGte ?? 100;
+    } else if (filters.voteCountGte !== undefined) {
+      params["vote_count.gte"] = filters.voteCountGte;
+    }
+
+    if (filters.originCountry) {
+      params.with_origin_country = filters.originCountry;
+    }
+
+    if (filters.releaseDateGte) {
+      if (filters.type === "movie") {
+        params["primary_release_date.gte"] = filters.releaseDateGte;
+      } else {
+        params["first_air_date.gte"] = filters.releaseDateGte;
+      }
+    }
+
+    if (filters.releaseDateLte) {
+      if (filters.type === "movie") {
+        params["primary_release_date.lte"] = filters.releaseDateLte;
+      } else {
+        params["first_air_date.lte"] = filters.releaseDateLte;
+      }
     }
 
     if (filters.year) {
@@ -272,5 +296,58 @@ export class TmdbMediaProvider implements MediaProvider {
       schema: tmdbVideosResponseSchema,
     });
     return mapVideos(data.results);
+  }
+
+  async getMovieReleaseAvailability(
+    id: number,
+    region?: string,
+    todayIso = new Date().toISOString().slice(0, 10),
+  ): Promise<ReleaseAvailabilityInfo> {
+    const targetRegion = (region ?? getPublicConfig().defaultRegion).toUpperCase();
+    const data = await tmdbFetch(`/movie/${id}/release_dates`, {
+      revalidate: CACHE_TTL.PROVIDERS,
+      schema: tmdbReleaseDatesResponseSchema,
+    });
+
+    const preferredRegions = [targetRegion, "US"];
+    const regionEntry =
+      preferredRegions
+        .map((code) => data.results.find((r) => r.iso_3166_1.toUpperCase() === code))
+        .find(Boolean) ?? data.results[0];
+
+    const dates = regionEntry?.release_dates ?? [];
+    let hasTheatricalRelease = false;
+    let hasDigitalRelease = false;
+    let hasPhysicalRelease = false;
+    let earliestTheatricalDate: string | null = null;
+    let earliestDigitalDate: string | null = null;
+
+    for (const entry of dates) {
+      const iso = entry.release_date?.slice(0, 10) ?? null;
+      if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) continue;
+
+      // TMDB release types: 2 = Theatrical (limited), 3 = Theatrical, 4 = Digital, 5 = Physical
+      if (entry.type === 2 || entry.type === 3) {
+        if (!earliestTheatricalDate || iso < earliestTheatricalDate) {
+          earliestTheatricalDate = iso;
+        }
+        if (iso <= todayIso) hasTheatricalRelease = true;
+      } else if (entry.type === 4) {
+        if (!earliestDigitalDate || iso < earliestDigitalDate) {
+          earliestDigitalDate = iso;
+        }
+        if (iso <= todayIso) hasDigitalRelease = true;
+      } else if (entry.type === 5) {
+        if (iso <= todayIso) hasPhysicalRelease = true;
+      }
+    }
+
+    return {
+      hasTheatricalRelease,
+      hasDigitalRelease,
+      hasPhysicalRelease,
+      earliestTheatricalDate,
+      earliestDigitalDate,
+    };
   }
 }

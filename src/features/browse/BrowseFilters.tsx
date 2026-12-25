@@ -1,8 +1,9 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { RotateCcw, SlidersHorizontal } from "lucide-react";
+import { RotateCcw, SlidersHorizontal, Sparkles } from "lucide-react";
 import type { Genre, MediaType, SortOption } from "@/lib/media-provider/types";
+import { MIN_HOMEPAGE_MOVIE_DATE } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 const SORT_OPTIONS_BY_TYPE: Record<MediaType, { value: SortOption; label: string }[]> = {
@@ -23,14 +24,30 @@ const SORT_OPTIONS_BY_TYPE: Record<MediaType, { value: SortOption; label: string
 const LANGUAGES = [
   { value: "", label: "All Languages" },
   { value: "en", label: "English" },
+  { value: "ko", label: "Korean" },
+  { value: "ja", label: "Japanese" },
   { value: "es", label: "Spanish" },
   { value: "fr", label: "French" },
-  { value: "ja", label: "Japanese" },
-  { value: "ko", label: "Korean" },
   { value: "de", label: "German" },
   { value: "it", label: "Italian" },
   { value: "hi", label: "Hindi" },
   { value: "tr", label: "Turkish" },
+  { value: "zh", label: "Chinese" },
+];
+
+const COUNTRIES = [
+  { value: "", label: "All Countries" },
+  { value: "US", label: "United States" },
+  { value: "KR", label: "South Korea (K-Drama)" },
+  { value: "JP", label: "Japan" },
+  { value: "GB", label: "United Kingdom" },
+  { value: "FR", label: "France" },
+  { value: "IN", label: "India" },
+  { value: "ES", label: "Spain" },
+  { value: "DE", label: "Germany" },
+  { value: "CA", label: "Canada" },
+  { value: "TR", label: "Turkey" },
+  { value: "NG", label: "Nigeria" },
 ];
 
 const YEARS = Array.from({ length: 40 }, (_, i) => new Date().getFullYear() + 1 - i);
@@ -42,6 +59,9 @@ export function BrowseFilters({
   activeSort,
   activeYear,
   activeLanguage,
+  activeCountry,
+  activeReleaseDateGte,
+  activeReleaseDateLte,
   activeMinRating,
 }: {
   mediaType: MediaType;
@@ -50,6 +70,9 @@ export function BrowseFilters({
   activeSort: SortOption;
   activeYear?: number;
   activeLanguage?: string;
+  activeCountry?: string;
+  activeReleaseDateGte?: string;
+  activeReleaseDateLte?: string;
   activeMinRating?: number;
 }) {
   const router = useRouter();
@@ -62,6 +85,9 @@ export function BrowseFilters({
       genre: activeGenre,
       year: activeYear,
       language: activeLanguage,
+      originCountry: activeCountry,
+      releaseDateGte: activeReleaseDateGte,
+      releaseDateLte: activeReleaseDateLte,
       minRating: activeMinRating,
       page: 1,
       ...overrides,
@@ -77,14 +103,66 @@ export function BrowseFilters({
     router.push(qs ? `${basePath}?${qs}` : basePath);
   };
 
-  const hasFilters = Boolean(activeGenre || activeYear || activeLanguage || activeMinRating);
+  const hasFilters = Boolean(
+    activeGenre ||
+      activeYear ||
+      activeLanguage ||
+      activeCountry ||
+      activeReleaseDateGte ||
+      activeReleaseDateLte ||
+      activeMinRating,
+  );
+
+  const is2026Plus = activeReleaseDateGte === MIN_HOMEPAGE_MOVIE_DATE && !activeYear;
+  const isKDrama = mediaType === "tv" && activeCountry === "KR";
 
   return (
-    <div className="space-y-4 rounded-3xl border border-border bg-surface p-4 sm:p-5">
+    <div className="space-y-3.5 rounded-2xl border border-border bg-surface p-4 sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2 text-sm font-semibold text-text">
-          <SlidersHorizontal className="h-4 w-4 text-accent" />
-          <span>Filters & Sorting</span>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="inline-flex items-center gap-2 text-sm font-semibold text-text">
+            <SlidersHorizontal className="h-4 w-4 text-accent" />
+            <span>Categories & Filters</span>
+          </span>
+
+          {mediaType === "movie" ? (
+            <button
+              type="button"
+              onClick={() =>
+                pushFilters({
+                  releaseDateGte: is2026Plus ? undefined : MIN_HOMEPAGE_MOVIE_DATE,
+                  year: undefined,
+                })
+              }
+              className={cn(
+                "inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer",
+                is2026Plus
+                  ? "border-accent bg-accent text-accent-contrast"
+                  : "border-border bg-bg text-text-muted hover:border-accent/50 hover:text-text",
+              )}
+            >
+              <Sparkles className="h-3 w-3" />
+              2026+ Only
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() =>
+                pushFilters({
+                  originCountry: isKDrama ? undefined : "KR",
+                })
+              }
+              className={cn(
+                "inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer",
+                isKDrama
+                  ? "border-accent bg-accent text-accent-contrast"
+                  : "border-border bg-bg text-text-muted hover:border-accent/50 hover:text-text",
+              )}
+            >
+              <Sparkles className="h-3 w-3" />
+              K-Drama
+            </button>
+          )}
         </div>
 
         {hasFilters ? (
@@ -99,7 +177,7 @@ export function BrowseFilters({
         ) : null}
       </div>
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
         <select
           aria-label="Sort order"
           value={activeSort}
@@ -116,13 +194,32 @@ export function BrowseFilters({
         <select
           aria-label="Release year"
           value={activeYear ?? ""}
-          onChange={(e) => pushFilters({ year: e.target.value || undefined })}
+          onChange={(e) =>
+            pushFilters({
+              year: e.target.value || undefined,
+              releaseDateGte: undefined,
+              releaseDateLte: undefined,
+            })
+          }
           className="h-10 rounded-xl border border-border bg-bg px-3 text-sm text-text focus:border-accent"
         >
           <option value="">All Years</option>
           {YEARS.map((year) => (
             <option key={year} value={year}>
               {year}
+            </option>
+          ))}
+        </select>
+
+        <select
+          aria-label="Origin country"
+          value={activeCountry ?? ""}
+          onChange={(e) => pushFilters({ originCountry: e.target.value || undefined })}
+          className="h-10 rounded-xl border border-border bg-bg px-3 text-sm text-text focus:border-accent"
+        >
+          {COUNTRIES.map((country) => (
+            <option key={country.value || "all"} value={country.value}>
+              {country.label}
             </option>
           ))}
         </select>
@@ -155,7 +252,7 @@ export function BrowseFilters({
       </div>
 
       {genres.length > 0 ? (
-        <div className="no-scrollbar flex gap-2 overflow-x-auto pt-1">
+        <div className="no-scrollbar flex gap-2 overflow-x-auto pt-0.5">
           <button
             type="button"
             onClick={() => pushFilters({ genre: undefined })}

@@ -38,6 +38,9 @@ yarn-error.log*
 pnpm-debug.log*
 *.log
 
+# Local runtime catalog data (admin-managed entries)
+/data/
+
 # Local tooling / OS / Editor
 .DS_Store
 Thumbs.db
