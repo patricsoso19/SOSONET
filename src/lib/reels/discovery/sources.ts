@@ -3,7 +3,7 @@ import { z } from "zod";
 import { getAiProviderConfig } from "@/lib/ai/config";
 import { getMediaProvider } from "@/lib/media-provider";
 import type { ReelGenreTag } from "../types";
-import { classifyDefaultRights, extractReleaseYear, isLikelyTrailerText } from "./rights";
+import { classifyDefaultRights, isLikelyTrailerText } from "./rights";
 import type { DiscoveryCandidate, IntegrationStatus, SourcePlatform } from "./types";
 
 export interface SourceDiscoveryResult {
