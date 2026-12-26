@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getRequestUser } from "@/lib/auth/session";
 import { getReelsFeed } from "@/lib/reels/feed";
+import { getShortVideoStorageDiagnostics } from "@/lib/reels/videos-store";
 import { normalizeReelGenre, REEL_GENRES } from "@/lib/reels/types";
 import { checkRateLimit, getClientIdentifier } from "@/lib/security";
 
@@ -21,7 +22,10 @@ export async function GET(request: NextRequest) {
   const user = await getRequestUser(request);
 
   try {
-    const reels = await getReelsFeed(genre, user?.id ?? null);
+    const [reels, storageStatus] = await Promise.all([
+      getReelsFeed(genre, user?.id ?? null),
+      getShortVideoStorageDiagnostics(),
+    ]);
     return NextResponse.json(
       {
         genre,
