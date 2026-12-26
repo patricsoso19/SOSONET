@@ -1,6 +1,6 @@
 import "server-only";
 
-export type ReelsStorageBackend = "json_local" | "postgres_pending_driver";
+export type ReelsStorageBackend = "supabase_rest" | "json_local" | "unconfigured";
 
 export interface ReelsStorageStatus {
   backend: ReelsStorageBackend;
@@ -10,37 +10,29 @@ export interface ReelsStorageStatus {
   notes: string;
 }
 
-/**
- * Reports truthful persistence backend status for SosoNet Reels.
- *
- * The repository currently stores Reels records, engagement, analytics, and discovery
- * jobs in atomic JSON files under ./data (or SOSONET_DATA_DIR).
- *
- * A full PostgreSQL / Supabase / Neon schema is maintained in docs/database/schema.sql.
- * To enable durable serverless persistence on Netlify, set DATABASE_URL, apply the
- * schema migration, install a Postgres driver (e.g. `pg` or `@neondatabase/serverless`),
- * and bind the repository adapter here.
- */
 export function getReelsStorageStatus(): ReelsStorageStatus {
-  const hasDbUrl = Boolean(process.env.DATABASE_URL?.trim());
-  if (hasDbUrl) {
+  const supabaseConfigured = Boolean(
+    process.env.SUPABASE_URL?.trim() && process.env.SUPABASE_SERVICE_ROLE_KEY?.trim(),
+  );
+  if (supabaseConfigured) {
     return {
-      backend: "postgres_pending_driver",
-      durableInServerless: false,
+      backend: "supabase_rest",
+      durableInServerless: true,
       databaseUrlConfigured: true,
       schemaPath: "docs/database/schema.sql",
       notes:
-        "DATABASE_URL is configured, but no Postgres client driver is installed in package.json yet. " +
-        "Local atomic JSON storage remains active until a driver adapter (e.g. pg / Supabase client) is wired.",
+        "Reels video catalog uses the Supabase PostgREST API with a server-only service-role key. " +
+        "Apply docs/database/schema.sql before enabling production writes.",
     };
   }
+
   return {
     backend: "json_local",
     durableInServerless: false,
-    databaseUrlConfigured: false,
+    databaseUrlConfigured: Boolean(process.env.DATABASE_URL?.trim()),
     schemaPath: "docs/database/schema.sql",
     notes:
-      "Using local atomic JSON files under ./data (suitable for local development and tests, " +
-      "NOT durable across Netlify serverless invocations). Configure DATABASE_URL and apply docs/database/schema.sql for production.",
+      "Using local atomic JSON files under ./data. This is suitable for local development only and is not durable on Netlify serverless hosting. " +
+      "Configure SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY, then apply docs/database/schema.sql.",
   };
 }
