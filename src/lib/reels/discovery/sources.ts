@@ -995,27 +995,47 @@ export async function discoverCandidatesFromPlatforms(input: {
   quotaUsed: number;
   retryable: boolean;
 }> {
-  const candidates: DiscoveryCandidate[] = [];
-  const errors: string[] = [];
-  let quotaUsed = 0;
-  let retryable = false;
+  const results = await Promise.all(
+    input.platforms.map(async (platform) => {
+      const adapter = sourceRegistry.get(platform);
+      if (!adapter) {
+        return {
+          platform,
+          candidates: [] as DiscoveryCandidate[],
+          errors: [`[${platform}] No authorized discovery adapter registered for this platform.`],
+          quotaUsed: 0,
+          retryable: false,
+        };
+      }
+      try {
+        const result = await adapter.discover({
+          query: input.query,
+          genre: input.genre,
+          maxResults: input.maxResultsPerPlatform,
+        });
+        return {
+          platform,
+          candidates: result.candidates,
+          errors: result.error ? [`[${platform}] ${result.error}`] : [],
+          quotaUsed: result.quotaUsed,
+          retryable: result.retryable,
+        };
+      } catch {
+        return {
+          platform,
+          candidates: [] as DiscoveryCandidate[],
+          errors: [`[${platform}] Source adapter failed unexpectedly.`],
+          quotaUsed: 0,
+          retryable: true,
+        };
+      }
+    }),
+  );
 
-  for (const platform of input.platforms) {
-    const adapter = sourceRegistry.get(platform);
-    if (!adapter) {
-      errors.push(`[${platform}] No authorized discovery adapter registered for this platform.`);
-      continue;
-    }
-    const result = await adapter.discover({
-      query: input.query,
-      genre: input.genre,
-      maxResults: input.maxResultsPerPlatform,
-    });
-    candidates.push(...result.candidates);
-    quotaUsed += result.quotaUsed;
-    if (result.error) errors.push(`[${platform}] ${result.error}`);
-    if (result.retryable) retryable = true;
-  }
-
-  return { candidates, errors, quotaUsed, retryable };
+  return {
+    candidates: results.flatMap((result) => result.candidates),
+    errors: results.flatMap((result) => result.errors),
+    quotaUsed: results.reduce((total, result) => total + result.quotaUsed, 0),
+    retryable: results.some((result) => result.retryable),
+  };
 }
