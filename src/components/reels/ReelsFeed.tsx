@@ -423,11 +423,10 @@ export function ReelsFeed({
         | null;
       if (!res.ok) throw new Error("Unable to load more Reels.");
       const next = Array.isArray(data?.reels) ? data.reels.filter(isPlayableReel) : [];
-      setReels((current) => {
-        const existing = new Set(current.map((reel) => reel.id));
-        return [...current, ...next.filter((reel) => !existing.has(reel.id))];
-      });
-      setHasMore(Boolean(data?.hasMore) && next.length > 0);
+      const existing = new Set(rawReels.map((reel) => reel.id));
+      const fresh = next.filter((reel) => !existing.has(reel.id));
+      setReels((current) => [...current, ...fresh]);
+      setHasMore(Boolean(data?.hasMore) && fresh.length > 0);
     } catch {
       showToast("Could not load more Reels. Please try again.");
     } finally {
