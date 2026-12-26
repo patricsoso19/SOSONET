@@ -12,7 +12,7 @@ import {
 } from "./types";
 import { listPublishedShortVideos } from "./videos-store";
 
-const MAX_REELS_PER_FEED = 60;
+const MAX_REELS_PER_FEED = 100;
 
 /** Fisher–Yates shuffle: the feed order is freshly randomized on each request. */
 function shuffleReels<T>(items: T[]): T[] {
