@@ -49,6 +49,5 @@ Scheduled discovery deliberately uses `autoPublishEnabled: false`. Review each c
 
 ## Important limitations
 
-- Supabase persistence in this release covers the Reels video catalog. Discovery job history and engagement data still use the existing JSON stores and need their own database adapters before those records can be considered durable.
 - TikTok, Instagram, and Facebook automated discovery remain unavailable until the relevant official API access is approved and implemented. Do not scrape those platforms.
 - A successful deploy or configured API key does not guarantee that YouTube search will return suitable clips. The health endpoint and discovery job results show the actual outcome.
