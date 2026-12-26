@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import { ReelsFeed } from "@/components/reels/ReelsFeed";
 import { getServerSessionUser } from "@/lib/auth/session";
 import { getReelsFeed } from "@/lib/reels/feed";
 import { normalizeReelGenre } from "@/lib/reels/types";
 import { getShortVideoStorageDiagnostics } from "@/lib/reels/videos-store";
+import { getClientIdentifier } from "@/lib/security";
 
 export const dynamic = "force-dynamic";
 
@@ -20,9 +22,10 @@ export default async function ReelsPage({
 }) {
   const params = await searchParams;
   const genre = normalizeReelGenre(params.genre);
-  const user = await getServerSessionUser();
+  const [user, requestHeaders] = await Promise.all([getServerSessionUser(), headers()]);
+  const viewerId = user?.id ?? getClientIdentifier(requestHeaders);
   const [initialReels, initialStorageStatus] = await Promise.all([
-    getReelsFeed(genre, user?.id ?? null),
+    getReelsFeed(genre, viewerId),
     getShortVideoStorageDiagnostics(),
   ]);
 
