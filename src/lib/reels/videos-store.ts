@@ -1,6 +1,6 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { z } from "zod";
 import { canPublishWithRights } from "./discovery/rights";
@@ -234,4 +234,54 @@ export async function deleteShortVideo(id: string): Promise<boolean> {
     await writeVideosFile(file);
     return true;
   });
+}
+
+
+export async function getShortVideoStorageDiagnostics(): Promise<{
+  state: "missing" | "available" | "unreadable";
+  fileName: string;
+  totalVideos: number;
+  message: string;
+}> {
+  const filePath = getVideosFilePath();
+  const fileName = path.basename(filePath);
+  try {
+    await stat(filePath);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+      return {
+        state: "missing",
+        fileName,
+        totalVideos: 0,
+        message: "Reels catalog file is missing. Add authorized clips through Admin → Reels or configure a discovery source.",
+      };
+    }
+    return {
+      state: "unreadable",
+      fileName,
+      totalVideos: 0,
+      message: "Reels catalog could not be accessed. Check server storage permissions.",
+    };
+  }
+
+  try {
+    const raw = await readFile(filePath, "utf8");
+    const parsed = JSON.parse(raw) as Partial<ReelsVideosFile>;
+    if (!Array.isArray(parsed.videos)) throw new Error("INVALID_REELS_CATALOG");
+    return {
+      state: "available",
+      fileName,
+      totalVideos: parsed.videos.length,
+      message: parsed.videos.length
+        ? "Reels catalog is available."
+        : "Reels catalog exists but contains no clips.",
+    };
+  } catch {
+    return {
+      state: "unreadable",
+      fileName,
+      totalVideos: 0,
+      message: "Reels catalog is not valid JSON or could not be read.",
+    };
+  }
 }
