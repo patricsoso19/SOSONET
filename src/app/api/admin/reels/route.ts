@@ -15,6 +15,7 @@ import {
 } from "@/lib/reels/types";
 import {
   deleteShortVideo,
+  getShortVideoStorageDiagnostics,
   listAllShortVideos,
   updateShortVideo,
 } from "@/lib/reels/videos-store";
@@ -138,7 +139,7 @@ export async function GET(request: NextRequest) {
   }
 
   return NextResponse.json(
-    { videos, total: all.length, counts, storageStatus: getReelsStorageStatus() },
+    { videos, total: all.length, counts, storageStatus: getReelsStorageStatus(), contentStatus: await getShortVideoStorageDiagnostics() },
     { headers: { "Cache-Control": "no-store" } },
   );
 }
