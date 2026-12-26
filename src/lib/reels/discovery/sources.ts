@@ -705,7 +705,7 @@ export async function discoverFromInstagramGraphApi(input: {
       const embedUrl = buildInstagramEmbed(item.permalink);
       if (!embedUrl) continue;
       const caption = item.caption ?? "";
-      const title = caption.split("\\n")[0]?.trim().slice(0, 160) || "Instagram Reel";
+      const title = caption.split("\n")[0]?.trim().slice(0, 160) || "Instagram Reel";
       if (isLikelyTrailerText(title, caption, []).isTrailer) continue;
       candidates.push({
         sourcePlatform: "instagram_graph_api",
