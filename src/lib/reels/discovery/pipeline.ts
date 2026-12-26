@@ -347,16 +347,66 @@ export async function runDiscoveryPipeline(input: {
     job.retryable = discovery.retryable && retryCount < DEFAULT_MAX_RETRIES;
 
     const existing = await listAllShortVideos();
+    const candidateSourceKeys = new Set(
+      existing
+        .filter((video) => video.sourcePlatform && video.sourceVideoId)
+        .map((video) => `${video.sourcePlatform}:${video.sourceVideoId}`),
+    );
+    const candidateFingerprints = new Set(
+      existing.map((video) =>
+        video.contentFingerprint || computeContentFingerprint(video.videoUrl, video.embedUrl),
+      ),
+    );
+    const uniqueCandidates: DiscoveryCandidate[] = [];
     for (const candidate of discovery.candidates) {
-      try {
-        const result = await processDiscoveryCandidate(candidate, {
-          autoPublishEnabled: job.autoPublishEnabled,
-          existingVideos: existing,
-        });
-        if (!result.skippedExisting) {
-          existing.unshift(result.video);
+      const sourceKey = `${candidate.sourcePlatform}:${candidate.sourceVideoId}`;
+      const fingerprint = computeContentFingerprint(candidate.videoUrl, candidate.embedUrl);
+      if (candidateSourceKeys.has(sourceKey) || (fingerprint && candidateFingerprints.has(fingerprint))) {
+        job.duplicateCount += 1;
+        continue;
+      }
+      candidateSourceKeys.add(sourceKey);
+      if (fingerprint) candidateFingerprints.add(fingerprint);
+      uniqueCandidates.push(candidate);
+    }
+
+    // Keep AI/metadata work bounded while processing several independent clips
+    // concurrently. Each completed batch is added to the comparison catalog
+    // before the next batch begins.
+    const processingConcurrency = 3;
+    for (let offset = 0; offset < uniqueCandidates.length; offset += processingConcurrency) {
+      const batch = uniqueCandidates.slice(offset, offset + processingConcurrency);
+      const results = await Promise.all(
+        batch.map(async (candidate) => {
+          try {
+            return {
+              candidate,
+              result: await processDiscoveryCandidate(candidate, {
+                autoPublishEnabled: job.autoPublishEnabled,
+                existingVideos: existing,
+              }),
+              error: null as string | null,
+            };
+          } catch (err) {
+            return {
+              candidate,
+              result: null,
+              error: (err as Error).message,
+            };
+          }
+        }),
+      );
+
+      for (const item of results) {
+        if (!item.result) {
+          job.failedCount += 1;
+          job.retryable = retryCount < DEFAULT_MAX_RETRIES;
+          job.errors.push(`Candidate "${item.candidate.title}": ${item.error ?? "processing failed"}`);
+          continue;
         }
-        switch (result.outcome) {
+
+        if (!item.result.skippedExisting) existing.unshift(item.result.video);
+        switch (item.result.outcome) {
           case "published":
             job.publishedCount += 1;
             break;
@@ -379,10 +429,6 @@ export async function runDiscoveryPipeline(input: {
             job.rejectedTrailerOrRightsCount += 1;
             break;
         }
-      } catch (err) {
-        job.failedCount += 1;
-        job.retryable = retryCount < DEFAULT_MAX_RETRIES;
-        job.errors.push(`Candidate "${candidate.title}": ${(err as Error).message}`);
       }
     }
 
