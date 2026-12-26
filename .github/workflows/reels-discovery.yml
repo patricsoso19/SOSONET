@@ -20,13 +20,13 @@ jobs:
     steps:
       - name: Discover from connected social accounts and rotate YouTube searches
         env:
-          SOSONET_SITE_URL: ${{ vars.SOSONET_SITE_URL || 'https://sosonet.netlify.app' }}
+          SOSONET_SITE_URL: ${{ vars.SOSONET_SITE_URL || 'https://sosonet.onrender.com' }}
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
         shell: bash
         run: |
           set -euo pipefail
           if [[ -z "${CRON_SECRET}" ]]; then
-            echo "::error::Add CRON_SECRET to GitHub Actions secrets and set the same value in Netlify."
+            echo "::error::Add CRON_SECRET to GitHub Actions secrets and set the same value in Render."
             exit 1
           fi
 
