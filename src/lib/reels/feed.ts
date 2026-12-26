@@ -1,4 +1,5 @@
 import "server-only";
+import { createHash } from "node:crypto";
 import { getReelStatsMap, getSeenReelIds, rankReelsForViewer } from "./discovery/analytics";
 import {
   extractReleaseYear,
@@ -70,6 +71,10 @@ export async function getReelsFeed(
   const rotated = rankReelsForViewer(filtered, seenIds);
 
   // Prioritize 2024–2026 (tier 0) before 2022–2023 (tier 1) before others
+  const daySeed = new Date().toISOString().slice(0, 10);
+  const rotationScore = (id: string) =>
+    createHash("sha256").update(`${userId ?? "guest"}:${daySeed}:${id}`).digest("hex");
+
   const byRecency = [...rotated].sort((a, b) => {
     const aSeen = seenIds.has(a.id) ? 1 : 0;
     const bSeen = seenIds.has(b.id) ? 1 : 0;
@@ -77,7 +82,12 @@ export async function getReelsFeed(
     const aTier = getReleaseYearPriority(a.releaseYear);
     const bTier = getReleaseYearPriority(b.releaseYear);
     if (aTier !== bTier) return aTier - bTier;
-    return (b.releaseYear ?? 0) - (a.releaseYear ?? 0);
+    if ((b.releaseYear ?? 0) !== (a.releaseYear ?? 0)) {
+      return (b.releaseYear ?? 0) - (a.releaseYear ?? 0);
+    }
+    // Stable per-viewer daily rotation changes the order each day without
+    // reshuffling during pagination or repeatedly showing one fixed sequence.
+    return rotationScore(a.id).localeCompare(rotationScore(b.id));
   });
 
   const ordered = genre === "all" ? interleaveMixedReels(byRecency) : byRecency;
