@@ -2,10 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { getReelsViewerContext, setReelsViewerCookie } from "@/lib/reels/viewer";
 import { getRequestUser } from "@/lib/auth/session";
 import { getReelsFeed } from "@/lib/reels/feed";
-import { normalizeReelGenre, REEL_GENRES } from "@/lib/reels/types";
+import { normalizeReelGenre, REEL_GENRES, reelIdSchema } from "@/lib/reels/types";
 import { checkRateLimit, getClientIdentifier } from "@/lib/security";
 import { z } from "zod";
-import { reelIdSchema } from "@/lib/reels/types";
 
 export const dynamic = "force-dynamic";
 
@@ -95,7 +94,7 @@ export async function POST(request: NextRequest) {
         genre: parsed.data.genre,
         genres: REEL_GENRES.map(({ slug, label }) => ({ slug, label })),
         reels,
-        hasMore: reels.length > 0,
+        hasMore: reels.length === 100,
       },
       { headers: { "Cache-Control": "no-store" } },
     );
