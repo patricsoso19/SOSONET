@@ -437,9 +437,12 @@ export function ReelsFeed({
 
   useEffect(() => {
     if (loading || loadingMore || !hasMore || reels.length === 0) return;
-    if (safeActiveIndex >= reels.length - 8) {
+    if (safeActiveIndex < reels.length - 8) return;
+
+    const timer = window.setTimeout(() => {
       void loadMoreReels();
-    }
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, [hasMore, loadMoreReels, loading, loadingMore, reels.length, safeActiveIndex]);
 
   const handleToggleLike = useCallback(
