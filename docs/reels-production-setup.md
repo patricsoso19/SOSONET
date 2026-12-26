@@ -86,7 +86,7 @@ The discovery engine checks:
 - perceptual hashes when a trusted processing worker supplies them;
 - high title/caption token similarity.
 
-The viewer feed stores up to 400 recently seen Reel IDs per viewer in Supabase, prioritizes unseen videos, rotates tie order daily per viewer, and round-robins by source platform and genre so one source/category does not dominate when other inventory is available.
+The viewer feed stores up to 2,000 recently seen Reel IDs per viewer in Supabase. Signed-in viewers use their account ID; anonymous viewers receive a first-party HttpOnly viewer cookie so the feed and view events share the same history without storing their IP address as the viewer key. The feed prioritizes unseen videos, rotates tie order daily per viewer, and round-robins by source platform and genre so one source/category does not dominate when other inventory is available.
 
 No duplicate detector can reliably recognize every re-uploaded or cropped copy without frame-level perceptual hashes. A future authorized video-processing worker can add those hashes; the current system supports and compares them when supplied.
 
