@@ -25,7 +25,7 @@ export async function GET(request: NextRequest) {
       .split(",")
       .map((id) => id.trim())
       .filter((id) => /^[a-zA-Z0-9_-]{2,80}$/.test(id))
-      .slice(0, 100),
+      .slice(0, 500),
   );
 
   try {
