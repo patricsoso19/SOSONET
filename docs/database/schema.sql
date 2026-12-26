@@ -152,6 +152,7 @@ CREATE TABLE IF NOT EXISTS reel_videos (
   genre_slugs TEXT[] NOT NULL DEFAULT '{}',
   linked_media JSONB,
   duration_seconds INTEGER,
+  release_year INTEGER,
   status TEXT NOT NULL DEFAULT 'draft' CHECK (status IN ('published', 'draft')),
   rights_status TEXT NOT NULL DEFAULT 'pending_verification' CHECK (rights_status IN ('authorized_host', 'official_embed_only', 'pending_verification', 'permission_required', 'rights_expired', 'unauthorized_blocked')),
   rights_basis TEXT,
@@ -169,6 +170,7 @@ CREATE TABLE IF NOT EXISTS reel_videos (
   detected_language TEXT,
   playback_status TEXT NOT NULL DEFAULT 'unverified' CHECK (playback_status IN ('ok', 'unverified', 'failed')),
   processing_error TEXT,
+  admin_decisions JSONB NOT NULL DEFAULT '[]'::jsonb,
   view_count INTEGER NOT NULL DEFAULT 0,
   watch_now_clicks INTEGER NOT NULL DEFAULT 0,
   download_clicks INTEGER NOT NULL DEFAULT 0,
@@ -178,6 +180,10 @@ CREATE TABLE IF NOT EXISTS reel_videos (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   UNIQUE (source_platform, source_video_id)
 );
+-- Backward-compatible additions for projects that already ran an earlier version of this schema.
+ALTER TABLE reel_videos ADD COLUMN IF NOT EXISTS release_year INTEGER;
+ALTER TABLE reel_videos ADD COLUMN IF NOT EXISTS admin_decisions JSONB NOT NULL DEFAULT '[]'::jsonb;
+
 CREATE INDEX IF NOT EXISTS idx_reel_videos_status_published ON reel_videos(status, published_at DESC);
 CREATE INDEX IF NOT EXISTS idx_reel_videos_review_status ON reel_videos(review_status, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_reel_videos_fingerprint ON reel_videos(content_fingerprint);
