@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { getReelsViewerContext, setReelsViewerCookie } from "@/lib/reels/viewer";
 import { getRequestUser } from "@/lib/auth/session";
 import { getReelsFeed } from "@/lib/reels/feed";
 import { normalizeReelGenre, REEL_GENRES } from "@/lib/reels/types";
@@ -19,10 +20,11 @@ export async function GET(request: NextRequest) {
   const rawGenre = request.nextUrl.searchParams.get("genre");
   const genre = normalizeReelGenre(rawGenre);
   const user = await getRequestUser(request);
+  const viewer = getReelsViewerContext(request, user?.id ?? null);
 
   try {
-    const reels = await getReelsFeed(genre, user?.id ?? null);
-    return NextResponse.json(
+    const reels = await getReelsFeed(genre, viewer.viewerId);
+    const response = NextResponse.json(
       {
         genre,
         genres: REEL_GENRES.map(({ slug, label }) => ({ slug, label })),
@@ -30,6 +32,8 @@ export async function GET(request: NextRequest) {
       },
       { headers: { "Cache-Control": "no-store" } },
     );
+    setReelsViewerCookie(response, viewer.cookieValue);
+    return response;
   } catch {
     return NextResponse.json(
       {
