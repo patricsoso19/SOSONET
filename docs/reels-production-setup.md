@@ -42,15 +42,16 @@ This adapter reads videos belonging to the authorized TikTok account. It does **
 
 The adapter reads video/Reels media from that connected professional account. It does not crawl arbitrary Instagram accounts or private feeds.
 
-## 5. Facebook Graph API (authorized Page only)
+## 5. Facebook Graph API (authorized Page video posts only)
 
-1. Configure a Meta app and obtain the permissions needed to read videos from a Page you manage.
+1. Configure a Meta app and obtain the Page permissions needed to read Page posts (commonly `pages_read_engagement`, `pages_read_user_content`, and any required Page Public Content Access approval).
 2. Generate a Page access token and identify the Page ID.
 3. Add:
    - `FACEBOOK_PAGE_ACCESS_TOKEN`
    - `FACEBOOK_PAGE_ID`
+   - optionally `META_GRAPH_API_VERSION` (defaults to `v27.0`)
 
-The adapter reads videos from the authorized Page only. It cannot search all public Facebook videos.
+The adapter reads video attachments from posts on the authorized Page. **It does not currently import Facebook Reels themselves:** Meta's current Page Video Reels edge does not support reading/listing, and the Page Videos edge is not a readable endpoint. It cannot search all public Facebook videos.
 
 ## 6. Licensed video partners and creator submissions
 
