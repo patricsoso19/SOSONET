@@ -21,7 +21,16 @@ export default async function ReelsPage({
   const params = await searchParams;
   const genre = normalizeReelGenre(params.genre);
   const user = await getServerSessionUser();
-  const initialReels = await getReelsFeed(genre, user?.id ?? null);
+  const [initialReels, initialStorageStatus] = await Promise.all([
+    getReelsFeed(genre, user?.id ?? null),
+    getShortVideoStorageDiagnostics(),
+  ]);
 
-  return <ReelsFeed initialGenre={genre} initialReels={initialReels} />;
+  return (
+    <ReelsFeed
+      initialGenre={genre}
+      initialReels={initialReels}
+      initialStorageStatus={initialStorageStatus}
+    />
+  );
 }
