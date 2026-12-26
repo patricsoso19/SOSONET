@@ -2,8 +2,8 @@ name: Reels discovery
 
 on:
   schedule:
-    # Twice daily: 06:23 and 18:23 East Africa Time (UTC+3).
-    - cron: "23 3,15 * * *"
+    # Four times daily: 03:23, 09:23, 15:23 and 21:23 East Africa Time.
+    - cron: "23 */6 * * *"
   workflow_dispatch:
 
 permissions:
@@ -41,7 +41,7 @@ jobs:
               genreFilter: "all",
               platforms: $platforms,
               autoPublishEnabled: false,
-              maxResultsPerPlatform: 15
+              maxResultsPerPlatform: 2
             }')"
             response="$(curl --silent --show-error --fail-with-body \
               --max-time 240 \
