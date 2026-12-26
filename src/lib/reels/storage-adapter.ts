@@ -80,7 +80,7 @@ export function getReelsStorageStatus(): ReelsStorageStatus {
       databaseUrlConfigured: true,
       schemaPath: "docs/database/schema.sql",
       notes:
-        "Reels videos, discovery jobs, and engagement documents use Supabase PostgREST with a server-only service-role key. " +
+        "Reels videos, discovery jobs, and engagement documents use Supabase PostgREST for Reels catalog, discovery jobs, engagement, analytics, and viewer history with a server-only service-role key. " +
         "Apply docs/database/schema.sql before enabling production writes.",
     };
   }
