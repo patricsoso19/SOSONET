@@ -152,6 +152,8 @@ export function ReelsFeed({
   const reportedErrorsRef = useRef<Set<string>>(new Set());
   const lastTapRef = useRef<{ reelId: string; ts: number }>({ reelId: "", ts: 0 });
   const abortRef = useRef<AbortController | null>(null);
+  const loadingMoreRef = useRef(false);
+  const hasMoreRef = useRef(true);
 
   const trackReelEvent = useCallback(
     (reelId: string, event: "view" | "watch_now_click" | "download_click" | "playback_error") => {
@@ -250,6 +252,50 @@ export function ReelsFeed({
     return () => observer.disconnect();
   }, [reels]);
 
+  // Load another randomized batch before the viewer reaches the end.
+  // The API ranks unseen clips first, so this creates a long-scroll feed without
+  // repeating the current batch when additional published clips are available.
+  useEffect(() => {
+    if (
+      loading ||
+      loadingMoreRef.current ||
+      !hasMoreRef.current ||
+      reels.length < 8 ||
+      safeActiveIndex < reels.length - 8
+    ) {
+      return;
+    }
+
+    loadingMoreRef.current = true;
+    const controller = new AbortController();
+    void fetch(`/api/reels?genre=${encodeURIComponent(selectedGenre)}`, {
+      cache: "no-store",
+      signal: controller.signal,
+    })
+      .then(async (res) => {
+        if (!res.ok) return null;
+        return (await res.json()) as { reels?: ReelItem[] };
+      })
+      .then((data) => {
+        if (!data || !Array.isArray(data.reels)) return;
+        const candidates = data.reels.filter(isPlayableReel);
+        setReels((prev) => {
+          const existing = new Set(prev.map((item) => item.id));
+          const nextBatch = candidates.filter((item) => !existing.has(item.id));
+          if (nextBatch.length === 0) hasMoreRef.current = false;
+          return nextBatch.length > 0 ? [...prev, ...nextBatch] : prev;
+        });
+      })
+      .catch(() => {
+        // Keep the current feed usable if a later batch cannot be loaded.
+      })
+      .finally(() => {
+        loadingMoreRef.current = false;
+      });
+
+    return () => controller.abort();
+  }, [loading, reels.length, safeActiveIndex, selectedGenre]);
+
   // Listen to YouTube IFrame postMessage events to detect unavailable/non-embeddable videos
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
@@ -343,6 +389,8 @@ export function ReelsFeed({
       setReels([]);
       setError(null);
       setLoading(true);
+      loadingMoreRef.current = false;
+      hasMoreRef.current = true;
       itemRefs.current.clear();
       videoRefs.current.clear();
       iframeRefs.current.clear();
