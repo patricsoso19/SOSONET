@@ -65,6 +65,12 @@ export async function getShortVideoStorageDiagnostics(): Promise<import("./types
   }
 }
 
+async function ensureVideosStorageWritable(): Promise<void> {
+  const status = await getShortVideoStorageDiagnostics();
+  if (status.state === "invalid") throw new Error("REELS_STORAGE_INVALID");
+  if (status.state === "unreadable") throw new Error("REELS_STORAGE_UNREADABLE");
+}
+
 async function readVideosFile(): Promise<ReelsVideosFile> {
   try {
     const raw = await readFile(getVideosFilePath(), "utf8");
@@ -118,6 +124,7 @@ export async function listPublishedShortVideos(): Promise<StoredShortVideo[]> {
 
 export async function saveDiscoveredShortVideo(record: StoredShortVideo): Promise<StoredShortVideo> {
   return withWriteLock(async () => {
+    await ensureVideosStorageWritable();
     const file = await readVideosFile();
     file.videos.unshift(record);
     await writeVideosFile(file);
@@ -129,6 +136,7 @@ export async function createShortVideo(
   input: z.infer<typeof createShortVideoSchema>,
 ): Promise<StoredShortVideo> {
   return withWriteLock(async () => {
+    await ensureVideosStorageWritable();
     const file = await readVideosFile();
     const now = new Date().toISOString();
     const id = input.id ?? `reel-${randomUUID().slice(0, 12)}`;
@@ -198,6 +206,7 @@ export async function updateShortVideo(
   },
 ): Promise<StoredShortVideo | null> {
   return withWriteLock(async () => {
+    await ensureVideosStorageWritable();
     const file = await readVideosFile();
     const idx = file.videos.findIndex((v) => v.id === id);
     if (idx === -1) return null;
@@ -263,6 +272,7 @@ export async function updateShortVideo(
 
 export async function deleteShortVideo(id: string): Promise<boolean> {
   return withWriteLock(async () => {
+    await ensureVideosStorageWritable();
     const file = await readVideosFile();
     const before = file.videos.length;
     file.videos = file.videos.filter((v) => v.id !== id);
