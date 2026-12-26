@@ -2,7 +2,6 @@ import "server-only";
 import { getReelStatsMap, getSeenReelIds, rankReelsForViewer } from "./discovery/analytics";
 import {
   extractReleaseYear,
-  getReleaseYearPriority,
   isLikelyTrailerText,
 } from "./discovery/rights";
 import { getReelEngagementSnapshot } from "./store";
@@ -16,7 +15,7 @@ import {
 } from "./types";
 import { listPublishedShortVideos } from "./videos-store";
 
-const MAX_REELS_PER_FEED = 30;
+const MAX_REELS_PER_FEED = 100;
 
 /**
  * Loads ONLY authorized, verified, playable movie scene video clips.
@@ -69,17 +68,8 @@ export async function getReelsFeed(
   const filtered = filterReelsByGenre(hydrated, genre);
   const rotated = rankReelsForViewer(filtered, seenIds);
 
-  // Prioritize 2024–2026 (tier 0) before 2022–2023 (tier 1) before others
-  const byRecency = [...rotated].sort((a, b) => {
-    const aSeen = seenIds.has(a.id) ? 1 : 0;
-    const bSeen = seenIds.has(b.id) ? 1 : 0;
-    if (aSeen !== bSeen) return aSeen - bSeen;
-    const aTier = getReleaseYearPriority(a.releaseYear);
-    const bTier = getReleaseYearPriority(b.releaseYear);
-    if (aTier !== bTier) return aTier - bTier;
-    return (b.releaseYear ?? 0) - (a.releaseYear ?? 0);
-  });
-
-  const ordered = genre === "all" ? interleaveMixedReels(byRecency) : byRecency;
+  // Keep unseen clips first, but avoid a fixed release-year ordering.
+  // Randomized ranking makes each fresh request feel different.
+  const ordered = genre === "all" ? interleaveMixedReels(rotated) : rotated;
   return ordered.slice(0, MAX_REELS_PER_FEED);
 }

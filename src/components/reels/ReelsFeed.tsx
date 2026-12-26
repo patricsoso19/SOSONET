@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   Bookmark,
+  Download,
   ExternalLink,
   Heart,
   Loader2,
@@ -151,6 +152,8 @@ export function ReelsFeed({
   const reportedErrorsRef = useRef<Set<string>>(new Set());
   const lastTapRef = useRef<{ reelId: string; ts: number }>({ reelId: "", ts: 0 });
   const abortRef = useRef<AbortController | null>(null);
+  const loadingMoreRef = useRef(false);
+  const hasMoreRef = useRef(true);
 
   const trackReelEvent = useCallback(
     (reelId: string, event: "view" | "watch_now_click" | "download_click" | "playback_error") => {
@@ -249,6 +252,50 @@ export function ReelsFeed({
     return () => observer.disconnect();
   }, [reels]);
 
+  // Load another randomized batch before the viewer reaches the end.
+  // The API ranks unseen clips first, so this creates a long-scroll feed without
+  // repeating the current batch when additional published clips are available.
+  useEffect(() => {
+    if (
+      loading ||
+      loadingMoreRef.current ||
+      !hasMoreRef.current ||
+      reels.length < 8 ||
+      safeActiveIndex < reels.length - 8
+    ) {
+      return;
+    }
+
+    loadingMoreRef.current = true;
+    const controller = new AbortController();
+    void fetch(`/api/reels?genre=${encodeURIComponent(selectedGenre)}`, {
+      cache: "no-store",
+      signal: controller.signal,
+    })
+      .then(async (res) => {
+        if (!res.ok) return null;
+        return (await res.json()) as { reels?: ReelItem[] };
+      })
+      .then((data) => {
+        if (!data || !Array.isArray(data.reels)) return;
+        const candidates = data.reels.filter(isPlayableReel);
+        setReels((prev) => {
+          const existing = new Set(prev.map((item) => item.id));
+          const nextBatch = candidates.filter((item) => !existing.has(item.id));
+          if (nextBatch.length === 0) hasMoreRef.current = false;
+          return nextBatch.length > 0 ? [...prev, ...nextBatch] : prev;
+        });
+      })
+      .catch(() => {
+        // Keep the current feed usable if a later batch cannot be loaded.
+      })
+      .finally(() => {
+        loadingMoreRef.current = false;
+      });
+
+    return () => controller.abort();
+  }, [loading, reels.length, safeActiveIndex, selectedGenre]);
+
   // Listen to YouTube IFrame postMessage events to detect unavailable/non-embeddable videos
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
@@ -342,6 +389,8 @@ export function ReelsFeed({
       setReels([]);
       setError(null);
       setLoading(true);
+      loadingMoreRef.current = false;
+      hasMoreRef.current = true;
       itemRefs.current.clear();
       videoRefs.current.clear();
       iframeRefs.current.clear();
@@ -351,7 +400,7 @@ export function ReelsFeed({
       }
 
       const url = nextGenre === "all" ? "/reels" : `/reels?genre=${encodeURIComponent(nextGenre)}`;
-      router.replace(url, { scroll: false });
+      router.push(url, { scroll: false });
 
       try {
         const res = await fetch(`/api/reels?genre=${encodeURIComponent(nextGenre)}`, {
@@ -793,17 +842,33 @@ export function ReelsFeed({
                     </button>
                   </div>
 
-                  {/* Minimal bottom Watch Now action (only when verified movie page exists) */}
-                  {watchHref ? (
-                    <div className="absolute bottom-4 left-4 right-16 z-20 flex items-center">
-                      <Link
-                        href={watchHref}
-                        onClick={() => trackReelEvent(reel.id, "watch_now_click")}
-                        className="inline-flex h-9 items-center gap-1.5 rounded-full bg-accent px-4 text-xs font-bold uppercase tracking-wide text-accent-contrast shadow-lg hover:bg-accent-hover"
-                      >
-                        <ExternalLink className="h-3.5 w-3.5" />
-                        {t.watchNow}
-                      </Link>
+                  {/* Linked movie details and actions — both actions open the exact SosoNet title page */}
+                  {watchHref && linked ? (
+                    <div className="absolute bottom-4 left-4 right-16 z-20 flex flex-col items-start gap-2">
+                      <div className="max-w-full rounded-lg bg-black/65 px-3 py-2 text-white shadow-lg backdrop-blur-md">
+                        <p className="line-clamp-2 text-sm font-bold leading-tight">{linked.title || reel.title}</p>
+                        <p className="mt-0.5 text-[11px] font-medium text-white/75">
+                          {[linked.year, typeof linked.rating === "number" && linked.rating > 0 ? `★ ${linked.rating.toFixed(1)}` : null].filter(Boolean).join(" · ")}
+                        </p>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Link
+                          href={watchHref}
+                          onClick={() => trackReelEvent(reel.id, "watch_now_click")}
+                          className="inline-flex h-9 items-center gap-1.5 rounded-full bg-accent px-4 text-xs font-bold uppercase tracking-wide text-accent-contrast shadow-lg hover:bg-accent-hover"
+                        >
+                          <ExternalLink className="h-3.5 w-3.5" />
+                          {t.watchNow}
+                        </Link>
+                        <Link
+                          href={watchHref}
+                          onClick={() => trackReelEvent(reel.id, "download_click")}
+                          className="inline-flex h-9 items-center gap-1.5 rounded-full border border-white/35 bg-black/65 px-4 text-xs font-bold uppercase tracking-wide text-white shadow-lg backdrop-blur-md hover:bg-black/85"
+                        >
+                          <Download className="h-3.5 w-3.5" />
+                          Download
+                        </Link>
+                      </div>
                     </div>
                   ) : null}
                 </div>

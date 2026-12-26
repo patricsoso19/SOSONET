@@ -1,5 +1,5 @@
 import "server-only";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { ReelItem, StoredShortVideo } from "../types";
@@ -81,12 +81,13 @@ export async function recordReelAnalyticsEvent(input: {
     if (input.event === "view") {
       cur.views += 1;
       if (input.viewerId) {
-        const seen = Array.isArray(db.impressionsByViewer[input.viewerId])
-          ? db.impressionsByViewer[input.viewerId]!
+        const viewerKey = createHash("sha256").update(input.viewerId).digest("hex");
+        const seen = Array.isArray(db.impressionsByViewer[viewerKey])
+          ? db.impressionsByViewer[viewerKey]!
           : [];
         if (!seen.includes(input.reelId)) {
           seen.unshift(input.reelId);
-          db.impressionsByViewer[input.viewerId] = seen.slice(0, 400);
+          db.impressionsByViewer[viewerKey] = seen.slice(0, 400);
         }
       }
     } else if (input.event === "watch_now_click") {
@@ -105,7 +106,8 @@ export async function recordReelAnalyticsEvent(input: {
 export async function getSeenReelIds(viewerId: string | null): Promise<Set<string>> {
   if (!viewerId) return new Set();
   const db = await readAnalytics();
-  const seen = db.impressionsByViewer[viewerId];
+  const viewerKey = createHash("sha256").update(viewerId).digest("hex");
+  const seen = db.impressionsByViewer[viewerKey];
   return Array.isArray(seen) ? new Set(seen) : new Set();
 }
 
@@ -120,17 +122,26 @@ export async function getReelStatsMap(): Promise<ReelAnalyticsFile["stats"]> {
  * - Balances freshness (publishedAt), engagement (likes/saves/comments), and movie diversity
  */
 export function rankReelsForViewer(reels: ReelItem[], seenIds: Set<string>): ReelItem[] {
-  return [...reels].sort((a, b) => {
-    const aSeen = seenIds.has(a.id) ? 1 : 0;
-    const bSeen = seenIds.has(b.id) ? 1 : 0;
-    if (aSeen !== bSeen) return aSeen - bSeen;
-
-    const aEngagement = a.likeCount * 3 + a.commentCount * 2 + (a.viewCount ?? 0) * 0.1;
-    const bEngagement = b.likeCount * 3 + b.commentCount * 2 + (b.viewCount ?? 0) * 0.1;
-    if (bEngagement !== aEngagement) return bEngagement - aEngagement;
-
-    return b.publishedAt.localeCompare(a.publishedAt);
-  });
+  // Randomize on every feed request so the next clip is not predictable.
+  // Seen clips are strongly deprioritized, while engagement/freshness only add
+  // a small weighted preference instead of forcing the same fixed sequence.
+  return [...reels]
+    .map((reel) => {
+      const seenPenalty = seenIds.has(reel.id) ? 1_000_000 : 0;
+      const engagement =
+        reel.likeCount * 2 + reel.commentCount * 3 + Math.log1p(reel.viewCount ?? 0);
+      const freshness = Math.max(
+        0,
+        Math.min(30, (Date.now() - new Date(reel.publishedAt).getTime()) / 86_400_000),
+      );
+      const randomVariation = Math.random() * 100;
+      return {
+        reel,
+        score: seenPenalty + engagement * 0.15 + freshness * 0.05 + randomVariation,
+      };
+    })
+    .sort((a, b) => a.score - b.score)
+    .map(({ reel }) => reel);
 }
 
 export function buildReelsAnalyticsSummary(input: {

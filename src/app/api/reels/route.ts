@@ -21,7 +21,7 @@ export async function GET(request: NextRequest) {
   const user = await getRequestUser(request);
 
   try {
-    const reels = await getReelsFeed(genre, user?.id ?? null);
+    const reels = await getReelsFeed(genre, user?.id ?? clientId);
     return NextResponse.json(
       {
         genre,
