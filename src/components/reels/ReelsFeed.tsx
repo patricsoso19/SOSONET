@@ -136,6 +136,8 @@ export function ReelsFeed({
   );
   const [brokenIds, setBrokenIds] = useState<Set<string>>(() => new Set());
   const [loading, setLoading] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [hasMore, setHasMore] = useState(initialReels.length >= 100);
   const [error, setError] = useState<string | null>(null);
   const [activeIndex, setActiveIndex] = useState(0);
   const [muted, setMuted] = useState(true);
@@ -340,6 +342,8 @@ export function ReelsFeed({
       setCommentsTarget(null);
       setActiveIndex(0);
       setReels([]);
+      setHasMore(false);
+      setLoadingMore(false);
       setError(null);
       setLoading(true);
       itemRefs.current.clear();
@@ -359,7 +363,7 @@ export function ReelsFeed({
           signal: controller.signal,
         });
         const data = (await res.json().catch(() => null)) as
-          | { reels?: ReelItem[]; error?: string }
+          | { reels?: ReelItem[]; error?: string; hasMore?: boolean }
           | null;
 
         if (controller.signal.aborted) return;
@@ -375,6 +379,7 @@ export function ReelsFeed({
           nextGenre,
         ).filter(isPlayableReel);
         setReels(filtered);
+        setHasMore(data?.hasMore ?? filtered.length >= 100);
         setActiveIndex(0);
       } catch (err) {
         if ((err as Error).name !== "AbortError") {
@@ -389,6 +394,52 @@ export function ReelsFeed({
     },
     [router],
   );
+
+  const loadMoreReels = useCallback(async () => {
+    if (loadingMore || !hasMore || rawReels.length === 0) return;
+    setLoadingMore(true);
+    try {
+      const response = await fetch("/api/reels", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        cache: "no-store",
+        body: JSON.stringify({
+          genre: selectedGenre,
+          excludeIds: rawReels.map((reel) => reel.id).slice(-2000),
+        }),
+      });
+      const data = (await response.json().catch(() => null)) as
+        | { reels?: ReelItem[]; error?: string; hasMore?: boolean }
+        | null;
+      if (!response.ok) {
+        throw new Error(data?.error ?? "Unable to load more Reels.");
+      }
+      const knownIds = new Set(rawReels.map((reel) => reel.id));
+      const additions = (Array.isArray(data?.reels) ? data.reels : [])
+        .filter(isPlayableReel)
+        .filter((reel) => !knownIds.has(reel.id));
+      if (additions.length === 0) {
+        setHasMore(false);
+        return;
+      }
+      setReels((previous) => {
+        const currentIds = new Set(previous.map((reel) => reel.id));
+        return [...previous, ...additions.filter((reel) => !currentIds.has(reel.id))];
+      });
+      setHasMore(data?.hasMore ?? additions.length >= 100);
+    } catch (err) {
+      setError((err as Error).message || "Unable to load more Reels.");
+    } finally {
+      setLoadingMore(false);
+    }
+  }, [hasMore, loadingMore, rawReels, selectedGenre]);
+
+  useEffect(() => {
+    if (loading || loadingMore || !hasMore || reels.length === 0) return;
+    if (safeActiveIndex >= reels.length - 8) {
+      void loadMoreReels();
+    }
+  }, [hasMore, loadMoreReels, loading, loadingMore, reels.length, safeActiveIndex]);
 
   const handleToggleLike = useCallback(
     async (reel: ReelItem, forceLike = false) => {
@@ -562,6 +613,12 @@ export function ReelsFeed({
               </button>
             );
           })}
+          {loadingMore ? (
+            <div className="flex h-16 items-center justify-center text-white/70" aria-live="polite">
+              <Loader2 className="h-5 w-5 animate-spin" />
+              <span className="ml-2 text-xs">Loading more Reels…</span>
+            </div>
+          ) : null}
         </div>
       </div>
 
