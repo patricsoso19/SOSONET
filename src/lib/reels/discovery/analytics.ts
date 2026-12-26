@@ -99,7 +99,7 @@ export async function recordReelAnalyticsEvent(input: {
           : [];
         if (!seen.includes(input.reelId)) {
           seen.unshift(input.reelId);
-          db.impressionsByViewer[input.viewerId] = seen.slice(0, 400);
+          db.impressionsByViewer[input.viewerId] = seen.slice(0, 2000);
         }
       }
     } else if (input.event === "watch_now_click") {
