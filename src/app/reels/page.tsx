@@ -3,6 +3,7 @@ import { ReelsFeed } from "@/components/reels/ReelsFeed";
 import { getServerSessionUser } from "@/lib/auth/session";
 import { getReelsFeed } from "@/lib/reels/feed";
 import { normalizeReelGenre } from "@/lib/reels/types";
+import { getShortVideoStorageDiagnostics } from "@/lib/reels/videos-store";
 
 export const dynamic = "force-dynamic";
 
