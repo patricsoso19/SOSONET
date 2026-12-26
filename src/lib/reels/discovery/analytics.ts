@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { ReelItem, StoredShortVideo } from "../types";
+import { readReelsDocument, writeReelsDocument } from "../storage-adapter";
 import type { ReelsAnalyticsSummary } from "./types";
 
 interface ReelAnalyticsFile {
@@ -31,6 +32,17 @@ function getAnalyticsPath(): string {
 }
 
 async function readAnalytics(): Promise<ReelAnalyticsFile> {
+  const remote = await readReelsDocument<ReelAnalyticsFile>("analytics");
+  if (remote && typeof remote === "object") {
+    return {
+      version: 1,
+      impressionsByViewer:
+        remote.impressionsByViewer && typeof remote.impressionsByViewer === "object"
+          ? remote.impressionsByViewer
+          : {},
+      stats: remote.stats && typeof remote.stats === "object" ? remote.stats : {},
+    };
+  }
   try {
     const raw = await readFile(getAnalyticsPath(), "utf8");
     const parsed = JSON.parse(raw) as Partial<ReelAnalyticsFile>;
@@ -48,6 +60,7 @@ async function readAnalytics(): Promise<ReelAnalyticsFile> {
 }
 
 async function writeAnalytics(data: ReelAnalyticsFile): Promise<void> {
+  if (await writeReelsDocument("analytics", data)) return;
   const filePath = getAnalyticsPath();
   await mkdir(path.dirname(filePath), { recursive: true });
   const tempPath = `${filePath}.${randomUUID()}.tmp`;
