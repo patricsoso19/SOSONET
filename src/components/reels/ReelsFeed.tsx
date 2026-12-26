@@ -24,6 +24,7 @@ import {
   REEL_GENRES,
   type ReelGenreSlug,
   type ReelItem,
+  type ReelStorageDiagnostics,
 } from "@/lib/reels/types";
 import { cn } from "@/lib/utils";
 import { ReelCommentsDrawer } from "./ReelCommentsDrawer";
@@ -122,9 +123,11 @@ function isPlayableReel(reel: ReelItem): boolean {
 export function ReelsFeed({
   initialGenre,
   initialReels,
+  initialStorageStatus,
 }: {
   initialGenre: ReelGenreSlug;
   initialReels: ReelItem[];
+  initialStorageStatus: ReelStorageDiagnostics;
 }) {
   const router = useRouter();
   const { authenticated } = useAuth();
@@ -137,6 +140,7 @@ export function ReelsFeed({
   const [brokenIds, setBrokenIds] = useState<Set<string>>(() => new Set());
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [storageStatus, setStorageStatus] = useState<ReelStorageDiagnostics>(initialStorageStatus);
   const [activeIndex, setActiveIndex] = useState(0);
   const [muted, setMuted] = useState(true);
   const [heartBurstId, setHeartBurstId] = useState<string | null>(null);
@@ -359,7 +363,7 @@ export function ReelsFeed({
           signal: controller.signal,
         });
         const data = (await res.json().catch(() => null)) as
-          | { reels?: ReelItem[]; error?: string }
+          | { reels?: ReelItem[]; error?: string; storageStatus?: ReelStorageDiagnostics }
           | null;
 
         if (controller.signal.aborted) return;
@@ -369,6 +373,8 @@ export function ReelsFeed({
           setReels([]);
           return;
         }
+
+        if (data?.storageStatus) setStorageStatus(data.storageStatus);
 
         const filtered = filterReelsByGenre(
           Array.isArray(data?.reels) ? data.reels : [],
@@ -598,6 +604,10 @@ export function ReelsFeed({
         >
           <Video className="h-10 w-10 text-accent/80" aria-hidden="true" />
           <p className="font-display text-lg font-bold">{t.reelsEmptyTitle}</p>
+          <p className="max-w-md text-xs leading-6 text-white/65">{storageStatus.message}</p>
+          {storageStatus.state === "missing" || storageStatus.state === "invalid" || storageStatus.state === "unreadable" ? (
+            <p className="text-[11px] text-white/45">Storage status: {storageStatus.state} · {storageStatus.fileName}</p>
+          ) : null}
           {selectedGenre !== "all" ? (
             <button
               type="button"
