@@ -1,53 +1,105 @@
-# SosoNet Reels production setup
+# SosoNet Reels discovery engine — production setup
 
-This setup makes the Reels video catalog durable on Netlify and enables scheduled discovery from the official YouTube Data API. Discovery never downloads or rehosts third-party videos; playback remains through approved embeds. New discoveries stay in Admin → Reels for rights and content review.
+SosoNet Reels uses a multi-source discovery pipeline. It discovers official embeddable videos, normalizes source IDs and URLs, detects duplicates, checks playback and trailer signals, and sends new candidates to Admin → Reels for review. It does not download, mirror, or rehost third-party social videos.
 
-## 1. Create durable storage
+## 1. Durable storage (required)
 
 1. Create a Supabase project.
 2. Open the Supabase SQL Editor.
 3. Run the complete migration in [schema.sql](./database/schema.sql).
-4. In Supabase project settings, copy the project URL and the **service_role** key. Keep the service-role key private.
+4. Copy the project URL and the **service_role** key from Supabase project settings. Keep the service-role key private.
 
-Add these environment variables to the Netlify production site (Site configuration → Environment variables):
+Add these variables to Netlify production (Site configuration → Environment variables):
 
 - `SUPABASE_URL`: Supabase project URL.
-- `SUPABASE_SERVICE_ROLE_KEY`: Supabase service-role key. Never use a `NEXT_PUBLIC_` prefix.
+- `SUPABASE_SERVICE_ROLE_KEY`: Supabase service-role key. Never prefix it with `NEXT_PUBLIC_`.
 
-The Reels video catalog, discovery-job history, and likes/saves/comments documents use Supabase PostgREST. Without both values, the app intentionally falls back to local JSON, which is not durable on Netlify serverless functions.
+The Reels catalog, discovery-job history, likes/saves/comments, and per-viewer watch history use the `reel_storage_documents` and `reel_videos` tables. Without both values, the app falls back to local JSON, which is not durable on Netlify serverless functions.
 
-## 2. Enable official YouTube discovery
+## 2. YouTube Data API v3 (broad public search)
 
-1. In Google Cloud Console, enable **YouTube Data API v3** for a project.
+1. In Google Cloud Console, enable **YouTube Data API v3**.
 2. Create an API key and restrict it to YouTube Data API v3.
-3. Add `YOUTUBE_API_KEY` to Netlify production environment variables.
+3. Add `YOUTUBE_API_KEY` to Netlify.
 
-The discovery adapter searches for short, embeddable clips and filters obvious trailers, promotional clips, and unavailable embeds. API quota applies.
+The scheduled engine rotates multiple searches (popular, comedy, action, romance, African cinema). It requires public, embeddable, processed clips and validates duration and oEmbed availability. It filters likely trailers, teasers, reviews and reaction videos. Search calls consume YouTube quota; the workflow is configured for a modest daily budget.
 
-## 3. Enable the scheduled job
+## 3. TikTok Display API (connected creator account only)
 
-Generate a random secret of at least 32 characters. Add the exact same value in both places:
+1. Register/approve a TikTok developer app and enable the Login Kit / Display API product as required by TikTok.
+2. Obtain user authorization for the account whose videos you want to display, including the `video.list` scope.
+3. Add the granted user access token as `TIKTOK_ACCESS_TOKEN` in Netlify.
+
+This adapter reads videos belonging to the authorized TikTok account. It does **not** search every public TikTok creator or scrape public feeds. Refresh/renew tokens according to TikTok's current token lifecycle.
+
+## 4. Instagram Graph API (connected professional account only)
+
+1. Connect an Instagram Business or Creator account to a Facebook Page.
+2. Configure a Meta app with the required Instagram Graph API permissions and complete any required app review/business verification.
+3. Add:
+   - `INSTAGRAM_GRAPH_ACCESS_TOKEN`
+   - `INSTAGRAM_IG_USER_ID`
+
+The adapter reads video/Reels media from that connected professional account. It does not crawl arbitrary Instagram accounts or private feeds.
+
+## 5. Facebook Graph API (authorized Page only)
+
+1. Configure a Meta app and obtain the permissions needed to read videos from a Page you manage.
+2. Generate a Page access token and identify the Page ID.
+3. Add:
+   - `FACEBOOK_PAGE_ACCESS_TOKEN`
+   - `FACEBOOK_PAGE_ID`
+
+The adapter reads videos from the authorized Page only. It cannot search all public Facebook videos.
+
+## 6. Licensed video partners and creator submissions
+
+A licensed partner can provide an HTTPS JSON feed using `LICENSED_VIDEO_FEED_URL` and optional `LICENSED_VIDEO_FEED_TOKEN`. The feed must return authorized metadata and valid playback/embed URLs. Rights default to pending verification unless the partner supplies a supported rights status and the administrator confirms it.
+
+Creator uploads and admin-curated social embeds remain available through Admin → Reels. The operator must confirm the license, ownership or permission basis before publication.
+
+## 7. Scheduled discovery
+
+Generate a random secret of at least 32 characters and add the same value in both places:
 
 - Netlify environment variable: `CRON_SECRET`.
 - GitHub repository secret: `CRON_SECRET` (Settings → Secrets and variables → Actions).
 
-Optionally add a GitHub Actions repository variable named `SOSONET_SITE_URL` if the production URL differs from `https://sosonet.netlify.app`.
+Optionally set GitHub Actions variable `SOSONET_SITE_URL` if the production URL differs from `https://sosonet.netlify.app`.
 
-The workflow at `.github/workflows/reels-discovery.yml` runs twice daily (06:23 and 18:23 Tanzania time) and can also be started manually from GitHub Actions.
+The workflow at `.github/workflows/reels-discovery.yml` runs twice daily (06:23 and 18:23 Tanzania time). Each run:
+- queries all configured source adapters once;
+- runs four additional varied YouTube searches;
+- stores new candidates after duplicate checks;
+- leaves all new candidates unpublished for review.
 
-## 4. Deploy and verify
+It can also be started manually from GitHub Actions.
 
-After setting the environment variables, trigger a new Netlify production deploy so the server functions receive the configuration.
+## 8. Duplicate prevention and feed rotation
+
+The discovery engine checks:
+- exact source platform + source video ID;
+- canonical YouTube IDs;
+- canonical TikTok, Instagram and Facebook video identities across share/embed URL variants;
+- URL content fingerprints;
+- perceptual hashes when a trusted processing worker supplies them;
+- high title/caption token similarity.
+
+The viewer feed stores up to 400 recently seen Reel IDs per viewer in Supabase, prioritizes unseen videos, rotates tie order daily per viewer, and round-robins by source platform and genre so one source/category does not dominate when other inventory is available.
+
+No duplicate detector can reliably recognize every re-uploaded or cropped copy without frame-level perceptual hashes. A future authorized video-processing worker can add those hashes; the current system supports and compares them when supplied.
+
+## 9. Deploy and verify
+
+After adding environment variables, trigger a new Netlify production deploy so server functions receive the settings.
 
 Check:
+- `/api/reels/health` — safe storage, inventory and integration diagnostics.
+- `/api/admin/reels/discover` — discovery job history (admin session required for GET).
+- `/admin/reels` — inspect, verify rights and publish approved candidates.
 
-- `/api/reels/health` — storage and integration diagnostics.
-- `/api/admin/reels/discover` — discovery job history (requires admin login).
-- `/admin/reels` — review discovered clips.
+Scheduled discovery deliberately uses `autoPublishEnabled: false`. Confirm rights, content suitability and embed availability before publishing. This prevents an API connection from automatically granting SosoNet redistribution rights.
 
-Scheduled discovery deliberately uses `autoPublishEnabled: false`. Review each clip, confirm its usage rights and embed availability, then publish it from Admin → Reels. This prevents unreviewed third-party content from appearing automatically.
+## Important platform limits
 
-## Important limitations
-
-- TikTok, Instagram, and Facebook automated discovery remain unavailable until the relevant official API access is approved and implemented. Do not scrape those platforms.
-- A successful deploy or configured API key does not guarantee that YouTube search will return suitable clips. The health endpoint and discovery job results show the actual outcome.
+TikTok Display API, Instagram Graph API and Facebook Graph API are scoped to accounts/pages that have authorized SosoNet's connected credentials. They are not universal search APIs for all public posts. Access approval, account permissions, token expiry and each platform's API policy determine how much inventory can be collected. Do not scrape platforms or bypass access controls to increase volume.
