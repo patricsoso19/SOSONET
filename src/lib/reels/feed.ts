@@ -73,7 +73,7 @@ export async function getReelsFeed(
     };
   });
 
-  const filtered = filterReelsByGenre(hydrated, genre);
+  const filtered = filterReelsByGenre(hydrated, genre).filter((reel) => !excludeIds.has(reel.id));
   const ranked = rankReelsForViewer(filtered, seenIds);
 
   // Preserve the useful unseen-first rule without exposing a predictable next-reel sequence.
