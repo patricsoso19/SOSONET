@@ -5,10 +5,13 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   Bookmark,
+  Download,
   ExternalLink,
   Heart,
   Loader2,
   MessageCircle,
+  Pause,
+  Play,
   Share2,
   Video,
   Volume2,
@@ -143,6 +146,7 @@ export function ReelsFeed({
   const [storageStatus, setStorageStatus] = useState<ReelStorageDiagnostics>(initialStorageStatus);
   const [hasMore, setHasMore] = useState(initialReels.length === 60);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [pausedReelIds, setPausedReelIds] = useState<Set<string>>(() => new Set());
   const [activeIndex, setActiveIndex] = useState(0);
   const [muted, setMuted] = useState(true);
   const [heartBurstId, setHeartBurstId] = useState<string | null>(null);
@@ -292,6 +296,7 @@ export function ReelsFeed({
   // Auto-play active video (HTML5 <video> & YouTube iframe), pause all inactive videos
   useEffect(() => {
     const activeReel = reels[safeActiveIndex];
+    const activePaused = activeReel ? pausedReelIds.has(activeReel.id) : false;
     if (activeReel && !reportedViewsRef.current.has(activeReel.id)) {
       reportedViewsRef.current.add(activeReel.id);
       trackReelEvent(activeReel.id, "view");
@@ -300,7 +305,8 @@ export function ReelsFeed({
     for (const [idx, video] of videoRefs.current.entries()) {
       if (idx === safeActiveIndex) {
         video.muted = muted;
-        void video.play().catch(() => {});
+        if (activePaused) video.pause();
+        else void video.play().catch(() => {});
       } else {
         video.pause();
       }
@@ -310,14 +316,14 @@ export function ReelsFeed({
       if (reel.sourceType !== "youtube_shorts") return;
       const iframe = iframeRefs.current.get(reel.id);
       if (!iframe) return;
-      if (idx === safeActiveIndex) {
+      if (idx === safeActiveIndex && !pausedReelIds.has(reel.id)) {
         sendYouTubeCommand(iframe, muted ? "mute" : "unMute");
         sendYouTubeCommand(iframe, "playVideo");
       } else {
         sendYouTubeCommand(iframe, "pauseVideo");
       }
     });
-  }, [safeActiveIndex, muted, reels, trackReelEvent]);
+  }, [safeActiveIndex, muted, reels, trackReelEvent, pausedReelIds]);
 
   // Desktop ArrowUp / ArrowDown navigation between movie clips
   const handleFeedKeyDown = useCallback(
@@ -348,6 +354,7 @@ export function ReelsFeed({
       setActiveIndex(0);
       setReels([]);
       setHasMore(false);
+      setPausedReelIds(new Set());
       setError(null);
       setLoading(true);
       itemRefs.current.clear();
@@ -838,6 +845,34 @@ export function ReelsFeed({
                       </span>
                     </button>
 
+                    {hasDirectVideo || isYouTube ? (
+                      <button
+                        type="button"
+                        onClick={() => setPausedReelIds((current) => {
+                          const next = new Set(current);
+                          if (next.has(reel.id)) next.delete(reel.id);
+                          else next.add(reel.id);
+                          return next;
+                        })}
+                        aria-label={pausedReelIds.has(reel.id) ? "Play video" : "Pause video"}
+                        className="flex h-10 w-10 items-center justify-center rounded-full bg-black/50 text-white backdrop-blur-md hover:bg-black/75 cursor-pointer"
+                      >
+                        {pausedReelIds.has(reel.id) ? <Play className="h-4 w-4" /> : <Pause className="h-4 w-4" />}
+                      </button>
+                    ) : null}
+
+                    {hasDirectVideo && reel.rightsStatus === "authorized_host" ? (
+                      <a
+                        href={reel.videoUrl!}
+                        download
+                        onClick={() => trackReelEvent(reel.id, "download_click")}
+                        aria-label="Download authorized video"
+                        className="flex h-10 w-10 items-center justify-center rounded-full bg-black/50 text-white backdrop-blur-md hover:bg-black/75"
+                      >
+                        <Download className="h-4 w-4" />
+                      </a>
+                    ) : null}
+
                     <button
                       type="button"
                       onClick={() => setMuted((m) => !m)}
@@ -846,6 +881,19 @@ export function ReelsFeed({
                     >
                       {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
                     </button>
+                  </div>
+
+                  <div className="pointer-events-none absolute bottom-16 left-4 right-20 z-20 text-left text-white drop-shadow-lg">
+                    <p className="line-clamp-2 text-sm font-bold">{reel.title}</p>
+                    <p className="mt-0.5 text-[11px] font-semibold text-white/80">
+                      {reel.creatorName}{reel.creatorHandle ? ` · @${reel.creatorHandle}` : ""}
+                    </p>
+                    {reel.caption ? (
+                      <p className="mt-1 line-clamp-2 text-xs leading-5 text-white/85">{reel.caption}</p>
+                    ) : null}
+                    <p className="mt-1 text-[10px] uppercase tracking-wide text-white/65">
+                      {reel.genreSlugs.slice(0, 3).join(" · ")}
+                    </p>
                   </div>
 
                   {/* Minimal bottom Watch Now action (only when verified movie page exists) */}
