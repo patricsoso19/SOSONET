@@ -107,7 +107,7 @@ export function getIntegrationStatuses(): IntegrationStatus[] {
       requiredEnvVars: ["INSTAGRAM_GRAPH_ACCESS_TOKEN", "INSTAGRAM_IG_USER_ID"],
       missingEnvVars: igMissing,
       notes:
-        "Reads Reels from the connected Instagram professional account only; requires an approved Graph API token and instagram user media permissions. No public-feed scraping.",
+        "Reads connected account Reels and optional allowlisted public professional profiles via Business Discovery (requires Meta approval). It cannot access private/personal profiles or crawl arbitrary feeds.",
     },
     {
       id: "facebook_video_api",
@@ -659,7 +659,7 @@ export async function discoverFromInstagramGraphApi(input: {
   const pageSize = Math.min(Math.max(input.maxResults ?? 15, 1), 50);
   const maxPages = 3;
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 20_000);
+  const timeout = setTimeout(() => controller.abort(), 25_000);
   const mediaItems: {
     id?: string;
     caption?: string;
@@ -670,8 +670,11 @@ export async function discoverFromInstagramGraphApi(input: {
     timestamp?: string;
     username?: string;
   }[] = [];
+  const errors: string[] = [];
+  let apiCalls = 0;
   let after: string | undefined;
   try {
+    // First collect the connected professional account's own media.
     for (let page = 0; page < maxPages; page += 1) {
       const url = new URL(`https://graph.facebook.com/${getMetaGraphApiVersion()}/${encodeURIComponent(accountId)}/media`);
       url.searchParams.set("fields", "id,caption,media_type,media_product_type,permalink,thumbnail_url,timestamp,username");
@@ -679,6 +682,7 @@ export async function discoverFromInstagramGraphApi(input: {
       url.searchParams.set("access_token", token);
       if (after) url.searchParams.set("after", after);
       const response = await fetch(url, { signal: controller.signal });
+      apiCalls += 1;
       if (!response.ok) return apiFailure("Instagram Graph API", response.status);
       const payload = (await response.json()) as {
         error?: { message?: string };
@@ -686,12 +690,51 @@ export async function discoverFromInstagramGraphApi(input: {
         paging?: { cursors?: { after?: string } };
       };
       if (payload.error) {
-        return { candidates: [], quotaUsed: page + 1, error: `Instagram Graph API: ${payload.error.message ?? "request rejected"}`, retryable: false };
+        return { candidates: [], quotaUsed: apiCalls, error: `Instagram Graph API: ${payload.error.message ?? "request rejected"}`, retryable: false };
       }
       mediaItems.push(...(payload.data ?? []));
       const nextAfter = payload.paging?.cursors?.after;
       if (!nextAfter || nextAfter === after || !(payload.data?.length)) break;
       after = nextAfter;
+    }
+
+    // Optional Business Discovery allowlist: public professional profiles only.
+    // This is not a public-feed crawler and cannot access private/personal profiles.
+    const discoveryUsernames = (process.env.INSTAGRAM_DISCOVERY_USERNAMES ?? "")
+      .split(",")
+      .map((value) => value.trim().replace(/^@/, ""))
+      .filter((value) => /^[A-Za-z0-9._]{1,30}$/.test(value))
+      .slice(0, 5);
+
+    for (const username of discoveryUsernames) {
+      const url = new URL(`https://graph.facebook.com/${getMetaGraphApiVersion()}/${encodeURIComponent(accountId)}`);
+      const fields = `business_discovery.username(${username}){username,media.limit(${pageSize}){id,caption,media_type,media_product_type,permalink,thumbnail_url,timestamp,username}}`;
+      url.searchParams.set("fields", fields);
+      url.searchParams.set("access_token", token);
+      const response = await fetch(url, { signal: controller.signal });
+      apiCalls += 1;
+      if (!response.ok) {
+        errors.push(`Business Discovery could not read @${username} (HTTP ${response.status}).`);
+        continue;
+      }
+      const payload = (await response.json()) as {
+        error?: { message?: string };
+        business_discovery?: {
+          username?: string;
+          media?: { data?: typeof mediaItems };
+        };
+      };
+      if (payload.error) {
+        errors.push(`Business Discovery skipped @${username}: ${payload.error.message ?? "permission or profile error"}.`);
+        continue;
+      }
+      const targetUsername = payload.business_discovery?.username ?? username;
+      mediaItems.push(
+        ...(payload.business_discovery?.media?.data ?? []).map((item) => ({
+          ...item,
+          username: item.username ?? targetUsername,
+        })),
+      );
     }
 
     const rights = classifyDefaultRights("instagram_graph_api");
@@ -705,7 +748,7 @@ export async function discoverFromInstagramGraphApi(input: {
       const embedUrl = buildInstagramEmbed(item.permalink);
       if (!embedUrl) continue;
       const caption = item.caption ?? "";
-      const title = caption.split("\n")[0]?.trim().slice(0, 160) || "Instagram Reel";
+      const title = caption.split("\\n")[0]?.trim().slice(0, 160) || "Instagram Reel";
       if (isLikelyTrailerText(title, caption, []).isTrailer) continue;
       candidates.push({
         sourcePlatform: "instagram_graph_api",
@@ -726,9 +769,14 @@ export async function discoverFromInstagramGraphApi(input: {
         publishedAt: item.timestamp,
       });
     }
-    return { candidates, quotaUsed: Math.min(maxPages, Math.ceil(mediaItems.length / pageSize)), error: null, retryable: false };
+    return {
+      candidates,
+      quotaUsed: apiCalls,
+      error: errors.length ? errors.join(" ") : null,
+      retryable: false,
+    };
   } catch {
-    return { candidates: [], quotaUsed: 0, error: "Instagram Graph API request failed or timed out.", retryable: true };
+    return { candidates: [], quotaUsed: apiCalls, error: "Instagram Graph API request failed or timed out.", retryable: true };
   } finally {
     clearTimeout(timeout);
   }
