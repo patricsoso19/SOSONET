@@ -64,7 +64,7 @@ export function getIntegrationStatuses(): IntegrationStatus[] {
   const igMissing = missingVars(["INSTAGRAM_GRAPH_ACCESS_TOKEN", "INSTAGRAM_IG_USER_ID"]);
   const fbMissing = missingVars(["FACEBOOK_PAGE_ACCESS_TOKEN", "FACEBOOK_PAGE_ID"]);
   const licensedMissing = missingVars(["LICENSED_VIDEO_FEED_URL"]);
-  const dbMissing = missingVars(["DATABASE_URL"]);
+  const dbMissing = missingVars(["SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY"]);
   const aiConfig = getAiProviderConfig();
   const tmdbConfigured = getMediaProvider().isConfigured();
 
@@ -172,16 +172,16 @@ export function getIntegrationStatuses(): IntegrationStatus[] {
     },
     {
       id: "database",
-      name: "PostgreSQL / Supabase Persistence",
+      name: "Supabase PostgreSQL Persistence",
       category: "database",
       configured: dbMissing.length === 0,
       mode: dbMissing.length === 0 ? "live" : "unconfigured",
-      requiredEnvVars: ["DATABASE_URL"],
+      requiredEnvVars: ["SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY"],
       missingEnvVars: dbMissing,
       notes:
         dbMissing.length === 0
-          ? "DATABASE_URL is set. Ensure docs/database/schema.sql is applied and a DB driver (e.g. pg) is wired before serverless production writes."
-          : "Using local JSON fallback under ./data (ephemeral on Netlify serverless functions).",
+          ? "Supabase PostgREST is configured for durable Reels video catalog storage. Apply docs/database/schema.sql before publishing."
+          : "Using local JSON fallback under ./data (ephemeral on Netlify serverless functions). Configure Supabase URL and service-role key for durable Reels storage.",
     },
   ];
 }
