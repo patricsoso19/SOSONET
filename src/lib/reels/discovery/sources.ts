@@ -807,7 +807,7 @@ export async function discoverFromFacebookPageApi(input: {
       if (!videoAttachment || seen.has(videoId)) continue;
       seen.add(videoId);
       const caption = item.message ?? "";
-      const title = caption.split("\\n")[0]?.trim().slice(0, 160) || "Facebook Page video";
+      const title = caption.split("\n")[0]?.trim().slice(0, 160) || "Facebook Page video";
       if (isLikelyTrailerText(title, caption, []).isTrailer) continue;
       const embedUrl = `https://www.facebook.com/plugins/video.php?href=${encodeURIComponent(item.permalink_url)}&show_text=false&width=560`;
       candidates.push({
