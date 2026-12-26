@@ -30,7 +30,7 @@ export async function GET(request: NextRequest) {
 
   try {
     const [reels, storageStatus] = await Promise.all([
-      getReelsFeed(genre, user?.id ?? null, excludedIds),
+      getReelsFeed(genre, user?.id ?? clientId, excludedIds),
       getShortVideoStorageDiagnostics(),
     ]);
     return NextResponse.json(
