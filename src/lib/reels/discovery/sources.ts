@@ -60,7 +60,7 @@ export function parseIsoDurationSeconds(raw: string | undefined): number | null 
  */
 export function getIntegrationStatuses(): IntegrationStatus[] {
   const youtubeMissing = missingVars(["YOUTUBE_API_KEY"]);
-  const tiktokMissing = missingVars(["TIKTOK_CLIENT_KEY", "TIKTOK_CLIENT_SECRET"]);
+  const tiktokMissing = missingVars(["TIKTOK_ACCESS_TOKEN"]);
   const igMissing = missingVars(["INSTAGRAM_GRAPH_ACCESS_TOKEN", "INSTAGRAM_IG_USER_ID"]);
   const fbMissing = missingVars(["FACEBOOK_PAGE_ACCESS_TOKEN", "FACEBOOK_PAGE_ID"]);
   const licensedMissing = missingVars(["LICENSED_VIDEO_FEED_URL"]);
@@ -87,11 +87,11 @@ export function getIntegrationStatuses(): IntegrationStatus[] {
       name: "TikTok Official Developer / Embed API",
       category: "video_source",
       configured: tiktokMissing.length === 0,
-      mode: tiktokMissing.length === 0 ? "embed_only" : "unconfigured",
-      requiredEnvVars: ["TIKTOK_CLIENT_KEY", "TIKTOK_CLIENT_SECRET"],
+      mode: tiktokMissing.length === 0 ? "live" : "unconfigured",
+      requiredEnvVars: ["TIKTOK_ACCESS_TOKEN"],
       missingEnvVars: tiktokMissing,
       notes:
-        "No unauthorized scraping. Official TikTok embed playback works for admin-approved URLs; automated discovery requires approved TikTok Developer API access.",
+        "Reads videos from the authenticated TikTok account using the official Display API video.list scope; it cannot search arbitrary public accounts.",
     },
     {
       id: "instagram_graph_api",
@@ -102,7 +102,7 @@ export function getIntegrationStatuses(): IntegrationStatus[] {
       requiredEnvVars: ["INSTAGRAM_GRAPH_ACCESS_TOKEN", "INSTAGRAM_IG_USER_ID"],
       missingEnvVars: igMissing,
       notes:
-        "No scraping of private/public feeds. Official Instagram Graph API only covers authorized business/creator accounts.",
+        "Reads Reels from the connected Instagram professional account only; requires an approved Graph API token and instagram user media permissions. No public-feed scraping.",
     },
     {
       id: "facebook_video_api",
@@ -113,7 +113,7 @@ export function getIntegrationStatuses(): IntegrationStatus[] {
       requiredEnvVars: ["FACEBOOK_PAGE_ACCESS_TOKEN", "FACEBOOK_PAGE_ID"],
       missingEnvVars: fbMissing,
       notes:
-        "No unauthorized scraping. Official Facebook Graph API accesses only permitted Page videos.",
+        "Reads videos from the authorized Facebook Page only through the Graph API. No public-feed scraping.",
     },
     {
       id: "licensed_provider",
@@ -514,41 +514,286 @@ registerDiscoverySource({
   platform: "licensed_provider",
   discover: discoverFromLicensedFeed,
 });
-registerDiscoverySource({
-  platform: "tiktok_official_api",
-  async discover() {
+interface SocialApiResult {
+  candidates: DiscoveryCandidate[];
+  quotaUsed: number;
+  error: string | null;
+  retryable: boolean;
+}
+
+function apiFailure(platform: string, status: number): SocialApiResult {
+  return {
+    candidates: [],
+    quotaUsed: 1,
+    error: `[${platform}] Official API returned HTTP ${status}. Check token permissions, account access, and API approval.`,
+    retryable: status === 429 || status >= 500,
+  };
+}
+
+function buildInstagramEmbed(permalink: string): string | null {
+  try {
+    const url = new URL(permalink);
+    if (url.protocol !== "https:" || !["instagram.com", "www.instagram.com"].includes(url.hostname)) {
+      return null;
+    }
+    const match = url.pathname.match(/^\/(reel|reels|p|tv)\/([A-Za-z0-9_-]+)\/?$/);
+    if (!match) return null;
+    return `https://www.instagram.com/${match[1]}/${match[2]}/embed/`;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * TikTok Display API: videos owned by the authenticated TikTok user only.
+ * Requires an access token granted the video.list scope.
+ */
+export async function discoverFromTikTokDisplayApi(input: {
+  maxResults?: number;
+}): Promise<SourceDiscoveryResult> {
+  const token = process.env.TIKTOK_ACCESS_TOKEN?.trim();
+  if (!token) {
+    return { candidates: [], quotaUsed: 0, error: "TIKTOK_ACCESS_TOKEN is not configured.", retryable: false };
+  }
+  const maxResults = Math.min(Math.max(input.maxResults ?? 12, 1), 20);
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 12_000);
+  try {
+    const response = await fetch(
+      "https://open.tiktokapis.com/v2/video/list/?fields=id,title,video_description,duration,cover_image_url,share_url,embed_link,create_time",
+      {
+        method: "POST",
+        signal: controller.signal,
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ max_count: maxResults }),
+      },
+    );
+    if (!response.ok) return apiFailure("TikTok Display API", response.status);
+    const payload = (await response.json()) as {
+      error?: { code?: string; message?: string };
+      data?: { videos?: {
+        id?: string;
+        title?: string;
+        video_description?: string;
+        duration?: number;
+        cover_image_url?: string;
+        share_url?: string;
+        embed_link?: string;
+        create_time?: number;
+      }[] };
+    };
+    if (payload.error?.code && payload.error.code !== "ok") {
+      return {
+        candidates: [],
+        quotaUsed: 1,
+        error: `TikTok Display API: ${payload.error.message ?? payload.error.code}. Confirm video.list scope and token validity.`,
+        retryable: false,
+      };
+    }
+    const rights = classifyDefaultRights("tiktok_official_api");
+    const candidates: DiscoveryCandidate[] = [];
+    for (const item of payload.data?.videos ?? []) {
+      if (!item.id) continue;
+      const title = (item.title || item.video_description || "TikTok video").trim();
+      const caption = (item.video_description || item.title || "").trim();
+      const duration = Number(item.duration ?? 0);
+      if (duration > 600 || isLikelyTrailerText(title, caption, []).isTrailer) continue;
+      const embedUrl = item.embed_link?.startsWith("https://www.tiktok.com/")
+        ? item.embed_link
+        : `https://www.tiktok.com/player/v1/${encodeURIComponent(item.id)}`;
+      candidates.push({
+        sourcePlatform: "tiktok_official_api",
+        sourceVideoId: item.id,
+        sourceType: "tiktok_embed",
+        videoUrl: null,
+        embedUrl,
+        thumbnailUrl: item.cover_image_url ?? null,
+        creatorName: "Connected TikTok creator",
+        creatorHandle: null,
+        creatorAvatarUrl: null,
+        title: title.slice(0, 160),
+        caption: caption.slice(0, 500),
+        hashtags: [...caption.matchAll(/#([a-z0-9_]+)/gi)].map((m) => m[1]!).slice(0, 10),
+        durationSeconds: duration > 0 ? duration : null,
+        rightsStatus: rights.rightsStatus,
+        rightsBasis: rights.rightsBasis,
+        publishedAt: item.create_time ? new Date(item.create_time * 1000).toISOString() : undefined,
+      });
+    }
+    return { candidates, quotaUsed: 1, error: null, retryable: false };
+  } catch {
+    return { candidates: [], quotaUsed: 0, error: "TikTok Display API request failed or timed out.", retryable: true };
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+/**
+ * Instagram Graph API: Reels/videos owned by the connected professional account.
+ */
+export async function discoverFromInstagramGraphApi(input: {
+  maxResults?: number;
+}): Promise<SourceDiscoveryResult> {
+  const token = process.env.INSTAGRAM_GRAPH_ACCESS_TOKEN?.trim();
+  const accountId = process.env.INSTAGRAM_IG_USER_ID?.trim();
+  if (!token || !accountId) {
     return {
       candidates: [],
       quotaUsed: 0,
-      error:
-        "Automated discovery requires approved TikTok Developer API access. Admin-curated official TikTok embeds can be added manually.",
+      error: "INSTAGRAM_GRAPH_ACCESS_TOKEN and INSTAGRAM_IG_USER_ID are required for the connected professional account.",
       retryable: false,
     };
-  },
+  }
+  const url = new URL(`https://graph.facebook.com/v22.0/${encodeURIComponent(accountId)}/media`);
+  url.searchParams.set("fields", "id,caption,media_type,media_product_type,permalink,thumbnail_url,timestamp,username");
+  url.searchParams.set("limit", String(Math.min(Math.max(input.maxResults ?? 20, 1), 50)));
+  url.searchParams.set("access_token", token);
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 12_000);
+  try {
+    const response = await fetch(url, { signal: controller.signal });
+    if (!response.ok) return apiFailure("Instagram Graph API", response.status);
+    const payload = (await response.json()) as {
+      error?: { message?: string };
+      data?: {
+        id?: string;
+        caption?: string;
+        media_type?: string;
+        media_product_type?: string;
+        permalink?: string;
+        thumbnail_url?: string;
+        timestamp?: string;
+        username?: string;
+      }[];
+    };
+    if (payload.error) {
+      return { candidates: [], quotaUsed: 1, error: `Instagram Graph API: ${payload.error.message ?? "request rejected"}`, retryable: false };
+    }
+    const rights = classifyDefaultRights("instagram_graph_api");
+    const candidates: DiscoveryCandidate[] = [];
+    for (const item of payload.data ?? []) {
+      if (!item.id || item.media_type !== "VIDEO") continue;
+      if (item.media_product_type && item.media_product_type !== "REELS") continue;
+      if (!item.permalink) continue;
+      const embedUrl = buildInstagramEmbed(item.permalink);
+      if (!embedUrl) continue;
+      const caption = item.caption ?? "";
+      const title = caption.split("\n")[0]?.trim().slice(0, 160) || "Instagram Reel";
+      if (isLikelyTrailerText(title, caption, []).isTrailer) continue;
+      candidates.push({
+        sourcePlatform: "instagram_graph_api",
+        sourceVideoId: item.id,
+        sourceType: "instagram_embed",
+        videoUrl: null,
+        embedUrl,
+        thumbnailUrl: item.thumbnail_url ?? null,
+        creatorName: item.username ?? "Connected Instagram creator",
+        creatorHandle: item.username ? `@${item.username}` : null,
+        creatorAvatarUrl: null,
+        title,
+        caption: caption.slice(0, 500),
+        hashtags: [...caption.matchAll(/#([a-z0-9_]+)/gi)].map((m) => m[1]!).slice(0, 10),
+        durationSeconds: null,
+        rightsStatus: rights.rightsStatus,
+        rightsBasis: rights.rightsBasis,
+        publishedAt: item.timestamp,
+      });
+    }
+    return { candidates, quotaUsed: 1, error: null, retryable: false };
+  } catch {
+    return { candidates: [], quotaUsed: 0, error: "Instagram Graph API request failed or timed out.", retryable: true };
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+/**
+ * Facebook Graph API: videos published by a Page the operator is authorized to manage.
+ */
+export async function discoverFromFacebookPageApi(input: {
+  maxResults?: number;
+}): Promise<SourceDiscoveryResult> {
+  const token = process.env.FACEBOOK_PAGE_ACCESS_TOKEN?.trim();
+  const pageId = process.env.FACEBOOK_PAGE_ID?.trim();
+  if (!token || !pageId) {
+    return {
+      candidates: [],
+      quotaUsed: 0,
+      error: "FACEBOOK_PAGE_ACCESS_TOKEN and FACEBOOK_PAGE_ID are required for an authorized Page.",
+      retryable: false,
+    };
+  }
+  const url = new URL(`https://graph.facebook.com/v22.0/${encodeURIComponent(pageId)}/videos`);
+  url.searchParams.set("fields", "id,description,title,picture,permalink_url,length,created_time");
+  url.searchParams.set("limit", String(Math.min(Math.max(input.maxResults ?? 20, 1), 50)));
+  url.searchParams.set("access_token", token);
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 12_000);
+  try {
+    const response = await fetch(url, { signal: controller.signal });
+    if (!response.ok) return apiFailure("Facebook Graph API", response.status);
+    const payload = (await response.json()) as {
+      error?: { message?: string };
+      data?: {
+        id?: string;
+        description?: string;
+        title?: string;
+        picture?: string;
+        permalink_url?: string;
+        length?: number;
+        created_time?: string;
+      }[];
+    };
+    if (payload.error) {
+      return { candidates: [], quotaUsed: 1, error: `Facebook Graph API: ${payload.error.message ?? "request rejected"}`, retryable: false };
+    }
+    const rights = classifyDefaultRights("facebook_video_api");
+    const candidates: DiscoveryCandidate[] = [];
+    for (const item of payload.data ?? []) {
+      if (!item.id || !item.permalink_url) continue;
+      const caption = item.description ?? "";
+      const title = (item.title || caption.split("\n")[0] || "Facebook video").trim().slice(0, 160);
+      const duration = Number(item.length ?? 0);
+      if (duration > 600 || isLikelyTrailerText(title, caption, []).isTrailer) continue;
+      const embedUrl = `https://www.facebook.com/plugins/video.php?href=${encodeURIComponent(item.permalink_url)}&show_text=false&width=560`;
+      candidates.push({
+        sourcePlatform: "facebook_video_api",
+        sourceVideoId: item.id,
+        sourceType: "facebook_embed",
+        videoUrl: null,
+        embedUrl,
+        thumbnailUrl: item.picture ?? null,
+        creatorName: "Connected Facebook Page",
+        creatorHandle: null,
+        creatorAvatarUrl: null,
+        title,
+        caption: caption.slice(0, 500),
+        hashtags: [...caption.matchAll(/#([a-z0-9_]+)/gi)].map((m) => m[1]!).slice(0, 10),
+        durationSeconds: duration > 0 ? duration : null,
+        rightsStatus: rights.rightsStatus,
+        rightsBasis: rights.rightsBasis,
+        publishedAt: item.created_time,
+      });
+    }
+    return { candidates, quotaUsed: 1, error: null, retryable: false };
+  } catch {
+    return { candidates: [], quotaUsed: 0, error: "Facebook Graph API request failed or timed out.", retryable: true };
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+registerDiscoverySource({
+  platform: "tiktok_official_api",
+  discover: discoverFromTikTokDisplayApi,
 });
 registerDiscoverySource({
   platform: "instagram_graph_api",
-  async discover() {
-    return {
-      candidates: [],
-      quotaUsed: 0,
-      error:
-        "Automated discovery requires INSTAGRAM_GRAPH_ACCESS_TOKEN and INSTAGRAM_IG_USER_ID for authorized business accounts.",
-      retryable: false,
-    };
-  },
+  discover: discoverFromInstagramGraphApi,
 });
 registerDiscoverySource({
   platform: "facebook_video_api",
-  async discover() {
-    return {
-      candidates: [],
-      quotaUsed: 0,
-      error:
-        "Automated discovery requires FACEBOOK_PAGE_ACCESS_TOKEN and FACEBOOK_PAGE_ID for authorized Pages.",
-      retryable: false,
-    };
-  },
+  discover: discoverFromFacebookPageApi,
 });
 
 export async function discoverCandidatesFromPlatforms(input: {
