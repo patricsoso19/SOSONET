@@ -27,6 +27,38 @@ function extractCanonicalYouTubeId(parsed: URL): string | null {
   return null;
 }
 
+function extractCanonicalSocialIdentity(parsed: URL, depth = 0): string | null {
+  if (depth > 1) return null;
+  const host = parsed.hostname.toLowerCase().replace(/^(www|m)\./, "");
+  if (host === "tiktok.com") {
+    const pathMatch = parsed.pathname.match(/\/video\/(\d+)/) ??
+      parsed.pathname.match(/\/player\/v1\/(\d+)/) ??
+      parsed.pathname.match(/\/embed\/v2\/(\d+)/);
+    if (pathMatch?.[1]) return `tiktok:${pathMatch[1]}`;
+  }
+  if (host === "instagram.com") {
+    const match = parsed.pathname.match(/^\/(?:reel|reels|p|tv)\/([A-Za-z0-9_-]+)/);
+    if (match?.[1]) return `instagram:${match[1]}`;
+  }
+  if (host === "facebook.com" || host === "fb.watch") {
+    const nested = parsed.searchParams.get("href");
+    if (nested) {
+      try {
+        const nestedUrl = new URL(nested);
+        const nestedIdentity = extractCanonicalSocialIdentity(nestedUrl, depth + 1);
+        if (nestedIdentity) return nestedIdentity;
+      } catch {
+        // Ignore malformed nested embed hrefs and continue with the outer URL.
+      }
+    }
+    const queryId = parsed.searchParams.get("v");
+    if (queryId && /^\d+$/.test(queryId)) return `facebook:${queryId}`;
+    const match = parsed.pathname.match(/\/(?:videos|reel|watch)\/(?:[^/]+\/)?(\d+)/);
+    if (match?.[1]) return `facebook:${match[1]}`;
+  }
+  return null;
+}
+
 /**
  * Normalizes a playback or embed URL so tracking params (?si=, ?utm_*, etc.)
  * and alternate URL formats (youtu.be, /shorts/, /embed/) do not defeat duplicate detection.
@@ -41,6 +73,8 @@ export function normalizeMediaUrl(raw: string | null | undefined): string {
     if (ytId) {
       return `https://youtube.canonical/video/${ytId}`;
     }
+    const socialIdentity = extractCanonicalSocialIdentity(parsed);
+    if (socialIdentity) return socialIdentity;
     const trackingParams = [
       "si",
       "feature",
