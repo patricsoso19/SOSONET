@@ -343,28 +343,32 @@ export function filterReelsByGenre<T extends { genreSlugs: ReelGenreTag[] }>(
 /**
  * Interleaves short videos across primary genres so the ALL feed stays varied.
  */
-export function interleaveMixedReels<T extends { id: string; genreSlugs: ReelGenreTag[] }>(
-  reels: T[],
-): T[] {
+export function interleaveMixedReels<
+  T extends { id: string; genreSlugs: ReelGenreTag[]; sourcePlatform?: string; sourceType?: string },
+>(reels: T[]): T[] {
   const buckets = new Map<string, T[]>();
   const seenIds = new Set<string>();
 
   for (const reel of reels) {
     if (seenIds.has(reel.id)) continue;
     seenIds.add(reel.id);
-    const primary = reel.genreSlugs[0] ?? "other";
-    const list = buckets.get(primary) ?? [];
+    const primaryGenre = reel.genreSlugs[0] ?? "other";
+    const source = reel.sourcePlatform ?? reel.sourceType ?? "unknown";
+    const bucketKey = `${source}:${primaryGenre}`;
+    const list = buckets.get(bucketKey) ?? [];
     list.push(reel);
-    buckets.set(primary, list);
+    buckets.set(bucketKey, list);
   }
 
+  // Round-robin source + genre lanes so one connected platform or genre
+  // cannot dominate a long mixed feed when other inventory is available.
   const queues = [...buckets.values()];
   const result: T[] = [];
   let added = true;
   while (added) {
     added = false;
-    for (const q of queues) {
-      const next = q.shift();
+    for (const queue of queues) {
+      const next = queue.shift();
       if (next) {
         result.push(next);
         added = true;
