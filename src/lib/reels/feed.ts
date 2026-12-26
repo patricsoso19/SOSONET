@@ -28,6 +28,7 @@ const MAX_REELS_PER_FEED = 100;
 export async function getReelsFeed(
   genre: ReelGenreSlug,
   userId: string | null,
+  excludeIds: Set<string> = new Set(),
 ): Promise<ReelItem[]> {
   const [videos, engagement, stats, seenIds] = await Promise.all([
     listPublishedShortVideos(),
@@ -67,7 +68,7 @@ export async function getReelsFeed(
     };
   });
 
-  const filtered = filterReelsByGenre(hydrated, genre);
+  const filtered = filterReelsByGenre(hydrated, genre).filter((reel) => !excludeIds.has(reel.id));
   const rotated = rankReelsForViewer(filtered, seenIds);
 
   // Prioritize 2024–2026 (tier 0) before 2022–2023 (tier 1) before others
