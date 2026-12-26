@@ -1,5 +1,6 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
+import { readReelsDocument, writeReelsDocument } from "../storage-adapter";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { findOverrideByTmdb } from "@/lib/catalog/store";
@@ -36,6 +37,10 @@ function getJobsPath(): string {
 }
 
 async function readJobs(): Promise<JobsFile> {
+  const remote = await readReelsDocument<JobsFile>("discovery_jobs");
+  if (remote && Array.isArray(remote.jobs)) {
+    return { version: 1, jobs: remote.jobs };
+  }
   try {
     const raw = await readFile(getJobsPath(), "utf8");
     const parsed = JSON.parse(raw) as Partial<JobsFile>;
@@ -49,6 +54,7 @@ async function readJobs(): Promise<JobsFile> {
 }
 
 async function writeJobs(data: JobsFile): Promise<void> {
+  if (await writeReelsDocument("discovery_jobs", data)) return;
   const filePath = getJobsPath();
   await mkdir(path.dirname(filePath), { recursive: true });
   const tempPath = `${filePath}.${randomUUID()}.tmp`;
