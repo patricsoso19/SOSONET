@@ -324,12 +324,14 @@ describe("AI movie identification helpers & safe Watch Now links", () => {
       tiktok: process.env.TIKTOK_ACCESS_TOKEN,
       instagramToken: process.env.INSTAGRAM_GRAPH_ACCESS_TOKEN,
       instagramId: process.env.INSTAGRAM_IG_USER_ID,
+      instagramDiscovery: process.env.INSTAGRAM_DISCOVERY_USERNAMES,
       facebookToken: process.env.FACEBOOK_PAGE_ACCESS_TOKEN,
       facebookId: process.env.FACEBOOK_PAGE_ID,
     };
     process.env.TIKTOK_ACCESS_TOKEN = "test-tiktok-token";
     process.env.INSTAGRAM_GRAPH_ACCESS_TOKEN = "test-instagram-token";
     process.env.INSTAGRAM_IG_USER_ID = "ig-user-1";
+    process.env.INSTAGRAM_DISCOVERY_USERNAMES = "public_creator";
     process.env.FACEBOOK_PAGE_ACCESS_TOKEN = "test-facebook-token";
     process.env.FACEBOOK_PAGE_ID = "page-1";
     const originalFetch = globalThis.fetch;
@@ -364,6 +366,23 @@ describe("AI movie identification helpers & safe Watch Now links", () => {
           }],
         }), { status: 200 });
       }
+      if (url.includes("/ig-user-1?")) {
+        return new Response(JSON.stringify({
+          business_discovery: {
+            username: "public_creator",
+            media: {
+              data: [{
+                id: "instagram-discovery-1",
+                caption: "A public creator Reel",
+                media_type: "VIDEO",
+                media_product_type: "REELS",
+                permalink: "https://www.instagram.com/reel/Public123/",
+                timestamp: "2026-12-21T12:00:00+0000",
+              }],
+            },
+          },
+        }), { status: 200 });
+      }
       return new Response(JSON.stringify({
         data: [{
           id: "page-post-1",
@@ -392,6 +411,10 @@ describe("AI movie identification helpers & safe Watch Now links", () => {
         sourceType: "instagram_embed",
         embedUrl: "https://www.instagram.com/reel/AbC123xyz/embed/",
       });
+      expect(instagram.candidates.some((candidate) =>
+        candidate.sourceVideoId === "instagram-discovery-1" &&
+        candidate.creatorHandle === "@public_creator",
+      )).toBe(true);
       expect(facebook.candidates[0]).toMatchObject({
         sourcePlatform: "facebook_video_api",
         sourceType: "facebook_embed",
@@ -405,6 +428,8 @@ describe("AI movie identification helpers & safe Watch Now links", () => {
       else process.env.INSTAGRAM_GRAPH_ACCESS_TOKEN = previous.instagramToken;
       if (previous.instagramId === undefined) delete process.env.INSTAGRAM_IG_USER_ID;
       else process.env.INSTAGRAM_IG_USER_ID = previous.instagramId;
+      if (previous.instagramDiscovery === undefined) delete process.env.INSTAGRAM_DISCOVERY_USERNAMES;
+      else process.env.INSTAGRAM_DISCOVERY_USERNAMES = previous.instagramDiscovery;
       if (previous.facebookToken === undefined) delete process.env.FACEBOOK_PAGE_ACCESS_TOKEN;
       else process.env.FACEBOOK_PAGE_ACCESS_TOKEN = previous.facebookToken;
       if (previous.facebookId === undefined) delete process.env.FACEBOOK_PAGE_ID;
