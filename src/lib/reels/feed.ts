@@ -16,7 +16,7 @@ import {
 } from "./types";
 import { listPublishedShortVideos } from "./videos-store";
 
-const MAX_REELS_PER_FEED = 30;
+const MAX_REELS_PER_FEED = 100;
 
 /**
  * Loads ONLY authorized, verified, playable movie scene video clips.
