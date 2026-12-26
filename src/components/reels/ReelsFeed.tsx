@@ -656,6 +656,14 @@ export function ReelsFeed({
           <Video className="h-10 w-10 text-accent/80" aria-hidden="true" />
           <p className="font-display text-lg font-bold">{t.reelsEmptyTitle}</p>
           <p className="max-w-md text-xs leading-6 text-white/65">{storageStatus.message}</p>
+          <a
+            href="/api/reels/health"
+            target="_blank"
+            rel="noreferrer"
+            className="mt-1 rounded-full border border-white/25 px-4 py-2 text-[11px] font-semibold text-white/85 transition hover:bg-white/10"
+          >
+            Run Reels Health Check
+          </a>
           {storageStatus.state === "missing" || storageStatus.state === "invalid" || storageStatus.state === "unreadable" ? (
             <p className="text-[11px] text-white/45">Storage status: {storageStatus.state} · {storageStatus.fileName}</p>
           ) : null}
