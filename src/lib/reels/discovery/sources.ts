@@ -111,7 +111,7 @@ export function getIntegrationStatuses(): IntegrationStatus[] {
     },
     {
       id: "facebook_video_api",
-      name: "Facebook Video API (Permitted Pages)",
+      name: "Facebook Graph API (Authorized Page Video Posts)",
       category: "video_source",
       configured: fbMissing.length === 0,
       mode: fbMissing.length === 0 ? "live" : "unconfigured",
