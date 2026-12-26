@@ -428,6 +428,7 @@ export function ReelsFeed({
       });
       setHasMore(data?.hasMore ?? additions.length >= 100);
     } catch (err) {
+      setHasMore(false);
       setError((err as Error).message || "Unable to load more Reels.");
     } finally {
       setLoadingMore(false);
