@@ -141,6 +141,8 @@ export function ReelsFeed({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [storageStatus, setStorageStatus] = useState<ReelStorageDiagnostics>(initialStorageStatus);
+  const [hasMore, setHasMore] = useState(initialReels.length === 60);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
   const [muted, setMuted] = useState(true);
   const [heartBurstId, setHeartBurstId] = useState<string | null>(null);
@@ -155,6 +157,7 @@ export function ReelsFeed({
   const reportedErrorsRef = useRef<Set<string>>(new Set());
   const lastTapRef = useRef<{ reelId: string; ts: number }>({ reelId: "", ts: 0 });
   const abortRef = useRef<AbortController | null>(null);
+  const loadingMoreRef = useRef(false);
 
   const trackReelEvent = useCallback(
     (reelId: string, event: "view" | "watch_now_click" | "download_click" | "playback_error") => {
@@ -344,6 +347,7 @@ export function ReelsFeed({
       setCommentsTarget(null);
       setActiveIndex(0);
       setReels([]);
+      setHasMore(false);
       setError(null);
       setLoading(true);
       itemRefs.current.clear();
@@ -363,7 +367,7 @@ export function ReelsFeed({
           signal: controller.signal,
         });
         const data = (await res.json().catch(() => null)) as
-          | { reels?: ReelItem[]; error?: string; storageStatus?: ReelStorageDiagnostics }
+          | { reels?: ReelItem[]; error?: string; storageStatus?: ReelStorageDiagnostics; hasMore?: boolean }
           | null;
 
         if (controller.signal.aborted) return;
@@ -375,6 +379,7 @@ export function ReelsFeed({
         }
 
         if (data?.storageStatus) setStorageStatus(data.storageStatus);
+        setHasMore(Boolean(data?.hasMore));
 
         const filtered = filterReelsByGenre(
           Array.isArray(data?.reels) ? data.reels : [],
@@ -395,6 +400,46 @@ export function ReelsFeed({
     },
     [router],
   );
+
+  const loadMore = useCallback(async () => {
+    if (!hasMore || loadingMoreRef.current || loading || error) return;
+    loadingMoreRef.current = true;
+    setLoadingMore(true);
+    try {
+      const exclude = rawReels.map((reel) => reel.id).join(",");
+      const res = await fetch(
+        `/api/reels?genre=${encodeURIComponent(selectedGenre)}&exclude=${encodeURIComponent(exclude)}`,
+        { cache: "no-store" },
+      );
+      const data = (await res.json().catch(() => null)) as
+        | { reels?: ReelItem[]; hasMore?: boolean }
+        | null;
+      if (!res.ok) throw new Error("Unable to load more Reels.");
+      const next = Array.isArray(data?.reels) ? data.reels.filter(isPlayableReel) : [];
+      setReels((current) => {
+        const existing = new Set(current.map((reel) => reel.id));
+        return [...current, ...next.filter((reel) => !existing.has(reel.id))];
+      });
+      setHasMore(Boolean(data?.hasMore) && next.length > 0);
+    } catch {
+      showToast("Could not load more Reels. Please try again.");
+    } finally {
+      loadingMoreRef.current = false;
+      setLoadingMore(false);
+    }
+  }, [error, hasMore, loading, rawReels, selectedGenre, showToast]);
+
+  useEffect(() => {
+    const container = feedRef.current;
+    if (!container) return;
+    const onScroll = () => {
+      if (container.scrollTop + container.clientHeight >= container.scrollHeight - container.clientHeight) {
+        void loadMore();
+      }
+    };
+    container.addEventListener("scroll", onScroll, { passive: true });
+    return () => container.removeEventListener("scroll", onScroll);
+  }, [loadMore]);
 
   const handleToggleLike = useCallback(
     async (reel: ReelItem, forceLike = false) => {
@@ -820,6 +865,11 @@ export function ReelsFeed({
               </article>
             );
           })}
+          {loadingMore ? (
+            <div className="flex h-16 w-full items-center justify-center text-xs text-white/60" role="status">
+              <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" /> Loading more Reels…
+            </div>
+          ) : null}
         </div>
       )}
 
