@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getRequestUser } from "@/lib/auth/session";
+import { getReelsViewerContext, setReelsViewerCookie } from "@/lib/reels/viewer";
 import { recordReelAnalyticsEvent } from "@/lib/reels/discovery/analytics";
 import { reelIdSchema } from "@/lib/reels/types";
 import { checkRateLimit, getClientIdentifier } from "@/lib/security";
@@ -32,11 +33,14 @@ export async function POST(request: NextRequest) {
   }
 
   const user = await getRequestUser(request);
+  const viewer = getReelsViewerContext(request, user?.id ?? null);
   await recordReelAnalyticsEvent({
     reelId: parsed.data.reelId,
     event: parsed.data.event,
-    viewerId: user?.id ?? clientId,
+    viewerId: viewer.viewerId,
   });
 
-  return NextResponse.json({ ok: true });
+  const response = NextResponse.json({ ok: true });
+  setReelsViewerCookie(response, viewer.cookieValue);
+  return response;
 }
