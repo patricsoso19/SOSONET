@@ -28,7 +28,7 @@ The scheduled engine rotates multiple searches (popular, comedy, action, romance
 
 1. Register/approve a TikTok developer app and enable the Login Kit / Display API product as required by TikTok.
 2. Obtain user authorization for the account whose videos you want to display, including the `video.list` scope.
-3. Add the granted user access token as `TIKTOK_ACCESS_TOKEN` in Netlify.
+3. Add the granted user access token as `TIKTOK_ACCESS_TOKEN` in Netlify. For multiple authorized creators (up to five), use `TIKTOK_ACCESS_TOKENS_JSON` with an array of token strings or objects containing `accessToken`, `creatorName`, and optional `creatorHandle`.
 
 This adapter reads videos belonging to the authorized TikTok account. It does **not** search every public TikTok creator or scrape public feeds. Refresh/renew tokens according to TikTok's current token lifecycle.
 
@@ -46,12 +46,12 @@ The adapter reads video/Reels media from that connected professional account. It
 
 1. Configure a Meta app and obtain the Page permissions needed to read Page posts (commonly `pages_read_engagement`, `pages_read_user_content`, and any required Page Public Content Access approval).
 2. Generate a Page access token and identify the Page ID.
-3. Add:
-   - `FACEBOOK_PAGE_ACCESS_TOKEN`
-   - `FACEBOOK_PAGE_ID`
+3. Add either:
+   - `FACEBOOK_PAGE_ACCESS_TOKEN` and `FACEBOOK_PAGE_ID` for one Page; or
+   - `FACEBOOK_PAGE_ACCOUNTS_JSON` for up to five authorized Page IDs with their individual access tokens and optional display names.
    - optionally `META_GRAPH_API_VERSION` (defaults to `v27.0`)
 
-The adapter reads video attachments from posts on the authorized Page. **It does not currently import Facebook Reels themselves:** Meta's current Page Video Reels edge does not support reading/listing, and the Page Videos edge is not a readable endpoint. It cannot search all public Facebook videos.
+The adapter reads video attachments from posts on each authorized Page. **It does not currently import Facebook Reels themselves:** Meta's current Page Video Reels edge does not support reading/listing, and the Page Videos edge is not a readable endpoint. It cannot search all public Facebook videos.
 
 ## 6. Licensed video partners and creator submissions
 
