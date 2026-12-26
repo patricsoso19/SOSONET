@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { ReelComment, SavedReelSummary } from "./types";
+import { readReelsDocument, writeReelsDocument } from "./storage-adapter";
 
 interface StoredReelComment {
   id: string;
@@ -33,6 +34,15 @@ function getDbPath(): string {
 }
 
 async function readDb(): Promise<ReelsEngagementDb> {
+  const remote = await readReelsDocument<ReelsEngagementDb>("engagement");
+  if (remote && typeof remote === "object") {
+    return {
+      version: 1,
+      likes: remote.likes && typeof remote.likes === "object" ? remote.likes : {},
+      saves: remote.saves && typeof remote.saves === "object" ? remote.saves : {},
+      comments: remote.comments && typeof remote.comments === "object" ? remote.comments : {},
+    };
+  }
   try {
     const raw = await readFile(getDbPath(), "utf8");
     const parsed = JSON.parse(raw) as Partial<ReelsEngagementDb>;
@@ -48,6 +58,7 @@ async function readDb(): Promise<ReelsEngagementDb> {
 }
 
 async function writeDb(db: ReelsEngagementDb): Promise<void> {
+  if (await writeReelsDocument("engagement", db)) return;
   const filePath = getDbPath();
   await mkdir(path.dirname(filePath), { recursive: true });
   const tempPath = `${filePath}.${randomUUID()}.tmp`;
