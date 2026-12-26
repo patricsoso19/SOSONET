@@ -34,6 +34,9 @@ import {
   isRightsExpired,
 } from "@/lib/reels/discovery/rights";
 import {
+  discoverFromFacebookPageApi,
+  discoverFromInstagramGraphApi,
+  discoverFromTikTokDisplayApi,
   getIntegrationStatuses,
   parseIsoDurationSeconds,
 } from "@/lib/reels/discovery/sources";
@@ -314,6 +317,99 @@ describe("AI movie identification helpers & safe Watch Now links", () => {
     });
     expect(result.matched).toBeNull();
     expect(result.verificationStatus).toBe("unidentified");
+  });
+
+  it("maps authorized TikTok, Instagram, and Facebook account videos into official embeds", async () => {
+    const previous = {
+      tiktok: process.env.TIKTOK_ACCESS_TOKEN,
+      instagramToken: process.env.INSTAGRAM_GRAPH_ACCESS_TOKEN,
+      instagramId: process.env.INSTAGRAM_IG_USER_ID,
+      facebookToken: process.env.FACEBOOK_PAGE_ACCESS_TOKEN,
+      facebookId: process.env.FACEBOOK_PAGE_ID,
+    };
+    process.env.TIKTOK_ACCESS_TOKEN = "test-tiktok-token";
+    process.env.INSTAGRAM_GRAPH_ACCESS_TOKEN = "test-instagram-token";
+    process.env.INSTAGRAM_IG_USER_ID = "ig-user-1";
+    process.env.FACEBOOK_PAGE_ACCESS_TOKEN = "test-facebook-token";
+    process.env.FACEBOOK_PAGE_ID = "page-1";
+    const originalFetch = globalThis.fetch;
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes("open.tiktokapis.com")) {
+        return new Response(JSON.stringify({
+          data: {
+            videos: [{
+              id: "7345678901234567890",
+              title: "Short action scene",
+              video_description: "A permitted creator clip",
+              duration: 42,
+              embed_link: "https://www.tiktok.com/player/v1/7345678901234567890",
+              create_time: 1766000000,
+            }],
+            has_more: false,
+          },
+          error: { code: "ok" },
+        }), { status: 200 });
+      }
+      if (url.includes("/ig-user-1/media")) {
+        return new Response(JSON.stringify({
+          data: [{
+            id: "instagram-media-1",
+            caption: "A dramatic moment",
+            media_type: "VIDEO",
+            media_product_type: "REELS",
+            permalink: "https://www.instagram.com/reel/AbC123xyz/",
+            username: "sosonet_creator",
+            timestamp: "2026-12-20T12:00:00+0000",
+          }],
+        }), { status: 200 });
+      }
+      return new Response(JSON.stringify({
+        data: [{
+          id: "page-post-1",
+          message: "A short Page video",
+          permalink_url: "https://www.facebook.com/sosonet/videos/123456789/",
+          attachments: { data: [{ media_type: "video", type: "video_inline", target: { id: "123456789" } }] },
+        }],
+      }), { status: 200 });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    try {
+      const [tiktok, instagram, facebook] = await Promise.all([
+        discoverFromTikTokDisplayApi({ maxResults: 5 }),
+        discoverFromInstagramGraphApi({ maxResults: 5 }),
+        discoverFromFacebookPageApi({ maxResults: 5 }),
+      ]);
+      expect(tiktok.candidates[0]).toMatchObject({
+        sourcePlatform: "tiktok_official_api",
+        sourceType: "tiktok_embed",
+        sourceVideoId: "7345678901234567890",
+        embedUrl: "https://www.tiktok.com/player/v1/7345678901234567890",
+      });
+      expect(instagram.candidates[0]).toMatchObject({
+        sourcePlatform: "instagram_graph_api",
+        sourceType: "instagram_embed",
+        embedUrl: "https://www.instagram.com/reel/AbC123xyz/embed/",
+      });
+      expect(facebook.candidates[0]).toMatchObject({
+        sourcePlatform: "facebook_video_api",
+        sourceType: "facebook_embed",
+        sourceVideoId: "123456789",
+      });
+    } finally {
+      vi.stubGlobal("fetch", originalFetch);
+      if (previous.tiktok === undefined) delete process.env.TIKTOK_ACCESS_TOKEN;
+      else process.env.TIKTOK_ACCESS_TOKEN = previous.tiktok;
+      if (previous.instagramToken === undefined) delete process.env.INSTAGRAM_GRAPH_ACCESS_TOKEN;
+      else process.env.INSTAGRAM_GRAPH_ACCESS_TOKEN = previous.instagramToken;
+      if (previous.instagramId === undefined) delete process.env.INSTAGRAM_IG_USER_ID;
+      else process.env.INSTAGRAM_IG_USER_ID = previous.instagramId;
+      if (previous.facebookToken === undefined) delete process.env.FACEBOOK_PAGE_ACCESS_TOKEN;
+      else process.env.FACEBOOK_PAGE_ACCESS_TOKEN = previous.facebookToken;
+      if (previous.facebookId === undefined) delete process.env.FACEBOOK_PAGE_ID;
+      else process.env.FACEBOOK_PAGE_ID = previous.facebookId;
+    }
   });
 
   it("parses ISO-8601 durations and reports truthful integration statuses", () => {
