@@ -29,6 +29,42 @@ function getVideosFilePath(): string {
   return path.join(baseDir, "sosonet-reels-videos.json");
 }
 
+/** Reports why the feed has no records without exposing server filesystem paths. */
+export async function getShortVideoStorageDiagnostics(): Promise<import("./types").ReelStorageDiagnostics> {
+  const fileName = "sosonet-reels-videos.json";
+  try {
+    const raw = await readFile(getVideosFilePath(), "utf8");
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      return { state: "invalid", fileName, totalVideos: 0, publishedVideos: 0, message: "The Reels data file exists but contains invalid JSON. Repair or restore it before adding videos." };
+    }
+    if (!parsed || typeof parsed !== "object" || !Array.isArray((parsed as { videos?: unknown }).videos)) {
+      return { state: "invalid", fileName, totalVideos: 0, publishedVideos: 0, message: "The Reels data file has an unsupported format. It must contain a videos array." };
+    }
+    const videos = (parsed as { videos: unknown[] }).videos;
+    const publishedVideos = videos.filter((item) => item && typeof item === "object" && (item as { status?: unknown }).status === "published").length;
+    return {
+      state: "ready",
+      fileName,
+      totalVideos: videos.length,
+      publishedVideos,
+      message: videos.length === 0
+        ? "Reels storage is ready, but no video records have been added yet. Add authorized clips in Admin → Reels or run discovery with a configured source."
+        : publishedVideos === 0
+          ? "Video records exist, but none are published. Review rights and moderation status in Admin → Reels."
+          : `${publishedVideos} published video record(s) are available in storage.`,
+    };
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code;
+    if (code === "ENOENT") {
+      return { state: "missing", fileName, totalVideos: 0, publishedVideos: 0, message: "Reels storage file is missing. Add an authorized clip through Admin → Reels or configure a discovery source; the feed cannot invent video content." };
+    }
+    return { state: "unreadable", fileName, totalVideos: 0, publishedVideos: 0, message: "Reels storage could not be read. Check the server data directory permissions and deployment logs." };
+  }
+}
+
 async function readVideosFile(): Promise<ReelsVideosFile> {
   try {
     const raw = await readFile(getVideosFilePath(), "utf8");
