@@ -98,7 +98,7 @@ export function getIntegrationStatuses(): IntegrationStatus[] {
       name: "Instagram Graph API (Permitted Accounts)",
       category: "video_source",
       configured: igMissing.length === 0,
-      mode: igMissing.length === 0 ? "embed_only" : "unconfigured",
+      mode: igMissing.length === 0 ? "live" : "unconfigured",
       requiredEnvVars: ["INSTAGRAM_GRAPH_ACCESS_TOKEN", "INSTAGRAM_IG_USER_ID"],
       missingEnvVars: igMissing,
       notes:
@@ -109,7 +109,7 @@ export function getIntegrationStatuses(): IntegrationStatus[] {
       name: "Facebook Video API (Permitted Pages)",
       category: "video_source",
       configured: fbMissing.length === 0,
-      mode: fbMissing.length === 0 ? "embed_only" : "unconfigured",
+      mode: fbMissing.length === 0 ? "live" : "unconfigured",
       requiredEnvVars: ["FACEBOOK_PAGE_ACCESS_TOKEN", "FACEBOOK_PAGE_ID"],
       missingEnvVars: fbMissing,
       notes:
@@ -180,7 +180,7 @@ export function getIntegrationStatuses(): IntegrationStatus[] {
       missingEnvVars: dbMissing,
       notes:
         dbMissing.length === 0
-          ? "Supabase PostgREST is configured for durable Reels video catalog storage. Apply docs/database/schema.sql before publishing."
+          ? "Supabase PostgREST is configured for the Reels catalog, discovery history, engagement, analytics, and viewer watch history. Apply docs/database/schema.sql before publishing."
           : "Using local JSON fallback under ./data (ephemeral on Netlify serverless functions). Configure Supabase URL and service-role key for durable Reels storage.",
     },
   ];
