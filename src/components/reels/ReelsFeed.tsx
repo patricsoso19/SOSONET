@@ -352,7 +352,7 @@ export function ReelsFeed({
       }
 
       const url = nextGenre === "all" ? "/reels" : `/reels?genre=${encodeURIComponent(nextGenre)}`;
-      router.replace(url, { scroll: false });
+      router.push(url, { scroll: false });
 
       try {
         const res = await fetch(`/api/reels?genre=${encodeURIComponent(nextGenre)}`, {
