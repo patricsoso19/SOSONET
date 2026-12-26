@@ -285,7 +285,7 @@ export async function discoverFromYouTubeShortsApi(input: {
     }
 
     const rawItems = (data?.items ?? []).filter((it) => Boolean(it.id?.videoId && it.snippet?.title));
-    const videoIds = rawItems.map((it) => it.id!.videoId!).slice(0, 15);
+    const videoIds = rawItems.map((it) => it.id!.videoId!).slice(0, 20);
 
     // Optional second lookup (1 quota unit) to confirm embeddability & exact duration
     const metaById = new Map<string, { duration: number | null; embeddable: boolean }>();
@@ -323,8 +323,7 @@ export async function discoverFromYouTubeShortsApi(input: {
       const videoId = item.id!.videoId!;
       const snippet = item.snippet!;
       const meta = metaById.get(videoId);
-      if (meta && !meta.embeddable) continue;
-      if (meta?.duration && (meta.duration < 10 || meta.duration > 180)) continue;
+      if (!meta || !meta.embeddable || !meta.duration || meta.duration < 10 || meta.duration > 180) continue;
 
       const title = snippet.title!;
       const caption = snippet.description ?? "";
@@ -332,10 +331,6 @@ export async function discoverFromYouTubeShortsApi(input: {
 
       // Explicitly drop movie trailers, ads, reviews, reactions, teasers, etc.
       if (isLikelyTrailerText(title, caption, hashtags).isTrailer) continue;
-
-      // Avoid old movies by default when a clear pre-2022 release year is present
-      const releaseYear = extractReleaseYear(title, caption, snippet.publishedAt);
-      if (releaseYear && releaseYear < 2022) continue;
 
       // Confirm live embeddability via official YouTube oEmbed endpoint
       const oembedOk = await verifyYouTubeEmbedPlayable(videoId);
@@ -347,7 +342,7 @@ export async function discoverFromYouTubeShortsApi(input: {
         sourceType: "youtube_shorts",
         videoUrl: null,
         embedUrl: `https://www.youtube-nocookie.com/embed/${encodeURIComponent(videoId)}?enablejsapi=1&playsinline=1&rel=0&modestbranding=1&iv_load_policy=3`,
-        thumbnailUrl: null,
+        thumbnailUrl: snippet.thumbnails?.high?.url ?? snippet.thumbnails?.medium?.url ?? null,
         creatorName: snippet.channelTitle ?? "YouTube",
         creatorHandle: null,
         creatorAvatarUrl: null,
