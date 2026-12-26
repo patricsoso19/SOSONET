@@ -188,6 +188,14 @@ export interface ReelItem extends StoredShortVideo {
   savedByUser: boolean;
 }
 
+export interface ReelStorageDiagnostics {
+  state: "ready" | "missing" | "invalid" | "unreadable";
+  fileName: string;
+  totalVideos: number;
+  publishedVideos: number;
+  message: string;
+}
+
 export interface SavedReelSummary {
   id: string;
   movieId: number;
