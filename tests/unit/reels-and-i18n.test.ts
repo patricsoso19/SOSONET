@@ -80,6 +80,17 @@ describe("SosoNet short-video Reels genre filtering & validation", () => {
     expect(allFiltered[0]?.id).toBe(mixed[0]?.id);
   });
 
+  it("round-robins source platforms as well as genres", () => {
+    const sourceMixed = [
+      makeReel({ id: "yt-1", genreSlugs: ["action"], sourcePlatform: "youtube_shorts_api" }),
+      makeReel({ id: "yt-2", genreSlugs: ["action"], sourcePlatform: "youtube_shorts_api" }),
+      makeReel({ id: "tt-1", genreSlugs: ["action"], sourcePlatform: "tiktok_official_api" }),
+      makeReel({ id: "ig-1", genreSlugs: ["action"], sourcePlatform: "instagram_graph_api" }),
+    ];
+    const mixed = interleaveMixedReels(sourceMixed);
+    expect(mixed.map((reel) => reel.id)).toEqual(["yt-1", "tt-1", "ig-1", "yt-2"]);
+  });
+
   it("filters ALL → ACTION → HORROR → COMEDY → ALL cleanly", () => {
     const action = filterReelsByGenre(sampleReels, "action");
     expect(action.map((r) => r.id)).toEqual(["reel-action-1", "reel-action-2"]);
