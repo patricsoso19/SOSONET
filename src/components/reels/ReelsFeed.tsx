@@ -614,12 +614,6 @@ export function ReelsFeed({
               </button>
             );
           })}
-          {loadingMore ? (
-            <div className="flex h-16 items-center justify-center text-white/70" aria-live="polite">
-              <Loader2 className="h-5 w-5 animate-spin" />
-              <span className="ml-2 text-xs">Loading more Reels…</span>
-            </div>
-          ) : null}
         </div>
       </div>
 
@@ -876,6 +870,12 @@ export function ReelsFeed({
               </article>
             );
           })}
+          {loadingMore ? (
+            <div className="flex h-16 items-center justify-center text-white/70" aria-live="polite">
+              <Loader2 className="h-5 w-5 animate-spin" />
+              <span className="ml-2 text-xs">Loading more Reels…</span>
+            </div>
+          ) : null}
         </div>
       )}
 
