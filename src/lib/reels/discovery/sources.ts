@@ -36,6 +36,11 @@ export function getRegisteredDiscoverySources(): SourcePlatform[] {
   return [...sourceRegistry.keys()];
 }
 
+function getMetaGraphApiVersion(): string {
+  const configured = process.env.META_GRAPH_API_VERSION?.trim();
+  return configured && /^v\d+\.\d+$/.test(configured) ? configured : "v27.0";
+}
+
 function missingVars(vars: string[]): string[] {
   return vars.filter((name) => !process.env[name]?.trim());
 }
@@ -113,7 +118,7 @@ export function getIntegrationStatuses(): IntegrationStatus[] {
       requiredEnvVars: ["FACEBOOK_PAGE_ACCESS_TOKEN", "FACEBOOK_PAGE_ID"],
       missingEnvVars: fbMissing,
       notes:
-        "Reads videos from the authorized Facebook Page only through the Graph API. No public-feed scraping.",
+        "Reads video attachments from authorized Page posts only. Facebook does not expose a readable Page Reels listing through this API; no public-feed scraping.",
     },
     {
       id: "licensed_provider",
@@ -602,7 +607,7 @@ export async function discoverFromTikTokDisplayApi(input: {
         sourceType: "tiktok_embed",
         videoUrl: null,
         embedUrl,
-        thumbnailUrl: item.cover_image_url ?? null,
+        // TikTok cover_image_url expires after a short TTL; avoid persisting a stale image URL.\n        thumbnailUrl: null,
         creatorName: "Connected TikTok creator",
         creatorHandle: null,
         creatorAvatarUrl: null,
@@ -639,7 +644,7 @@ export async function discoverFromInstagramGraphApi(input: {
       retryable: false,
     };
   }
-  const url = new URL(`https://graph.facebook.com/v22.0/${encodeURIComponent(accountId)}/media`);
+  const url = new URL(`https://graph.facebook.com/${getMetaGraphApiVersion()}/${encodeURIComponent(accountId)}/media`);
   url.searchParams.set("fields", "id,caption,media_type,media_product_type,permalink,thumbnail_url,timestamp,username");
   url.searchParams.set("limit", String(Math.min(Math.max(input.maxResults ?? 20, 1), 50)));
   url.searchParams.set("access_token", token);
@@ -718,8 +723,8 @@ export async function discoverFromFacebookPageApi(input: {
       retryable: false,
     };
   }
-  const url = new URL(`https://graph.facebook.com/v22.0/${encodeURIComponent(pageId)}/videos`);
-  url.searchParams.set("fields", "id,description,title,picture,permalink_url,length,created_time");
+  const url = new URL(`https://graph.facebook.com/${getMetaGraphApiVersion()}/${encodeURIComponent(pageId)}/posts`);
+  url.searchParams.set("fields", "id,message,full_picture,permalink_url,created_time,attachments{media_type,type,target,url}");
   url.searchParams.set("limit", String(Math.min(Math.max(input.maxResults ?? 20, 1), 50)));
   url.searchParams.set("access_token", token);
   const controller = new AbortController();
@@ -731,12 +736,18 @@ export async function discoverFromFacebookPageApi(input: {
       error?: { message?: string };
       data?: {
         id?: string;
-        description?: string;
-        title?: string;
-        picture?: string;
+        message?: string;
+        full_picture?: string;
         permalink_url?: string;
-        length?: number;
         created_time?: string;
+        attachments?: {
+          data?: {
+            media_type?: string;
+            type?: string;
+            target?: { id?: string };
+            url?: string;
+          }[];
+        };
       }[];
     };
     if (payload.error) {
@@ -746,25 +757,30 @@ export async function discoverFromFacebookPageApi(input: {
     const candidates: DiscoveryCandidate[] = [];
     for (const item of payload.data ?? []) {
       if (!item.id || !item.permalink_url) continue;
-      const caption = item.description ?? "";
-      const title = (item.title || caption.split("\n")[0] || "Facebook video").trim().slice(0, 160);
-      const duration = Number(item.length ?? 0);
-      if (duration > 600 || isLikelyTrailerText(title, caption, []).isTrailer) continue;
+      const videoAttachment = (item.attachments?.data ?? []).find((attachment) =>
+        [attachment.media_type, attachment.type].some((value) =>
+          value?.toLowerCase().includes("video"),
+        ),
+      );
+      if (!videoAttachment) continue;
+      const caption = item.message ?? "";
+      const title = caption.split("\n")[0]?.trim().slice(0, 160) || "Facebook Page video";
+      if (isLikelyTrailerText(title, caption, []).isTrailer) continue;
       const embedUrl = `https://www.facebook.com/plugins/video.php?href=${encodeURIComponent(item.permalink_url)}&show_text=false&width=560`;
       candidates.push({
         sourcePlatform: "facebook_video_api",
-        sourceVideoId: item.id,
+        sourceVideoId: videoAttachment.target?.id ?? item.id,
         sourceType: "facebook_embed",
         videoUrl: null,
         embedUrl,
-        thumbnailUrl: item.picture ?? null,
+        thumbnailUrl: item.full_picture ?? null,
         creatorName: "Connected Facebook Page",
         creatorHandle: null,
         creatorAvatarUrl: null,
         title,
         caption: caption.slice(0, 500),
         hashtags: [...caption.matchAll(/#([a-z0-9_]+)/gi)].map((m) => m[1]!).slice(0, 10),
-        durationSeconds: duration > 0 ? duration : null,
+        durationSeconds: null,
         rightsStatus: rights.rightsStatus,
         rightsBasis: rights.rightsBasis,
         publishedAt: item.created_time,
