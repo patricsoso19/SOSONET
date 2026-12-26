@@ -10,10 +10,69 @@ export interface ReelsStorageStatus {
   notes: string;
 }
 
+function getSupabaseConfig(): { url: string; key: string } | null {
+  const url = process.env.SUPABASE_URL?.trim();
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
+  if (!url || !key) return null;
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol !== "https:" && parsed.hostname !== "localhost") return null;
+    return { url: parsed.toString().replace(/\/$/, ""), key };
+  } catch {
+    return null;
+  }
+}
+
+async function supabaseDocumentRequest(pathname: string, init?: RequestInit): Promise<Response> {
+  const config = getSupabaseConfig();
+  if (!config) throw new Error("SUPABASE_STORAGE_NOT_CONFIGURED");
+  const response = await fetch(`${config.url}/rest/v1/${pathname}`, {
+    ...init,
+    headers: {
+      apikey: config.key,
+      Authorization: `Bearer ${config.key}`,
+      "Content-Type": "application/json",
+      ...(init?.headers ?? {}),
+    },
+    cache: "no-store",
+  });
+  if (!response.ok) {
+    const detail = await response.text().catch(() => "");
+    throw new Error(`SUPABASE_REELS_DOCUMENT_HTTP_${response.status}: ${detail.slice(0, 300)}`);
+  }
+  return response;
+}
+
+/** Reads a JSON document from Supabase; returns null when cloud storage is not configured or the key is absent. */
+export async function readReelsDocument<T>(documentKey: string): Promise<T | null> {
+  if (!getSupabaseConfig()) return null;
+  const query = new URLSearchParams({
+    select: "document_value",
+    document_key: `eq.${documentKey}`,
+    limit: "1",
+  });
+  const response = await supabaseDocumentRequest(`reel_storage_documents?${query.toString()}`);
+  const rows = (await response.json()) as { document_value: T }[];
+  return rows[0]?.document_value ?? null;
+}
+
+/** Writes a JSON document to Supabase; returns false when local JSON storage should be used instead. */
+export async function writeReelsDocument<T>(documentKey: string, value: T): Promise<boolean> {
+  if (!getSupabaseConfig()) return false;
+  await supabaseDocumentRequest("reel_storage_documents?on_conflict=document_key", {
+    method: "POST",
+    headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
+    body: JSON.stringify({
+      document_key: documentKey,
+      document_value: value,
+      updated_at: new Date().toISOString(),
+    }),
+  });
+  return true;
+}
+
 export function getReelsStorageStatus(): ReelsStorageStatus {
-  const supabaseConfigured = Boolean(
-    process.env.SUPABASE_URL?.trim() && process.env.SUPABASE_SERVICE_ROLE_KEY?.trim(),
-  );
+  const supabaseConfigured = Boolean(getSupabaseConfig());
   if (supabaseConfigured) {
     return {
       backend: "supabase_rest",
@@ -21,7 +80,7 @@ export function getReelsStorageStatus(): ReelsStorageStatus {
       databaseUrlConfigured: true,
       schemaPath: "docs/database/schema.sql",
       notes:
-        "Reels video catalog uses the Supabase PostgREST API with a server-only service-role key. " +
+        "Reels videos, discovery jobs, and engagement documents use Supabase PostgREST with a server-only service-role key. " +
         "Apply docs/database/schema.sql before enabling production writes.",
     };
   }
