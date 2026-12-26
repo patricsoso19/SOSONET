@@ -1,0 +1,47 @@
+name: Reels discovery
+
+on:
+  schedule:
+    # Twice daily: 06:23 and 18:23 East Africa Time (UTC+3).
+    - cron: "23 3,15 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sosonet-reels-discovery
+  cancel-in-progress: false
+
+jobs:
+  discover:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Run authorized Reels discovery
+        env:
+          SOSONET_SITE_URL: ${{ vars.SOSONET_SITE_URL || 'https://sosonet.netlify.app' }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "${CRON_SECRET}" ]]; then
+            echo "::error::Add CRON_SECRET to GitHub Actions secrets and set the same value in Netlify."
+            exit 1
+          fi
+
+          response="$(curl --silent --show-error --fail-with-body \
+            --max-time 180 \
+            -X POST "${SOSONET_SITE_URL%/}/api/admin/reels/discover" \
+            -H "Authorization: Bearer ${CRON_SECRET}" \
+            -H "Content-Type: application/json" \
+            --data '{"query":"popular movie scene short clip","genreFilter":"all","platforms":["youtube_shorts_api"],"autoPublishEnabled":false,"maxResultsPerPlatform":8}')"
+
+          echo "${response}" | jq '{
+            jobId: .job.id,
+            status: .job.status,
+            discovered: .job.discoveredCount,
+            pendingReview: .job.pendingReviewCount,
+            published: .job.publishedCount,
+            errors: .job.errors
+          }'
