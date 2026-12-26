@@ -38,7 +38,7 @@ export async function GET(request: NextRequest) {
         genre,
         genres: REEL_GENRES.map(({ slug, label }) => ({ slug, label })),
         reels,
-        hasMore: reels.length === 60,
+        hasMore: reels.length === 100,
         storageStatus,
       },
       { headers: { "Cache-Control": "no-store" } },
