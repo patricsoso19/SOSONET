@@ -40,7 +40,7 @@ jobs:
               query: $query,
               genreFilter: "all",
               platforms: $platforms,
-              autoPublishEnabled: false,
+              autoPublishEnabled: true,
               maxResultsPerPlatform: 2
             }')"
             response="$(curl --silent --show-error --fail-with-body \
