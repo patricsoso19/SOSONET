@@ -2,24 +2,10 @@
 
 import { useRouter } from "next/navigation";
 import { RotateCcw, SlidersHorizontal, Sparkles } from "lucide-react";
+import { useI18n } from "@/features/i18n/I18nContext";
 import type { Genre, MediaType, SortOption } from "@/lib/media-provider/types";
 import { MIN_HOMEPAGE_MOVIE_DATE } from "@/lib/format";
 import { cn } from "@/lib/utils";
-
-const SORT_OPTIONS_BY_TYPE: Record<MediaType, { value: SortOption; label: string }[]> = {
-  movie: [
-    { value: "popularity.desc", label: "Most Popular" },
-    { value: "vote_average.desc", label: "Highest Rated" },
-    { value: "primary_release_date.desc", label: "Newest Releases" },
-    { value: "primary_release_date.asc", label: "Oldest Releases" },
-  ],
-  tv: [
-    { value: "popularity.desc", label: "Most Popular" },
-    { value: "vote_average.desc", label: "Highest Rated" },
-    { value: "first_air_date.desc", label: "Newest Premieres" },
-    { value: "first_air_date.asc", label: "Oldest Premieres" },
-  ],
-};
 
 const LANGUAGES = [
   { value: "", label: "All Languages" },
@@ -76,7 +62,23 @@ export function BrowseFilters({
   activeMinRating?: number;
 }) {
   const router = useRouter();
+  const { t } = useI18n();
   const basePath = mediaType === "movie" ? "/movies" : "/tv";
+
+  const sortOptions: { value: SortOption; label: string }[] =
+    mediaType === "movie"
+      ? [
+          { value: "popularity.desc", label: t.sortMostPopular },
+          { value: "vote_average.desc", label: t.sortHighestRated },
+          { value: "primary_release_date.desc", label: t.sortNewestReleases },
+          { value: "primary_release_date.asc", label: t.sortOldestReleases },
+        ]
+      : [
+          { value: "popularity.desc", label: t.sortMostPopular },
+          { value: "vote_average.desc", label: t.sortHighestRated },
+          { value: "first_air_date.desc", label: t.sortNewestPremieres },
+          { value: "first_air_date.asc", label: t.sortOldestPremieres },
+        ];
 
   const pushFilters = (overrides: Record<string, string | number | undefined>) => {
     const params = new URLSearchParams();
@@ -122,7 +124,7 @@ export function BrowseFilters({
         <div className="flex flex-wrap items-center gap-2">
           <span className="inline-flex items-center gap-2 text-sm font-semibold text-text">
             <SlidersHorizontal className="h-4 w-4 text-accent" />
-            <span>Categories & Filters</span>
+            <span>{t.categoriesAndFilters}</span>
           </span>
 
           {mediaType === "movie" ? (
@@ -142,7 +144,7 @@ export function BrowseFilters({
               )}
             >
               <Sparkles className="h-3 w-3" />
-              2026+ Only
+              {t.only2026Plus}
             </button>
           ) : (
             <button
@@ -160,7 +162,7 @@ export function BrowseFilters({
               )}
             >
               <Sparkles className="h-3 w-3" />
-              K-Drama
+              {t.kDramaBadge}
             </button>
           )}
         </div>
@@ -172,7 +174,7 @@ export function BrowseFilters({
             className="inline-flex items-center gap-1.5 text-xs font-medium text-text-muted hover:text-accent cursor-pointer"
           >
             <RotateCcw className="h-3.5 w-3.5" />
-            Reset Filters
+            {t.resetFilters}
           </button>
         ) : null}
       </div>
@@ -184,7 +186,7 @@ export function BrowseFilters({
           onChange={(e) => pushFilters({ sortBy: e.target.value })}
           className="h-10 rounded-xl border border-border bg-bg px-3 text-sm text-text focus:border-accent"
         >
-          {SORT_OPTIONS_BY_TYPE[mediaType].map((opt) => (
+          {sortOptions.map((opt) => (
             <option key={opt.value} value={opt.value}>
               {opt.label}
             </option>
@@ -203,7 +205,7 @@ export function BrowseFilters({
           }
           className="h-10 rounded-xl border border-border bg-bg px-3 text-sm text-text focus:border-accent"
         >
-          <option value="">All Years</option>
+          <option value="">{t.allYears}</option>
           {YEARS.map((year) => (
             <option key={year} value={year}>
               {year}
@@ -219,7 +221,7 @@ export function BrowseFilters({
         >
           {COUNTRIES.map((country) => (
             <option key={country.value || "all"} value={country.value}>
-              {country.label}
+              {country.value ? country.label : t.allCountries}
             </option>
           ))}
         </select>
@@ -232,7 +234,7 @@ export function BrowseFilters({
         >
           {LANGUAGES.map((lang) => (
             <option key={lang.value || "all"} value={lang.value}>
-              {lang.label}
+              {lang.value ? lang.label : t.allLanguages}
             </option>
           ))}
         </select>
@@ -243,11 +245,11 @@ export function BrowseFilters({
           onChange={(e) => pushFilters({ minRating: e.target.value || undefined })}
           className="h-10 rounded-xl border border-border bg-bg px-3 text-sm text-text focus:border-accent"
         >
-          <option value="">Any Rating</option>
-          <option value="8">8.0+ Masterpiece</option>
-          <option value="7">7.0+ Great</option>
-          <option value="6">6.0+ Good</option>
-          <option value="5">5.0+ Watchable</option>
+          <option value="">{t.anyRating}</option>
+          <option value="8">{t.ratingMasterpiece}</option>
+          <option value="7">{t.ratingGreat}</option>
+          <option value="6">{t.ratingGood}</option>
+          <option value="5">{t.ratingWatchable}</option>
         </select>
       </div>
 
@@ -263,7 +265,7 @@ export function BrowseFilters({
                 : "border-border bg-bg text-text-muted hover:text-text",
             )}
           >
-            All Genres
+            {t.allGenres}
           </button>
           {genres.map((genre) => {
             const selected = activeGenre === String(genre.id);

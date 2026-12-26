@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
+import { getTmdbLanguageForLocale, isSupportedLocale } from "@/lib/i18n/messages";
+import { getServerLocale } from "@/lib/i18n/server";
 import { getMediaProvider, MediaProviderError } from "@/lib/media-provider";
 import { checkRateLimit, discoverQuerySchema, getClientIdentifier } from "@/lib/security";
 
@@ -45,8 +47,12 @@ export async function GET(request: NextRequest) {
     );
   }
 
+  const requestedLang = sp.get("lang");
+  const locale = isSupportedLocale(requestedLang) ? requestedLang : await getServerLocale();
+  const uiLanguage = getTmdbLanguageForLocale(locale);
+
   try {
-    const result = await provider.discover(parsed.data);
+    const result = await provider.discover({ ...parsed.data, uiLanguage });
     return NextResponse.json(result, {
       status: 200,
       headers: {
@@ -57,6 +63,9 @@ export async function GET(request: NextRequest) {
     if (error instanceof MediaProviderError) {
       return NextResponse.json({ error: error.message }, { status: error.status });
     }
-    return NextResponse.json({ error: "Discovery service is temporarily unavailable." }, { status: 500 });
+    return NextResponse.json(
+      { error: "Discovery service is temporarily unavailable." },
+      { status: 500 },
+    );
   }
 }

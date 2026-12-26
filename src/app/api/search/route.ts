@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { listPublishedManagedTitles } from "@/lib/catalog/store";
+import { getTmdbLanguageForLocale, isSupportedLocale } from "@/lib/i18n/messages";
+import { getServerLocale } from "@/lib/i18n/server";
 import { getMediaProvider, MediaProviderError } from "@/lib/media-provider";
 import { checkRateLimit, getClientIdentifier, searchQuerySchema } from "@/lib/security";
 import { dedupeAndRankSearchResults, filterLocalCatalogByQuery } from "@/lib/search-utils";
@@ -37,11 +39,15 @@ export async function GET(request: NextRequest) {
     );
   }
 
+  const requestedLang = request.nextUrl.searchParams.get("lang");
+  const locale = isSupportedLocale(requestedLang) ? requestedLang : await getServerLocale();
+  const tmdbLanguage = getTmdbLanguageForLocale(locale);
+
   try {
     const [remoteRes, localRes] = await Promise.allSettled([
       parsed.data.type === "all"
-        ? provider.searchMulti(parsed.data.q, parsed.data.page)
-        : provider.searchByType(parsed.data.type, parsed.data.q, parsed.data.page),
+        ? provider.searchMulti(parsed.data.q, parsed.data.page, tmdbLanguage)
+        : provider.searchByType(parsed.data.type, parsed.data.q, parsed.data.page, tmdbLanguage),
       parsed.data.page === 1 ? listPublishedManagedTitles() : Promise.resolve([]),
     ]);
 

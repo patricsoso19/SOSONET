@@ -4,10 +4,11 @@ import { notFound } from "next/navigation";
 import { MediaCard } from "@/components/media/MediaCard";
 import { SetupNotice } from "@/components/ui/States";
 import { buildImageUrl } from "@/lib/format";
+import { getServerI18n } from "@/lib/i18n/server";
 import { getMediaProvider, MediaProviderError } from "@/lib/media-provider";
 import { parsePositiveInt } from "@/lib/security";
 
-export const revalidate = 21600;
+export const dynamic = "force-dynamic";
 
 export async function generateMetadata({
   params,
@@ -48,9 +49,10 @@ export default async function CollectionDetailPage({
     );
   }
 
+  const { tmdbLanguage } = await getServerI18n();
   let collection;
   try {
-    collection = await provider.getCollectionDetail(collectionId);
+    collection = await provider.getCollectionDetail(collectionId, tmdbLanguage);
   } catch (error) {
     if (error instanceof MediaProviderError && error.code === "NOT_FOUND") {
       notFound();

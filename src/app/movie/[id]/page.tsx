@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/Badge";
 import { SetupNotice } from "@/components/ui/States";
 import { LibraryActionButtons } from "@/components/media/LibraryActionButtons";
 import { MediaCarousel } from "@/components/media/MediaCarousel";
+import { RelatedReelsSection } from "@/components/reels/RelatedReelsSection";
 import { CastGrid } from "@/features/details/CastGrid";
 import { ScrollToTopOnMount } from "@/components/layout/ScrollToTopOnMount";
 import { InlineTrailerSection } from "@/features/details/InlineTrailerSection";
@@ -26,10 +27,12 @@ import {
   isTmdbImageUrl,
 } from "@/lib/format";
 import { pickPrimaryOfficialTrailer } from "@/lib/homepage-catalog";
+import { getServerI18n } from "@/lib/i18n/server";
 import { getMediaProvider, MediaProviderError } from "@/lib/media-provider";
+import { getRelatedReelsForMedia } from "@/lib/reels/feed";
 import { parsePositiveInt } from "@/lib/security";
 
-export const revalidate = 21600;
+export const dynamic = "force-dynamic";
 
 export async function generateMetadata({
   params,
@@ -37,6 +40,7 @@ export async function generateMetadata({
   params: Promise<{ id: string }>;
 }): Promise<Metadata> {
   const { id } = await params;
+  const { tmdbLanguage } = await getServerI18n();
 
   if (id.startsWith("custom-")) {
     const entry = await getManagedTitleById(id.slice("custom-".length));
@@ -62,11 +66,12 @@ export async function generateMetadata({
   if (!movieId || !provider.isConfigured()) return { title: "Movie" };
 
   try {
-    const movie = await provider.getMovieDetail(movieId);
+    const movie = await provider.getMovieDetail(movieId, undefined, tmdbLanguage);
     const ogImage = buildImageUrl(movie.backdropPath ?? movie.posterPath, "w1280");
     return {
       title: movie.title,
-      description: movie.overview || `Details, official trailer, cast, and watch info for ${movie.title}.`,
+      description:
+        movie.overview || `Details, official trailer, cast, and watch info for ${movie.title}.`,
       openGraph: {
         title: movie.title,
         description: movie.overview,
@@ -84,8 +89,8 @@ export default async function MovieDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  const { t, tmdbLanguage } = await getServerI18n();
 
-  // Support published custom movie entries stored in the catalog
   if (id.startsWith("custom-")) {
     const entry = await getManagedTitleById(id.slice("custom-".length));
     if (!entry || entry.mediaType !== "movie" || entry.availabilityStatus === "draft") {
@@ -99,7 +104,7 @@ export default async function MovieDetailPage({
     const hasTrailer = Boolean(trailer.youtubeKey || trailer.directVideoUrl);
 
     return (
-      <div className="space-y-9 sm:space-y-10">
+      <div className="space-y-8 sm:space-y-10">
         <ScrollToTopOnMount />
         <HistoryTracker media={summary} />
 
@@ -127,14 +132,14 @@ export default async function MovieDetailPage({
           />
 
           <div className="relative flex flex-col gap-6 p-5 sm:flex-row sm:gap-8 sm:p-8 lg:p-10">
-            <div className="relative mx-auto aspect-[2/3] w-48 shrink-0 overflow-hidden rounded-xl border border-white/20 shadow-2xl sm:mx-0 sm:w-56 lg:w-64">
+            <div className="relative mx-auto aspect-[2/3] w-44 shrink-0 overflow-hidden rounded-xl border border-white/20 shadow-2xl sm:mx-0 sm:w-56 lg:w-64">
               <Image
                 src={posterUrl}
                 alt={entry.title}
                 fill
                 preload
                 unoptimized={!isTmdbImageUrl(posterUrl)}
-                sizes="(max-width: 640px) 192px, (max-width: 1024px) 224px, 256px"
+                sizes="(max-width: 640px) 176px, (max-width: 1024px) 224px, 256px"
                 className="object-cover opacity-100"
               />
             </div>
@@ -144,10 +149,10 @@ export default async function MovieDetailPage({
                 {entry.availabilityStatus === "coming_soon" ? (
                   <span className="inline-flex items-center gap-1 rounded-full bg-amber-500 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-[#090c12]">
                     <Clock className="h-3 w-3" aria-hidden="true" />
-                    Coming Soon
+                    {t.comingSoon}
                   </span>
                 ) : null}
-                <h1 className="font-display text-3xl font-bold tracking-tight drop-shadow-[0_2px_10px_rgba(0,0,0,0.6)] sm:text-4xl lg:text-5xl">
+                <h1 className="font-display text-2xl font-bold tracking-tight drop-shadow-[0_2px_10px_rgba(0,0,0,0.6)] sm:text-4xl lg:text-5xl">
                   {entry.title}
                 </h1>
               </div>
@@ -194,7 +199,7 @@ export default async function MovieDetailPage({
                     className="inline-flex h-10 items-center gap-2 rounded-xl bg-accent px-4 text-sm font-semibold text-accent-contrast shadow-sm transition-colors hover:bg-accent-hover"
                   >
                     <Play className="h-4 w-4 fill-current" />
-                    Watch Trailer
+                    {t.watchTrailer}
                   </a>
                 ) : null}
                 <LibraryActionButtons media={summary} />
@@ -203,7 +208,7 @@ export default async function MovieDetailPage({
           </div>
         </section>
 
-        {/* 2. Single Primary Official Trailer */}
+        {/* 2. Official Trailer */}
         <InlineTrailerSection
           title={entry.title}
           youtubeKey={trailer.youtubeKey}
@@ -211,7 +216,7 @@ export default async function MovieDetailPage({
           posterBackdropUrl={backdropUrl}
         />
 
-        {/* 3. WATCH NOW & DOWNLOAD MOVIE (Immediately after Trailer) */}
+        {/* 3. Direct Watch Now & Download Movie */}
         <TitleActions
           title={entry.title}
           mediaType="movie"
@@ -219,24 +224,24 @@ export default async function MovieDetailPage({
           downloadUrl={entry.downloadUrl}
         />
 
-        {/* 4. Full Movie Information */}
+        {/* 4. Movie Information */}
         <section className="rounded-2xl border border-border bg-surface p-5 sm:p-6">
-          <h2 className="mb-4 font-display text-lg font-bold text-text">Movie Information</h2>
+          <h2 className="mb-4 font-display text-lg font-bold text-text">{t.movieInformation}</h2>
           <dl className="grid grid-cols-2 gap-4 text-sm sm:grid-cols-3">
             <div>
-              <dt className="text-xs uppercase tracking-wider text-text-muted">Release Date</dt>
+              <dt className="text-xs uppercase tracking-wider text-text-muted">{t.releaseDateLabel}</dt>
               <dd className="mt-1 font-medium text-text">
                 {formatDate(entry.releaseDate ?? `${entry.releaseYear}-01-01`)}
               </dd>
             </div>
             <div>
-              <dt className="text-xs uppercase tracking-wider text-text-muted">Status</dt>
+              <dt className="text-xs uppercase tracking-wider text-text-muted">{t.statusLabel}</dt>
               <dd className="mt-1 font-medium text-text">
-                {entry.availabilityStatus === "coming_soon" ? "Coming Soon" : "Released"}
+                {entry.availabilityStatus === "coming_soon" ? t.comingSoon : t.statusReleased}
               </dd>
             </div>
             <div>
-              <dt className="text-xs uppercase tracking-wider text-text-muted">Country</dt>
+              <dt className="text-xs uppercase tracking-wider text-text-muted">{t.countryLabel}</dt>
               <dd className="mt-1 font-medium text-text">{entry.productionCountry ?? "—"}</dd>
             </div>
           </dl>
@@ -259,7 +264,7 @@ export default async function MovieDetailPage({
 
   let movie;
   try {
-    movie = await provider.getMovieDetail(movieId);
+    movie = await provider.getMovieDetail(movieId, undefined, tmdbLanguage);
   } catch (error) {
     if (error instanceof MediaProviderError && error.code === "NOT_FOUND") {
       notFound();
@@ -267,19 +272,20 @@ export default async function MovieDetailPage({
     throw error;
   }
 
-  const rawOverride = await findOverrideByTmdb("movie", movieId);
+  const [rawOverride, relatedReels] = await Promise.all([
+    findOverrideByTmdb("movie", movieId),
+    getRelatedReelsForMedia("movie", movieId).catch(() => []),
+  ]);
   const override = rawOverride && rawOverride.availabilityStatus !== "draft" ? rawOverride : null;
 
   const backdropUrl = buildImageUrl(override?.backdropUrl ?? movie.backdropPath, "original");
   const posterUrl =
     buildImageUrl(override?.posterUrl ?? movie.posterPath, "w500") ?? "/images/poster-fallback.svg";
-  const overview = override?.overview || movie.overview;
+  const overview = movie.overview || override?.overview || "";
   const trailer = pickPrimaryOfficialTrailer(movie.videos, override?.trailerUrl);
   const hasTrailer = Boolean(trailer.youtubeKey || trailer.directVideoUrl);
   const countries =
-    override?.productionCountry
-      ? [override.productionCountry]
-      : movie.productionCountries;
+    override?.productionCountry ? [override.productionCountry] : movie.productionCountries;
 
   const jsonLd = {
     "@context": "https://schema.org",
@@ -301,7 +307,7 @@ export default async function MovieDetailPage({
   };
 
   return (
-    <div className="space-y-9 sm:space-y-10">
+    <div className="space-y-8 sm:space-y-10">
       <ScrollToTopOnMount />
       <script
         type="application/ld+json"
@@ -309,7 +315,7 @@ export default async function MovieDetailPage({
       />
       <HistoryTracker media={movie} />
 
-      {/* 1. Hero / Poster & Primary Movie Info (No Watch/Download buttons at top) */}
+      {/* 1. Hero / Poster & Primary Movie Info */}
       <section className="relative overflow-hidden rounded-2xl border border-white/10 bg-[#090c12] text-white shadow-2xl">
         {backdropUrl ? (
           <Image
@@ -333,14 +339,14 @@ export default async function MovieDetailPage({
         />
 
         <div className="relative flex flex-col gap-6 p-5 sm:flex-row sm:gap-8 sm:p-8 lg:p-10">
-          <div className="relative mx-auto aspect-[2/3] w-48 shrink-0 overflow-hidden rounded-xl border border-white/20 shadow-2xl sm:mx-0 sm:w-56 lg:w-64">
+          <div className="relative mx-auto aspect-[2/3] w-44 shrink-0 overflow-hidden rounded-xl border border-white/20 shadow-2xl sm:mx-0 sm:w-56 lg:w-64">
             <Image
               src={posterUrl}
               alt={movie.title}
               fill
               preload
               unoptimized={!isTmdbImageUrl(posterUrl)}
-              sizes="(max-width: 640px) 192px, (max-width: 1024px) 224px, 256px"
+              sizes="(max-width: 640px) 176px, (max-width: 1024px) 224px, 256px"
               className="object-cover opacity-100"
             />
           </div>
@@ -350,7 +356,7 @@ export default async function MovieDetailPage({
               {movie.tagline ? (
                 <p className="mb-1.5 text-sm italic text-amber-300/95">&ldquo;{movie.tagline}&rdquo;</p>
               ) : null}
-              <h1 className="font-display text-3xl font-bold tracking-tight drop-shadow-[0_2px_10px_rgba(0,0,0,0.6)] sm:text-4xl lg:text-5xl">
+              <h1 className="font-display text-2xl font-bold tracking-tight drop-shadow-[0_2px_10px_rgba(0,0,0,0.6)] sm:text-4xl lg:text-5xl">
                 {movie.title}
               </h1>
             </div>
@@ -406,7 +412,7 @@ export default async function MovieDetailPage({
                   className="inline-flex h-10 items-center gap-2 rounded-xl bg-accent px-4 text-sm font-semibold text-accent-contrast shadow-sm transition-colors hover:bg-accent-hover"
                 >
                   <Play className="h-4 w-4 fill-current" />
-                  Watch Trailer
+                  {t.watchTrailer}
                 </a>
               ) : null}
               <LibraryActionButtons media={movie} />
@@ -415,7 +421,7 @@ export default async function MovieDetailPage({
         </div>
       </section>
 
-      {/* 2. Single Primary Official Trailer */}
+      {/* 2. Official Trailer */}
       <InlineTrailerSection
         title={movie.title}
         youtubeKey={trailer.youtubeKey}
@@ -423,7 +429,7 @@ export default async function MovieDetailPage({
         posterBackdropUrl={backdropUrl}
       />
 
-      {/* 3. WATCH NOW & DOWNLOAD MOVIE (Immediately after Trailer) */}
+      {/* 3. Direct Watch Now & Download Movie */}
       <TitleActions
         title={movie.title}
         mediaType="movie"
@@ -433,39 +439,41 @@ export default async function MovieDetailPage({
 
       {/* 4. Full Movie Information & Crew */}
       <section className="rounded-2xl border border-border bg-surface p-5 sm:p-6">
-        <h2 className="mb-4 font-display text-lg font-bold text-text">Movie Information</h2>
+        <h2 className="mb-4 font-display text-lg font-bold text-text">{t.movieInformation}</h2>
         <dl className="grid grid-cols-2 gap-4 text-sm sm:grid-cols-3 lg:grid-cols-6">
           <div>
-            <dt className="text-xs uppercase tracking-wider text-text-muted">Release Date</dt>
+            <dt className="text-xs uppercase tracking-wider text-text-muted">{t.releaseDateLabel}</dt>
             <dd className="mt-1 font-medium text-text">{formatDate(movie.releaseDate)}</dd>
           </div>
           <div>
-            <dt className="text-xs uppercase tracking-wider text-text-muted">Status</dt>
+            <dt className="text-xs uppercase tracking-wider text-text-muted">{t.statusLabel}</dt>
             <dd className="mt-1 font-medium text-text">{movie.status}</dd>
           </div>
           <div>
-            <dt className="text-xs uppercase tracking-wider text-text-muted">Language</dt>
+            <dt className="text-xs uppercase tracking-wider text-text-muted">{t.languageLabel}</dt>
             <dd className="mt-1 font-medium text-text">{getLanguageName(movie.originalLanguage)}</dd>
           </div>
           <div>
-            <dt className="text-xs uppercase tracking-wider text-text-muted">Country</dt>
+            <dt className="text-xs uppercase tracking-wider text-text-muted">{t.countryLabel}</dt>
             <dd className="mt-1 font-medium text-text">
               {countries.length > 0 ? countries.join(", ") : "—"}
             </dd>
           </div>
           <div>
-            <dt className="text-xs uppercase tracking-wider text-text-muted">Budget</dt>
+            <dt className="text-xs uppercase tracking-wider text-text-muted">{t.budgetLabel}</dt>
             <dd className="mt-1 font-medium text-text">{formatCurrency(movie.budget)}</dd>
           </div>
           <div>
-            <dt className="text-xs uppercase tracking-wider text-text-muted">Revenue</dt>
+            <dt className="text-xs uppercase tracking-wider text-text-muted">{t.revenueLabel}</dt>
             <dd className="mt-1 font-medium text-text">{formatCurrency(movie.revenue)}</dd>
           </div>
         </dl>
 
         {movie.crew.length > 0 ? (
           <div className="mt-5 border-t border-border pt-4">
-            <div className="mb-2 text-xs uppercase tracking-wider text-text-muted">Key Crew</div>
+            <div className="mb-2 text-xs uppercase tracking-wider text-text-muted">
+              {t.keyCrewLabel}
+            </div>
             <ul className="grid grid-cols-1 gap-x-6 gap-y-1.5 text-sm sm:grid-cols-2 lg:grid-cols-3">
               {movie.crew.slice(0, 6).map((person) => (
                 <li key={`${person.id}-${person.role}`} className="flex justify-between gap-2">
@@ -483,7 +491,9 @@ export default async function MovieDetailPage({
         ) : null}
       </section>
 
-      <CastGrid title="Top Cast" people={movie.cast} />
+      <CastGrid title={t.topCastTitle} people={movie.cast} />
+
+      <RelatedReelsSection title={movie.title} reels={relatedReels} />
 
       {movie.collection ? (
         <Link
@@ -493,22 +503,22 @@ export default async function MovieDetailPage({
           <div className="space-y-1">
             <div className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-accent">
               <Layers className="h-3.5 w-3.5" />
-              Part of a Collection
+              {t.partOfCollectionLabel}
             </div>
             <h2 className="font-display text-xl font-bold text-text group-hover:text-accent sm:text-2xl">
               {movie.collection.name}
             </h2>
-            <p className="text-sm text-text-muted">Explore every film in this franchise →</p>
+            <p className="text-sm text-text-muted">{t.exploreCollectionDesc} →</p>
           </div>
         </Link>
       ) : null}
 
       {movie.similar.length > 0 ? (
-        <MediaCarousel title="Similar Movies" items={movie.similar} />
+        <MediaCarousel title={t.similarMoviesTitle} items={movie.similar} />
       ) : null}
 
       {movie.recommendations.length > 0 ? (
-        <MediaCarousel title="Recommended For You" items={movie.recommendations} />
+        <MediaCarousel title={t.recommendedTitle} items={movie.recommendations} />
       ) : null}
     </div>
   );

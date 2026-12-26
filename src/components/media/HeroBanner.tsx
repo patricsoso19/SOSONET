@@ -13,6 +13,7 @@ import {
   isTmdbImageUrl,
 } from "@/lib/format";
 import { Button } from "@/components/ui/Button";
+import { useI18n } from "@/features/i18n/I18nContext";
 import { cn } from "@/lib/utils";
 import { LibraryActionButtons } from "./LibraryActionButtons";
 import { TrailerModal } from "./TrailerModal";
@@ -34,6 +35,7 @@ export function HeroBanner({
   media?: MediaSummary;
   initialTrailerKey?: string | null;
 }) {
+  const { t } = useI18n();
   const normalizedSlides: HeroSlide[] = (
     slides && slides.length > 0
       ? slides
@@ -124,7 +126,11 @@ export function HeroBanner({
   const href = current.href ?? `/${current.mediaType}/${current.id}`;
   const isCustom = Boolean(current.href?.includes("/custom-"));
   const categoryLabel =
-    current.badgeLabel ?? (current.mediaType === "tv" ? "Series" : "Movie");
+    current.badgeLabel === "K-Drama"
+      ? t.kDramaBadge
+      : current.badgeLabel === "TV Show"
+        ? t.tvShowBadge
+        : (current.badgeLabel ?? (current.mediaType === "tv" ? t.seriesBadge : t.movieBadge));
 
   const handlePlayTrailer = async () => {
     scheduleResume();
@@ -202,7 +208,7 @@ export function HeroBanner({
 
   return (
     <section
-      aria-label="Featured spotlight slideshow"
+      aria-label={t.featuredSlideshowAria}
       aria-roledescription="carousel"
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
@@ -267,18 +273,18 @@ export function HeroBanner({
             <button
               type="button"
               onClick={() => goTo(safeIndex - 1, true)}
-              aria-label="Previous spotlight"
+              aria-label={t.prevSlide}
               className="flex h-10 w-10 items-center justify-center rounded-full border border-white/25 bg-black/45 text-white backdrop-blur-md transition-colors hover:bg-black/75 focus-visible:ring-2 focus-visible:ring-accent cursor-pointer lg:h-11 lg:w-11"
             >
-              <ChevronLeft className="h-5 w-5" />
+              <ChevronLeft className="h-5 w-5 rtl:rotate-180" />
             </button>
             <button
               type="button"
               onClick={() => goTo(safeIndex + 1, true)}
-              aria-label="Next spotlight"
+              aria-label={t.nextSlide}
               className="flex h-10 w-10 items-center justify-center rounded-full border border-white/25 bg-black/45 text-white backdrop-blur-md transition-colors hover:bg-black/75 focus-visible:ring-2 focus-visible:ring-accent cursor-pointer lg:h-11 lg:w-11"
             >
-              <ChevronRight className="h-5 w-5" />
+              <ChevronRight className="h-5 w-5 rtl:rotate-180" />
             </button>
           </div>
         ) : null}
@@ -291,11 +297,11 @@ export function HeroBanner({
                 {current.isComingSoon ? (
                   <span className="inline-flex items-center gap-1 rounded-full bg-amber-500 px-2.5 py-0.5 text-[#090c12] shadow-sm">
                     <Clock className="h-3 w-3" aria-hidden="true" />
-                    Coming Soon
+                    {t.comingSoon}
                   </span>
                 ) : (
                   <span className="rounded-full bg-accent px-2.5 py-0.5 text-accent-contrast shadow-sm">
-                    Featured
+                    {t.featured}
                   </span>
                 )}
                 <span className="rounded-full border border-white/20 bg-black/40 px-2.5 py-0.5 text-white backdrop-blur-md">
@@ -331,7 +337,7 @@ export function HeroBanner({
                     disabled={loadingTrailer}
                   >
                     <Play className="h-4 w-4 fill-current" />
-                    {loadingTrailer ? "Loading..." : "Watch Trailer"}
+                    {loadingTrailer ? t.loading : t.watchTrailer}
                   </Button>
                 ) : null}
                 <Link
@@ -339,7 +345,7 @@ export function HeroBanner({
                   className="inline-flex h-10 items-center gap-2 rounded-xl border border-white/25 bg-black/45 px-4 text-sm font-semibold text-white backdrop-blur-md transition-colors hover:bg-black/70"
                 >
                   <Info className="h-4 w-4" />
-                  More Details
+                  {t.moreDetails}
                 </Link>
                 <LibraryActionButtons media={current} />
               </div>

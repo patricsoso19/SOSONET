@@ -56,9 +56,9 @@ export function SetupNotice({ context }: { context?: string }) {
             </code>
             ), then restart the server.
           </p>
-          <div className="rounded-xl border border-border bg-bg p-4 font-mono text-xs text-text-muted">
+          <div className="overflow-x-auto rounded-xl border border-border bg-bg p-4 font-mono text-xs text-text-muted">
             <div>Copy-Item .env.example .env.local</div>
-            <div className="mt-1 text-text">TMDB_READ_ACCESS_TOKEN=&lt;your_tmdb_v4_token&gt;</div>
+            <div className="mt-1 break-all text-text">TMDB_READ_ACCESS_TOKEN=&lt;your_tmdb_v4_token&gt;</div>
           </div>
           <div className="flex flex-wrap gap-3 pt-2 text-xs text-text-muted">
             <a

@@ -172,7 +172,9 @@ function scoreTmdbCandidate(
   expectedYear: number | null,
   clipText: string,
   llmConfidence: number | null,
-): number {
+  castNames: string[] = [],
+  expectedGenres: ReelGenreTag[] = [],
+): { score: number; castMatches: string[]; genreMatch: boolean } {
   const normItem = normalizeTitleForCompare(item.title);
   const normOrig = normalizeTitleForCompare(item.originalTitle);
   const normQuery = normalizeTitleForCompare(queryTitle);
@@ -198,12 +200,36 @@ function scoreTmdbCandidate(
     score += 0.1;
   }
 
+  // Disambiguate identically named movies using TMDB cast names
+  const castMatches: string[] = [];
+  for (const name of castNames) {
+    const normName = normalizeTitleForCompare(name);
+    if (normName.length >= 4 && normClip.includes(normName)) {
+      castMatches.push(name);
+    }
+  }
+  if (castMatches.length > 0) {
+    score += Math.min(0.22, castMatches.length * 0.11);
+  }
+
+  // Small bonus when clip genre agrees with TMDB genre
+  const itemGenres = mapGenreIdsToSlugs(item.genreIds);
+  const genreMatch =
+    expectedGenres.length > 0 && expectedGenres.some((g) => itemGenres.includes(g));
+  if (genreMatch) {
+    score += 0.05;
+  }
+
   // Combine conservatively with LLM confidence if available
   if (llmConfidence !== null) {
     score = score * 0.55 + llmConfidence * 0.45;
   }
 
-  return Math.max(0, Math.min(0.99, Number(score.toFixed(3))));
+  return {
+    score: Math.max(0, Math.min(0.99, Number(score.toFixed(3)))),
+    castMatches,
+    genreMatch,
+  };
 }
 
 /**
@@ -316,16 +342,60 @@ export async function identifyMovieForClip(
     }
 
     const clipText = `${candidate.title} ${candidate.caption} ${candidate.hashtags.join(" ")}`;
-    const candidates: MovieMatchCandidate[] = mediaResults
-      .slice(0, 5)
+    const yearMatch = /\b(19[5-9]\d|20[0-2]\d)\b/.exec(clipText);
+    const expectedYear =
+      llmGuess?.guessedYear ?? (yearMatch ? Number.parseInt(yearMatch[1]!, 10) : null);
+    const expectedGenres =
+      candidate.explicitGenres && candidate.explicitGenres.length > 0
+        ? candidate.explicitGenres
+        : (llmGuess?.suggestedGenres ?? []);
+
+    const topSlice = mediaResults.slice(0, 5);
+    // When multiple candidates share the same or near-same title, fetch cast credits to disambiguate accurately
+    const normQuery = normalizeTitleForCompare(queryTitle);
+    const exactTitleMatches = topSlice.filter(
+      (item) =>
+        normalizeTitleForCompare(item.title) === normQuery ||
+        normalizeTitleForCompare(item.originalTitle) === normQuery,
+    );
+    const castByKey = new Map<string, string[]>();
+    if (exactTitleMatches.length > 1) {
+      const creditLookups = await Promise.allSettled(
+        exactTitleMatches.slice(0, 4).map(async (item) => {
+          const detail =
+            item.mediaType === "movie"
+              ? await provider.getMovieDetail(item.id)
+              : await provider.getTvDetail(item.id);
+          return {
+            key: `${item.mediaType}:${item.id}`,
+            castNames: detail.cast.slice(0, 8).map((c) => c.name),
+          };
+        }),
+      );
+      for (const lookup of creditLookups) {
+        if (lookup.status === "fulfilled") {
+          castByKey.set(lookup.value.key, lookup.value.castNames);
+        }
+      }
+    }
+
+    const castEvidenceByKey = new Map<string, string[]>();
+    const candidates: MovieMatchCandidate[] = topSlice
       .map((item) => {
-        const score = scoreTmdbCandidate(
+        const key = `${item.mediaType}:${item.id}`;
+        const castNames = castByKey.get(key) ?? [];
+        const scored = scoreTmdbCandidate(
           item,
           queryTitle,
-          llmGuess?.guessedYear ?? null,
+          expectedYear,
           clipText,
           llmGuess ? llmGuess.confidence : null,
+          castNames,
+          expectedGenres,
         );
+        if (scored.castMatches.length > 0) {
+          castEvidenceByKey.set(key, scored.castMatches);
+        }
         return {
           mediaType: item.mediaType,
           tmdbId: item.id,
@@ -339,14 +409,15 @@ export async function identifyMovieForClip(
           originalLanguage: item.originalLanguage,
           genreIds: item.genreIds,
           genreSlugs: mapGenreIdsToSlugs(item.genreIds),
-          castNames: [],
-          score,
+          castNames,
+          score: scored.score,
           href: `/${item.mediaType}/${item.id}`,
         };
       })
       .sort((a, b) => b.score - a.score);
 
     const top = candidates[0]!;
+    const topCastMatches = castEvidenceByKey.get(`${top.mediaType}:${top.tmdbId}`) ?? [];
     const confidenceLevel = scoreConfidenceLevel(top.score);
     const verificationStatus = verificationStatusFromConfidence(confidenceLevel);
     const evidence: string[] = [
@@ -354,10 +425,13 @@ export async function identifyMovieForClip(
       `Query source: ${llmGuess?.guessedTitle ? "AI extraction" : "metadata heuristic"} ("${queryTitle}")`,
       `Confidence score: ${top.score.toFixed(2)} (${confidenceLevel})`,
     ];
+    if (topCastMatches.length > 0) {
+      evidence.push(`Cast verified in clip metadata: ${topCastMatches.join(", ")}`);
+    }
     if (normalizeTitleForCompare(clipText).includes(normalizeTitleForCompare(top.title))) {
       evidence.push("Title appears verbatim in clip metadata");
     }
-    if (llmGuess?.guessedYear && top.year === String(llmGuess.guessedYear)) {
+    if (expectedYear && top.year === String(expectedYear)) {
       evidence.push(`Release year agrees (${top.year})`);
     }
     if (candidate.transcript) {

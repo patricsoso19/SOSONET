@@ -13,10 +13,10 @@ import {
 import { AuthProvider } from "@/features/auth/AuthContext";
 import { I18nProvider } from "@/features/i18n/I18nContext";
 import { LibraryProvider } from "@/features/library/LibraryContext";
+import { THEME_STORAGE_KEY, type Locale } from "@/lib/i18n/messages";
 
 type Theme = "dark" | "light";
 
-const THEME_STORAGE_KEY = "sosonet.theme";
 const themeListeners = new Set<() => void>();
 
 function readTheme(): Theme {
@@ -43,6 +43,7 @@ function subscribeTheme(callback: () => void) {
 interface ThemeContextValue {
   theme: Theme;
   toggleTheme: () => void;
+  setTheme: (next: Theme) => void;
 }
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
@@ -55,7 +56,13 @@ export function useTheme(): ThemeContextValue {
   return ctx;
 }
 
-export function AppProviders({ children }: { children: ReactNode }) {
+export function AppProviders({
+  children,
+  initialLocale = "en",
+}: {
+  children: ReactNode;
+  initialLocale?: Locale;
+}) {
   const [queryClient] = useState(
     () =>
       new QueryClient({
@@ -75,8 +82,7 @@ export function AppProviders({ children }: { children: ReactNode }) {
     document.documentElement.classList.toggle("dark", theme === "dark");
   }, [theme]);
 
-  const toggleTheme = useCallback(() => {
-    const next: Theme = readTheme() === "dark" ? "light" : "dark";
+  const setTheme = useCallback((next: Theme) => {
     try {
       window.localStorage.setItem(THEME_STORAGE_KEY, next);
     } catch {
@@ -86,10 +92,15 @@ export function AppProviders({ children }: { children: ReactNode }) {
     for (const listener of themeListeners) listener();
   }, []);
 
+  const toggleTheme = useCallback(() => {
+    const next: Theme = readTheme() === "dark" ? "light" : "dark";
+    setTheme(next);
+  }, [setTheme]);
+
   return (
     <QueryClientProvider client={queryClient}>
-      <I18nProvider>
-        <ThemeContext.Provider value={{ theme, toggleTheme }}>
+      <I18nProvider initialLocale={initialLocale}>
+        <ThemeContext.Provider value={{ theme, toggleTheme, setTheme }}>
           <AuthProvider>
             <LibraryProvider>{children}</LibraryProvider>
           </AuthProvider>

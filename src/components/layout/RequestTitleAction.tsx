@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { CheckCircle2, Loader2, Send } from "lucide-react";
+import { useI18n } from "@/features/i18n/I18nContext";
 
 export function RequestTitleAction({
   title,
@@ -10,6 +11,7 @@ export function RequestTitleAction({
   title: string;
   compact?: boolean;
 }) {
+  const { t } = useI18n();
   const [status, setStatus] = useState<"idle" | "submitting" | "done" | "error">("idle");
   const [feedback, setFeedback] = useState<string | null>(null);
 
@@ -29,14 +31,14 @@ export function RequestTitleAction({
         | null;
       if (!response.ok) {
         setStatus("error");
-        setFeedback(data?.error ?? "Unable to submit request right now.");
+        setFeedback(data?.error ?? t.requestErrorDefault);
         return;
       }
       setStatus("done");
-      setFeedback(data?.message ?? `"${cleanTitle}" has been requested.`);
+      setFeedback(data?.message ?? `"${cleanTitle}"`);
     } catch {
       setStatus("error");
-      setFeedback("Unable to submit request right now. Please try again.");
+      setFeedback(t.requestErrorDefault);
     }
   };
 
@@ -69,7 +71,11 @@ export function RequestTitleAction({
         ) : (
           <Send className="h-3.5 w-3.5" aria-hidden="true" />
         )}
-        <span>{status === "submitting" ? "Requesting..." : `Request "${title.trim()}"`}</span>
+        <span>
+          {status === "submitting"
+            ? t.requestingBtn
+            : `${t.requestTitleBtn}: "${title.trim()}"`}
+        </span>
       </button>
       {status === "error" && feedback ? (
         <p className="text-xs text-amber-500">{feedback}</p>

@@ -8,6 +8,7 @@ import {
   AlertCircle,
   Film,
   Loader2,
+  Minimize2,
   RotateCcw,
   Send,
   Sparkles,
@@ -38,13 +39,6 @@ interface ChatMessage {
   mode?: "ai" | "fallback";
 }
 
-const STARTER_PROMPTS = [
-  "Recommend a movie for tonight",
-  "Nataka movie kali za action",
-  "Je, kuna horror movie mpya?",
-  "How do I watch Reels or download?",
-];
-
 export function SosoNetAIWidget() {
   const pathname = usePathname();
   const { t, locale } = useI18n();
@@ -57,6 +51,13 @@ export function SosoNetAIWidget() {
   const listEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const nextIdRef = useRef(1);
+
+  const starterPrompts = [
+    t.aiPromptRecommend,
+    t.aiPromptAction,
+    t.aiPromptHorror,
+    t.aiPromptReels,
+  ];
 
   const welcomeMessage: ChatMessage = {
     id: "welcome",
@@ -127,10 +128,7 @@ export function SosoNetAIWidget() {
         | null;
 
       if (!response.ok || !data?.reply) {
-        setError(
-          data?.error ??
-            "SosoNet AI is temporarily unavailable right now. Please try again later.",
-        );
+        setError(data?.error ?? t.aiUnavailableError);
         return;
       }
 
@@ -148,7 +146,7 @@ export function SosoNetAIWidget() {
         },
       ]);
     } catch {
-      setError("SosoNet AI is temporarily unavailable. Please try again shortly.");
+      setError(t.aiUnavailableError);
     } finally {
       setLoading(false);
     }
@@ -159,25 +157,25 @@ export function SosoNetAIWidget() {
   }
 
   return (
-    <div className="fixed bottom-20 right-4 z-50 md:bottom-6 md:right-6">
+    <div className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] end-3 z-50 md:bottom-6 md:end-6">
       {open ? (
         <section
           role="dialog"
-          aria-label="SosoNet AI assistant"
-          className="flex h-[min(74vh,560px)] w-[min(calc(100vw-2rem),400px)] flex-col overflow-hidden rounded-2xl border border-border bg-surface shadow-2xl"
+          aria-label="SosoNet AI"
+          className="flex h-[min(calc(100dvh-9.5rem-env(safe-area-inset-bottom,0px)),560px)] w-[min(calc(100vw-1.5rem),400px)] flex-col overflow-hidden rounded-2xl border border-border bg-surface shadow-2xl"
         >
           {/* Header */}
-          <header className="flex items-center justify-between border-b border-border bg-surface-elevated px-4 py-3">
-            <div className="flex items-center gap-2.5">
-              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-accent text-accent-contrast shadow-sm">
+          <header className="flex items-center justify-between gap-2 border-b border-border bg-surface-elevated px-4 py-3">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-accent text-accent-contrast shadow-sm">
                 <Sparkles className="h-4 w-4" aria-hidden="true" />
               </span>
-              <div>
-                <h2 className="font-display text-sm font-bold text-text">SosoNet AI</h2>
-                <p className="text-[11px] text-text-muted">{t.aiSubtitle}</p>
+              <div className="min-w-0">
+                <h2 className="truncate font-display text-sm font-bold text-text">SosoNet AI</h2>
+                <p className="truncate text-[11px] text-text-muted">{t.aiSubtitle}</p>
               </div>
             </div>
-            <div className="flex items-center gap-1">
+            <div className="flex shrink-0 items-center gap-1">
               <button
                 type="button"
                 onClick={() => {
@@ -188,21 +186,31 @@ export function SosoNetAIWidget() {
                 title={t.aiClearChat}
                 className="rounded-lg p-1.5 text-text-muted transition-colors hover:bg-surface hover:text-text cursor-pointer"
               >
-                <RotateCcw className="h-4 w-4" />
+                <RotateCcw className="h-4 w-4" aria-hidden="true" />
               </button>
               <button
                 type="button"
                 onClick={() => setOpen(false)}
-                aria-label="Close SosoNet AI"
+                aria-label={t.aiMinimize}
+                title={t.aiMinimize}
                 className="rounded-lg p-1.5 text-text-muted transition-colors hover:bg-surface hover:text-text cursor-pointer"
               >
-                <X className="h-4 w-4" />
+                <Minimize2 className="h-4 w-4" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setOpen(false)}
+                aria-label={t.aiClose}
+                title={t.aiClose}
+                className="rounded-lg p-1.5 text-text-muted transition-colors hover:bg-surface hover:text-text cursor-pointer"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
           </header>
 
           {/* Messages */}
-          <div className="flex-1 space-y-3 overflow-y-auto p-4 text-sm">
+          <div className="flex-1 space-y-3 overflow-y-auto p-3.5 text-sm sm:p-4">
             {visibleMessages.map((msg) => (
               <div key={msg.id} className="space-y-2">
                 <div
@@ -213,10 +221,10 @@ export function SosoNetAIWidget() {
                 >
                   <div
                     className={cn(
-                      "max-w-[88%] whitespace-pre-wrap rounded-2xl px-3.5 py-2.5 leading-relaxed",
+                      "max-w-[90%] whitespace-pre-wrap rounded-2xl px-3.5 py-2.5 leading-relaxed break-words",
                       msg.role === "user"
-                        ? "rounded-br-sm bg-accent text-accent-contrast font-medium"
-                        : "rounded-bl-sm border border-border bg-surface-elevated text-text",
+                        ? "rounded-ee-sm bg-accent font-medium text-accent-contrast"
+                        : "rounded-es-sm border border-border bg-surface-elevated text-text",
                     )}
                   >
                     {msg.content}
@@ -229,7 +237,7 @@ export function SosoNetAIWidget() {
                 </div>
 
                 {msg.recommendations && msg.recommendations.length > 0 ? (
-                  <div className="grid grid-cols-1 gap-1.5 pl-1">
+                  <div className="grid grid-cols-1 gap-1.5 ps-1">
                     {msg.recommendations.slice(0, 4).map((rec) => {
                       const posterUrl = buildImageUrl(rec.posterPath, "w185");
                       return (
@@ -252,9 +260,9 @@ export function SosoNetAIWidget() {
                             ) : (
                               <div className="flex h-full w-full items-center justify-center text-text-muted">
                                 {rec.mediaType === "tv" ? (
-                                  <Tv className="h-3.5 w-3.5" />
+                                  <Tv className="h-3.5 w-3.5" aria-hidden="true" />
                                 ) : (
-                                  <Film className="h-3.5 w-3.5" />
+                                  <Film className="h-3.5 w-3.5" aria-hidden="true" />
                                 )}
                               </div>
                             )}
@@ -262,13 +270,13 @@ export function SosoNetAIWidget() {
                           <div className="min-w-0 flex-1">
                             <p className="truncate text-xs font-semibold text-text">{rec.title}</p>
                             <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-text-muted">
-                              <span className="rounded bg-accent/15 px-1.5 py-0.25 text-[9px] font-bold uppercase text-accent">
+                              <span className="rounded bg-accent/15 px-1.5 py-0.5 text-[9px] font-bold uppercase text-accent">
                                 {rec.badgeLabel}
                               </span>
                               <span>{rec.year}</span>
                               {rec.rating > 0 ? (
                                 <span className="inline-flex items-center gap-0.5 font-medium text-text">
-                                  <Star className="h-2.5 w-2.5 fill-amber-400 text-amber-400" />
+                                  <Star className="h-2.5 w-2.5 fill-amber-400 text-amber-400" aria-hidden="true" />
                                   {formatRating(rec.rating)}
                                 </span>
                               ) : null}
@@ -284,12 +292,12 @@ export function SosoNetAIWidget() {
 
             {messages.length === 0 && !loading ? (
               <div className="flex flex-wrap gap-1.5 pt-1">
-                {STARTER_PROMPTS.map((prompt) => (
+                {starterPrompts.map((prompt) => (
                   <button
                     key={prompt}
                     type="button"
                     onClick={() => void sendMessage(prompt)}
-                    className="rounded-full border border-border bg-bg px-3 py-1.5 text-xs font-medium text-text-muted transition-colors hover:border-accent/60 hover:text-accent cursor-pointer"
+                    className="rounded-full border border-border bg-bg px-3 py-1.5 text-start text-xs font-medium text-text-muted transition-colors hover:border-accent/60 hover:text-accent cursor-pointer"
                   >
                     {prompt}
                   </button>
@@ -309,7 +317,7 @@ export function SosoNetAIWidget() {
                 role="alert"
                 className="flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2.5 text-xs text-text"
               >
-                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" aria-hidden="true" />
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" aria-hidden="true" />
                 <span>{error}</span>
               </div>
             ) : null}
@@ -332,7 +340,7 @@ export function SosoNetAIWidget() {
               onChange={(e) => setInput(e.target.value)}
               maxLength={1000}
               placeholder={t.aiPlaceholder}
-              className="h-10 flex-1 rounded-xl border border-border bg-bg px-3 text-sm text-text placeholder:text-text-muted focus:border-accent focus:outline-none"
+              className="h-10 min-w-0 flex-1 rounded-xl border border-border bg-bg px-3 text-sm text-text placeholder:text-text-muted focus:border-accent focus:outline-none"
             />
             <button
               type="submit"
@@ -340,7 +348,7 @@ export function SosoNetAIWidget() {
               aria-label={t.aiSend}
               className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-accent text-accent-contrast transition-colors hover:bg-accent-hover disabled:opacity-50 cursor-pointer"
             >
-              <Send className="h-4 w-4" />
+              <Send className="h-4 w-4" aria-hidden="true" />
             </button>
           </form>
         </section>
@@ -348,9 +356,9 @@ export function SosoNetAIWidget() {
         <button
           type="button"
           onClick={() => setOpen(true)}
-          aria-label="Open SosoNet AI assistant"
+          aria-label={t.aiOpenAria}
           title="SosoNet AI"
-          className="flex h-12 w-12 items-center justify-center rounded-full border border-white/20 bg-accent font-display text-sm font-extrabold tracking-wide text-accent-contrast shadow-xl transition-transform hover:scale-105 hover:bg-accent-hover focus-visible:ring-3 focus-visible:ring-white cursor-pointer"
+          className="flex h-11 w-11 items-center justify-center rounded-full border border-white/20 bg-accent font-display text-xs font-extrabold tracking-wide text-accent-contrast shadow-xl transition-transform hover:scale-105 hover:bg-accent-hover focus-visible:ring-3 focus-visible:ring-accent cursor-pointer sm:h-12 sm:w-12 sm:text-sm"
         >
           AI
         </button>

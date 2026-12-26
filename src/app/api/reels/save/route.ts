@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getRequestUser } from "@/lib/auth/session";
-import { reelIdSchema } from "@/lib/reels/types";
+import { buildCanonicalMediaHref, isSafeInternalMediaHref, reelIdSchema } from "@/lib/reels/types";
 import { toggleSavedReel } from "@/lib/reels/store";
 import { checkRateLimit, getClientIdentifier } from "@/lib/security";
 
@@ -46,7 +46,12 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Invalid reel payload." }, { status: 400 });
   }
 
-  const safeHref = parsed.data.href.startsWith("/") ? parsed.data.href : `/${parsed.data.mediaType}/${parsed.data.movieId}`;
+  const rawHref = parsed.data.href.trim();
+  const safeHref = isSafeInternalMediaHref(rawHref)
+    ? rawHref
+    : parsed.data.movieId > 0
+      ? buildCanonicalMediaHref(parsed.data.mediaType, parsed.data.movieId)
+      : "/reels";
   const result = await toggleSavedReel(user.id, { ...parsed.data, href: safeHref });
   return NextResponse.json(result, { headers: { "Cache-Control": "no-store" } });
 }

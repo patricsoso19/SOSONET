@@ -7,9 +7,11 @@ import { Badge } from "@/components/ui/Badge";
 import { SetupNotice } from "@/components/ui/States";
 import { LibraryActionButtons } from "@/components/media/LibraryActionButtons";
 import { MediaCarousel } from "@/components/media/MediaCarousel";
+import { RelatedReelsSection } from "@/components/reels/RelatedReelsSection";
 import { CastGrid } from "@/features/details/CastGrid";
 import { ScrollToTopOnMount } from "@/components/layout/ScrollToTopOnMount";
 import { InlineTrailerSection } from "@/features/details/InlineTrailerSection";
+import { SeriesActions } from "@/features/details/SeriesActions";
 import { TitleActions } from "@/features/details/TitleActions";
 import { HistoryTracker } from "@/features/library/HistoryTracker";
 import { findOverrideByTmdb, getManagedTitleById } from "@/lib/catalog/store";
@@ -24,10 +26,12 @@ import {
   isTmdbImageUrl,
 } from "@/lib/format";
 import { pickPrimaryOfficialTrailer } from "@/lib/homepage-catalog";
+import { getServerI18n } from "@/lib/i18n/server";
 import { getMediaProvider, MediaProviderError } from "@/lib/media-provider";
+import { getRelatedReelsForMedia } from "@/lib/reels/feed";
 import { parsePositiveInt } from "@/lib/security";
 
-export const revalidate = 21600;
+export const dynamic = "force-dynamic";
 
 export async function generateMetadata({
   params,
@@ -35,6 +39,7 @@ export async function generateMetadata({
   params: Promise<{ id: string }>;
 }): Promise<Metadata> {
   const { id } = await params;
+  const { tmdbLanguage } = await getServerI18n();
 
   if (id.startsWith("custom-")) {
     const entry = await getManagedTitleById(id.slice("custom-".length));
@@ -60,11 +65,12 @@ export async function generateMetadata({
   if (!tvId || !provider.isConfigured()) return { title: "Series" };
 
   try {
-    const show = await provider.getTvDetail(tvId);
+    const show = await provider.getTvDetail(tvId, undefined, tmdbLanguage);
     const ogImage = buildImageUrl(show.backdropPath ?? show.posterPath, "w1280");
     return {
       title: show.title,
-      description: show.overview || `Seasons, episodes, cast, and official trailer for ${show.title}.`,
+      description:
+        show.overview || `Seasons, episodes, cast, and official trailer for ${show.title}.`,
       openGraph: {
         title: show.title,
         description: show.overview,
@@ -82,6 +88,7 @@ export default async function TvDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  const { t, tmdbLanguage } = await getServerI18n();
 
   if (id.startsWith("custom-")) {
     const entry = await getManagedTitleById(id.slice("custom-".length));
@@ -96,11 +103,11 @@ export default async function TvDetailPage({
     const hasTrailer = Boolean(trailer.youtubeKey || trailer.directVideoUrl);
 
     return (
-      <div className="space-y-9 sm:space-y-10">
+      <div className="space-y-8 sm:space-y-10">
         <ScrollToTopOnMount />
         <HistoryTracker media={summary} />
 
-        {/* 1. Hero / Poster & Primary Series Info */}
+        {/* 1. Series Hero, Poster & Title */}
         <section className="relative overflow-hidden rounded-2xl border border-white/10 bg-[#090c12] text-white shadow-2xl">
           {backdropUrl ? (
             <Image
@@ -124,14 +131,14 @@ export default async function TvDetailPage({
           />
 
           <div className="relative flex flex-col gap-6 p-5 sm:flex-row sm:gap-8 sm:p-8 lg:p-10">
-            <div className="relative mx-auto aspect-[2/3] w-48 shrink-0 overflow-hidden rounded-xl border border-white/20 shadow-2xl sm:mx-0 sm:w-56 lg:w-64">
+            <div className="relative mx-auto aspect-[2/3] w-44 shrink-0 overflow-hidden rounded-xl border border-white/20 shadow-2xl sm:mx-0 sm:w-56 lg:w-64">
               <Image
                 src={posterUrl}
                 alt={entry.title}
                 fill
                 preload
                 unoptimized={!isTmdbImageUrl(posterUrl)}
-                sizes="(max-width: 640px) 192px, (max-width: 1024px) 224px, 256px"
+                sizes="(max-width: 640px) 176px, (max-width: 1024px) 224px, 256px"
                 className="object-cover opacity-100"
               />
             </div>
@@ -142,16 +149,16 @@ export default async function TvDetailPage({
                   {entry.availabilityStatus === "coming_soon" ? (
                     <span className="inline-flex items-center gap-1 rounded-full bg-amber-500 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-[#090c12]">
                       <Clock className="h-3 w-3" aria-hidden="true" />
-                      Coming Soon
+                      {t.comingSoon}
                     </span>
                   ) : null}
                   {entry.category === "k-drama" ? (
                     <span className="rounded-full bg-accent px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-accent-contrast">
-                      K-Drama
+                      {t.kDramaBadge}
                     </span>
                   ) : null}
                 </div>
-                <h1 className="font-display text-3xl font-bold tracking-tight drop-shadow-[0_2px_10px_rgba(0,0,0,0.6)] sm:text-4xl lg:text-5xl">
+                <h1 className="font-display text-2xl font-bold tracking-tight drop-shadow-[0_2px_10px_rgba(0,0,0,0.6)] sm:text-4xl lg:text-5xl">
                   {entry.title}
                 </h1>
               </div>
@@ -198,7 +205,7 @@ export default async function TvDetailPage({
                     className="inline-flex h-10 items-center gap-2 rounded-xl bg-accent px-4 text-sm font-semibold text-accent-contrast shadow-sm transition-colors hover:bg-accent-hover"
                   >
                     <Play className="h-4 w-4 fill-current" />
-                    Watch Trailer
+                    {t.watchTrailer}
                   </a>
                 ) : null}
                 <LibraryActionButtons media={summary} />
@@ -207,7 +214,7 @@ export default async function TvDetailPage({
           </div>
         </section>
 
-        {/* 2. Single Primary Official Trailer */}
+        {/* 2. Trailer Section */}
         <InlineTrailerSection
           title={entry.title}
           youtubeKey={trailer.youtubeKey}
@@ -215,7 +222,7 @@ export default async function TvDetailPage({
           posterBackdropUrl={backdropUrl}
         />
 
-        {/* 3. WATCH NOW & DOWNLOAD SERIES (Immediately after Trailer) */}
+        {/* 3. Watch Now & Download Actions */}
         <TitleActions
           title={entry.title}
           mediaType="tv"
@@ -225,22 +232,22 @@ export default async function TvDetailPage({
 
         {/* 4. Series Information */}
         <section className="rounded-2xl border border-border bg-surface p-5 sm:p-6">
-          <h2 className="mb-4 font-display text-lg font-bold text-text">Series Information</h2>
+          <h2 className="mb-4 font-display text-lg font-bold text-text">{t.seriesInformation}</h2>
           <dl className="grid grid-cols-2 gap-4 text-sm sm:grid-cols-3">
             <div>
-              <dt className="text-xs uppercase tracking-wider text-text-muted">First Aired</dt>
+              <dt className="text-xs uppercase tracking-wider text-text-muted">{t.firstAiredLabel}</dt>
               <dd className="mt-1 font-medium text-text">
                 {formatDate(entry.releaseDate ?? `${entry.releaseYear}-01-01`)}
               </dd>
             </div>
             <div>
-              <dt className="text-xs uppercase tracking-wider text-text-muted">Status</dt>
+              <dt className="text-xs uppercase tracking-wider text-text-muted">{t.statusLabel}</dt>
               <dd className="mt-1 font-medium text-text">
-                {entry.availabilityStatus === "coming_soon" ? "Coming Soon" : "Released"}
+                {entry.availabilityStatus === "coming_soon" ? t.comingSoon : t.statusReleased}
               </dd>
             </div>
             <div>
-              <dt className="text-xs uppercase tracking-wider text-text-muted">Country</dt>
+              <dt className="text-xs uppercase tracking-wider text-text-muted">{t.countryLabel}</dt>
               <dd className="mt-1 font-medium text-text">{entry.productionCountry ?? "—"}</dd>
             </div>
           </dl>
@@ -263,7 +270,7 @@ export default async function TvDetailPage({
 
   let show;
   try {
-    show = await provider.getTvDetail(tvId);
+    show = await provider.getTvDetail(tvId, undefined, tmdbLanguage);
   } catch (error) {
     if (error instanceof MediaProviderError && error.code === "NOT_FOUND") {
       notFound();
@@ -271,13 +278,16 @@ export default async function TvDetailPage({
     throw error;
   }
 
-  const rawOverride = await findOverrideByTmdb("tv", tvId);
+  const [rawOverride, relatedReels] = await Promise.all([
+    findOverrideByTmdb("tv", tvId),
+    getRelatedReelsForMedia("tv", tvId).catch(() => []),
+  ]);
   const override = rawOverride && rawOverride.availabilityStatus !== "draft" ? rawOverride : null;
 
   const backdropUrl = buildImageUrl(override?.backdropUrl ?? show.backdropPath, "original");
   const posterUrl =
     buildImageUrl(override?.posterUrl ?? show.posterPath, "w500") ?? "/images/poster-fallback.svg";
-  const overview = override?.overview || show.overview;
+  const overview = show.overview || override?.overview || "";
   const trailer = pickPrimaryOfficialTrailer(show.videos, override?.trailerUrl);
   const hasTrailer = Boolean(trailer.youtubeKey || trailer.directVideoUrl);
   const countries =
@@ -290,11 +300,11 @@ export default async function TvDetailPage({
     countries.some((c) => c.toLowerCase().includes("korea"));
 
   return (
-    <div className="space-y-9 sm:space-y-10">
+    <div className="space-y-8 sm:space-y-10">
       <ScrollToTopOnMount />
       <HistoryTracker media={show} />
 
-      {/* 1. Hero / Poster & Primary Series Info (No Watch/Download buttons at top) */}
+      {/* 1. Series Hero, Poster/Backdrop & Title */}
       <section className="relative overflow-hidden rounded-2xl border border-white/10 bg-[#090c12] text-white shadow-2xl">
         {backdropUrl ? (
           <Image
@@ -318,14 +328,14 @@ export default async function TvDetailPage({
         />
 
         <div className="relative flex flex-col gap-6 p-5 sm:flex-row sm:gap-8 sm:p-8 lg:p-10">
-          <div className="relative mx-auto aspect-[2/3] w-48 shrink-0 overflow-hidden rounded-xl border border-white/20 shadow-2xl sm:mx-0 sm:w-56 lg:w-64">
+          <div className="relative mx-auto aspect-[2/3] w-44 shrink-0 overflow-hidden rounded-xl border border-white/20 shadow-2xl sm:mx-0 sm:w-56 lg:w-64">
             <Image
               src={posterUrl}
               alt={show.title}
               fill
               preload
               unoptimized={!isTmdbImageUrl(posterUrl)}
-              sizes="(max-width: 640px) 192px, (max-width: 1024px) 224px, 256px"
+              sizes="(max-width: 640px) 176px, (max-width: 1024px) 224px, 256px"
               className="object-cover opacity-100"
             />
           </div>
@@ -335,14 +345,14 @@ export default async function TvDetailPage({
               <div className="mb-1.5 flex flex-wrap items-center gap-2">
                 {isKDrama ? (
                   <span className="rounded-full bg-accent px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-accent-contrast">
-                    K-Drama
+                    {t.kDramaBadge}
                   </span>
                 ) : null}
                 {show.tagline ? (
                   <p className="text-sm italic text-amber-300/95">&ldquo;{show.tagline}&rdquo;</p>
                 ) : null}
               </div>
-              <h1 className="font-display text-3xl font-bold tracking-tight drop-shadow-[0_2px_10px_rgba(0,0,0,0.6)] sm:text-4xl lg:text-5xl">
+              <h1 className="font-display text-2xl font-bold tracking-tight drop-shadow-[0_2px_10px_rgba(0,0,0,0.6)] sm:text-4xl lg:text-5xl">
                 {show.title}
               </h1>
             </div>
@@ -361,11 +371,13 @@ export default async function TvDetailPage({
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <Layers className="h-4 w-4 text-slate-200" />
-                {show.numberOfSeasons} {show.numberOfSeasons === 1 ? "Season" : "Seasons"}
+                {show.numberOfSeasons}{" "}
+                {show.numberOfSeasons === 1 ? t.seasonSingular : t.seasonPlural}
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <Tv className="h-4 w-4 text-slate-200" />
-                {show.numberOfEpisodes} Episodes
+                {show.numberOfEpisodes}{" "}
+                {show.numberOfEpisodes === 1 ? t.episodeSingular : t.episodePlural}
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <Globe className="h-4 w-4 text-slate-200" />
@@ -402,7 +414,7 @@ export default async function TvDetailPage({
                   className="inline-flex h-10 items-center gap-2 rounded-xl bg-accent px-4 text-sm font-semibold text-accent-contrast shadow-sm transition-colors hover:bg-accent-hover"
                 >
                   <Play className="h-4 w-4 fill-current" />
-                  Watch Trailer
+                  {t.watchTrailer}
                 </a>
               ) : null}
               <LibraryActionButtons media={show} />
@@ -411,7 +423,7 @@ export default async function TvDetailPage({
         </div>
       </section>
 
-      {/* 2. Single Primary Official Trailer */}
+      {/* 2. Trailer Section */}
       <InlineTrailerSection
         title={show.title}
         youtubeKey={trailer.youtubeKey}
@@ -419,51 +431,109 @@ export default async function TvDetailPage({
         posterBackdropUrl={backdropUrl}
       />
 
-      {/* 3. WATCH NOW & DOWNLOAD SERIES (Immediately after Trailer) */}
-      <TitleActions
-        title={show.title}
-        mediaType="tv"
-        watchNowUrl={override?.watchNowUrl ?? null}
-        downloadUrl={override?.downloadUrl ?? null}
-      />
+      {/* 3. Watch Now & Download Actions (routes to Season / Episode picker) */}
+      <SeriesActions tvId={show.id} title={show.title} seasons={show.seasons} />
 
-      {/* 4. Full Series Information & Crew */}
+      {/* 4. SEASONS SECTION (IMMEDIATELY after Watch Now & Download!) */}
+      {show.seasons.length > 0 ? (
+        <section id="seasons" tabIndex={-1} className="space-y-4 scroll-mt-24 focus:outline-none">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="flex items-center gap-2 font-display text-lg font-bold uppercase tracking-tight text-text sm:text-xl">
+              <span className="h-5 w-1 shrink-0 rounded-full bg-accent" aria-hidden="true" />
+              <span>{t.seasonsTitle}</span>
+              <span className="rounded-full bg-accent/15 px-2 py-0.5 text-xs font-bold text-accent">
+                {show.seasons.length}
+              </span>
+            </h2>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            {show.seasons.map((season) => {
+              const sPoster =
+                buildImageUrl(season.posterPath, "w342") ??
+                posterUrl ??
+                "/images/poster-fallback.svg";
+              return (
+                <Link
+                  key={season.id}
+                  href={`/tv/${show.id}/season/${season.seasonNumber}`}
+                  className="group flex gap-3.5 overflow-hidden rounded-2xl border border-border bg-surface p-3.5 transition-all hover:-translate-y-0.5 hover:border-accent/60 hover:shadow-lg"
+                >
+                  <div className="relative h-28 w-20 shrink-0 overflow-hidden rounded-xl bg-surface-elevated">
+                    <Image
+                      src={sPoster}
+                      alt={season.name}
+                      fill
+                      unoptimized={!isTmdbImageUrl(sPoster)}
+                      sizes="80px"
+                      className="object-cover transition-transform duration-300 group-hover:scale-105"
+                    />
+                  </div>
+                  <div className="flex min-w-0 flex-1 flex-col justify-between py-0.5">
+                    <div>
+                      <h3 className="truncate font-display text-sm font-bold text-text group-hover:text-accent sm:text-base">
+                        {season.name}
+                      </h3>
+                      <p className="mt-0.5 text-xs text-text-muted">
+                        {formatYear(season.airDate)} • {season.episodeCount}{" "}
+                        {season.episodeCount === 1 ? t.episodeSingular : t.episodePlural}
+                      </p>
+                      {season.overview ? (
+                        <p className="mt-1.5 line-clamp-2 text-xs text-text-muted">
+                          {season.overview}
+                        </p>
+                      ) : null}
+                    </div>
+                    <span className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-accent">
+                      {t.openEpisodesBtn} →
+                    </span>
+                  </div>
+                </Link>
+              );
+            })}
+          </div>
+        </section>
+      ) : null}
+
+      {/* 5. Series Information Section (BELOW Seasons) */}
       <section className="rounded-2xl border border-border bg-surface p-5 sm:p-6">
-        <h2 className="mb-4 font-display text-lg font-bold text-text">Series Information</h2>
+        <h2 className="mb-4 font-display text-lg font-bold text-text">{t.seriesInformation}</h2>
         <dl className="grid grid-cols-2 gap-4 text-sm sm:grid-cols-3 lg:grid-cols-6">
           <div>
-            <dt className="text-xs uppercase tracking-wider text-text-muted">First Aired</dt>
+            <dt className="text-xs uppercase tracking-wider text-text-muted">{t.firstAiredLabel}</dt>
             <dd className="mt-1 font-medium text-text">{formatDate(show.releaseDate)}</dd>
           </div>
           <div>
-            <dt className="text-xs uppercase tracking-wider text-text-muted">Last Aired</dt>
+            <dt className="text-xs uppercase tracking-wider text-text-muted">{t.lastAiredLabel}</dt>
             <dd className="mt-1 font-medium text-text">{formatDate(show.lastAirDate)}</dd>
           </div>
           <div>
-            <dt className="text-xs uppercase tracking-wider text-text-muted">Status</dt>
+            <dt className="text-xs uppercase tracking-wider text-text-muted">{t.statusLabel}</dt>
             <dd className="mt-1 font-medium text-text">{show.status}</dd>
           </div>
           <div>
-            <dt className="text-xs uppercase tracking-wider text-text-muted">Networks</dt>
+            <dt className="text-xs uppercase tracking-wider text-text-muted">{t.networksLabel}</dt>
             <dd className="mt-1 font-medium text-text">
               {show.networks.map((n) => n.name).join(", ") || "—"}
             </dd>
           </div>
           <div>
-            <dt className="text-xs uppercase tracking-wider text-text-muted">Country</dt>
+            <dt className="text-xs uppercase tracking-wider text-text-muted">{t.countryLabel}</dt>
             <dd className="mt-1 font-medium text-text">
               {countries.length > 0 ? countries.join(", ") : "—"}
             </dd>
           </div>
           <div>
-            <dt className="text-xs uppercase tracking-wider text-text-muted">Language</dt>
+            <dt className="text-xs uppercase tracking-wider text-text-muted">{t.languageLabel}</dt>
             <dd className="mt-1 font-medium text-text">{getLanguageName(show.originalLanguage)}</dd>
           </div>
         </dl>
 
         {show.creators.length > 0 ? (
           <div className="mt-5 border-t border-border pt-4">
-            <div className="mb-2 text-xs uppercase tracking-wider text-text-muted">Created By</div>
+            <div className="mb-2 text-xs uppercase tracking-wider text-text-muted">
+              {t.createdByLabel}
+            </div>
             <div className="flex flex-wrap gap-2">
               {show.creators.map((creator) => (
                 <Link
@@ -479,47 +549,12 @@ export default async function TvDetailPage({
         ) : null}
       </section>
 
-      {/* Seasons Browser */}
-      {show.seasons.length > 0 ? (
-        <section className="space-y-4">
-          <h2 className="flex items-center gap-2 font-display text-lg font-bold text-text sm:text-xl">
-            <span className="h-5 w-1 shrink-0 rounded-full bg-accent" aria-hidden="true" />
-            <span>Seasons</span>
-          </h2>
-          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-            {show.seasons.map((season) => {
-              const sPoster = buildImageUrl(season.posterPath, "w342") ?? "/images/poster-fallback.svg";
-              return (
-                <Link
-                  key={season.id}
-                  href={`/tv/${show.id}/season/${season.seasonNumber}`}
-                  className="group flex gap-3.5 overflow-hidden rounded-xl border border-border bg-surface p-3 transition-colors hover:border-accent/50"
-                >
-                  <div className="relative h-28 w-20 shrink-0 overflow-hidden rounded-lg bg-surface-elevated">
-                    <Image src={sPoster} alt={season.name} fill sizes="80px" className="object-cover" />
-                  </div>
-                  <div className="flex min-w-0 flex-1 flex-col justify-center">
-                    <h3 className="truncate font-display text-sm font-bold text-text group-hover:text-accent sm:text-base">
-                      {season.name}
-                    </h3>
-                    <p className="mt-0.5 text-xs text-text-muted">
-                      {formatYear(season.airDate)} • {season.episodeCount} episodes
-                    </p>
-                    {season.overview ? (
-                      <p className="mt-1.5 line-clamp-2 text-xs text-text-muted">{season.overview}</p>
-                    ) : null}
-                  </div>
-                </Link>
-              );
-            })}
-          </div>
-        </section>
-      ) : null}
+      <CastGrid title={t.seriesCastTitle} people={show.cast} />
 
-      <CastGrid title="Series Cast" people={show.cast} />
+      <RelatedReelsSection title={show.title} reels={relatedReels} />
 
       <MediaCarousel
-        title="More Like This"
+        title={t.moreLikeThisTitle}
         items={show.recommendations.length > 0 ? show.recommendations : show.similar}
       />
     </div>

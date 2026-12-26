@@ -5,6 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { AlertCircle, Loader2, RefreshCw, User } from "lucide-react";
 import { MediaCard } from "@/components/media/MediaCard";
+import { useI18n } from "@/features/i18n/I18nContext";
 import { buildImageUrl } from "@/lib/format";
 import type {
   MediaSummary,
@@ -27,6 +28,7 @@ export function InfiniteSearchResults({
   query: string;
   type: "all" | "movie" | "tv" | "person";
 }) {
+  const { t, locale } = useI18n();
   const [items, setItems] = useState<SearchResultItem[]>(initialItems);
   const [nextPage, setNextPage] = useState<number>(initialPage + 1);
   const [hasMore, setHasMore] = useState<boolean>(initialPage < totalPages);
@@ -55,12 +57,12 @@ export function InfiniteSearchResults({
 
     try {
       const response = await fetch(
-        `/api/search?q=${encodeURIComponent(query)}&page=${nextPage}&type=${encodeURIComponent(type)}`,
+        `/api/search?q=${encodeURIComponent(query)}&page=${nextPage}&type=${encodeURIComponent(type)}&lang=${encodeURIComponent(locale)}`,
         { signal: controller.signal },
       );
 
       if (!response.ok) {
-        throw new Error("Search service is temporarily unavailable.");
+        throw new Error(t.searchUnavailableTitle);
       }
 
       const data = (await response.json()) as PaginatedResult<SearchResultItem>;
@@ -82,13 +84,13 @@ export function InfiniteSearchResults({
       setNextPage(data.page + 1);
     } catch (err) {
       if ((err as Error)?.name !== "AbortError") {
-        setError("Couldn't load more search results right now.");
+        setError(t.searchLoadMoreError);
       }
     } finally {
       inFlightRef.current = false;
       setLoading(false);
     }
-  }, [hasMore, nextPage, query, type]);
+  }, [hasMore, locale, nextPage, query, t.searchLoadMoreError, t.searchUnavailableTitle, type]);
 
   useEffect(() => {
     const sentinel = sentinelRef.current;
@@ -119,7 +121,7 @@ export function InfiniteSearchResults({
       {mediaResults.length > 0 ? (
         <section className="space-y-4">
           <h2 className="font-display text-lg font-bold text-text">
-            Titles ({mediaResults.length})
+            {t.titles} ({mediaResults.length})
           </h2>
           <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-7">
             {mediaResults.map((media) => (
@@ -132,7 +134,7 @@ export function InfiniteSearchResults({
       {personResults.length > 0 ? (
         <section className="space-y-4">
           <h2 className="font-display text-lg font-bold text-text">
-            People ({personResults.length})
+            {t.people} ({personResults.length})
           </h2>
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
             {personResults.map((person) => {
@@ -177,12 +179,12 @@ export function InfiniteSearchResults({
         {loading ? (
           <div className="inline-flex items-center gap-2.5 rounded-full border border-border bg-surface px-4 py-2 text-sm text-text-muted">
             <Loader2 className="h-4 w-4 animate-spin text-accent" aria-hidden="true" />
-            <span>Loading more results...</span>
+            <span>{t.searchLoadingMore}</span>
           </div>
         ) : error ? (
           <div className="flex flex-col items-center gap-3 rounded-2xl border border-border bg-surface px-6 py-4">
             <div className="inline-flex items-center gap-2 text-sm text-text">
-              <AlertCircle className="h-4 w-4 text-amber-400" aria-hidden="true" />
+              <AlertCircle className="h-4 w-4 text-amber-500" aria-hidden="true" />
               <span>{error}</span>
             </div>
             <button
@@ -191,12 +193,12 @@ export function InfiniteSearchResults({
               className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-accent px-4 text-xs font-semibold text-accent-contrast hover:bg-accent-hover cursor-pointer"
             >
               <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-              Retry
+              {t.retry}
             </button>
           </div>
         ) : !hasMore ? (
           <p className="text-xs font-medium uppercase tracking-wider text-text-muted">
-            You&apos;ve reached the end of available results.
+            {t.searchEndOfResults}
           </p>
         ) : null}
       </div>

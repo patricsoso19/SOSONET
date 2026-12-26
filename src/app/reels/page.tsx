@@ -15,12 +15,13 @@ export const metadata: Metadata = {
 export default async function ReelsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ genre?: string }>;
+  searchParams: Promise<{ genre?: string; reel?: string }>;
 }) {
   const params = await searchParams;
   const genre = normalizeReelGenre(params.genre);
+  const focusReelId = typeof params.reel === "string" && /^[a-zA-Z0-9_-]{2,80}$/.test(params.reel) ? params.reel : null;
   const user = await getServerSessionUser();
-  const initialReels = await getReelsFeed(genre, user?.id ?? null);
+  const initialReels = await getReelsFeed(genre, user?.id ?? null, focusReelId);
 
   return <ReelsFeed initialGenre={genre} initialReels={initialReels} />;
 }

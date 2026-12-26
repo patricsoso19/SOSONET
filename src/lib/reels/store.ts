@@ -12,6 +12,16 @@ interface StoredReelComment {
   authorName: string;
   body: string;
   createdAt: string;
+  editedAt?: string | null;
+}
+
+interface StoredCommentReport {
+  id: string;
+  reelId: string;
+  commentId: string;
+  reporterId: string;
+  reason: string;
+  createdAt: string;
 }
 
 interface ReelsEngagementDb {
@@ -19,6 +29,7 @@ interface ReelsEngagementDb {
   likes: Record<string, string[]>;
   saves: Record<string, SavedReelSummary[]>;
   comments: Record<string, StoredReelComment[]>;
+  commentReports?: StoredCommentReport[];
 }
 
 const EMPTY_DB: ReelsEngagementDb = {
@@ -26,6 +37,7 @@ const EMPTY_DB: ReelsEngagementDb = {
   likes: {},
   saves: {},
   comments: {},
+  commentReports: [],
 };
 
 function getDbPath(): string {
@@ -51,9 +63,10 @@ async function readDb(): Promise<ReelsEngagementDb> {
       likes: parsed.likes && typeof parsed.likes === "object" ? parsed.likes : {},
       saves: parsed.saves && typeof parsed.saves === "object" ? parsed.saves : {},
       comments: parsed.comments && typeof parsed.comments === "object" ? parsed.comments : {},
+      commentReports: Array.isArray(parsed.commentReports) ? parsed.commentReports : [],
     };
   } catch {
-    return { ...EMPTY_DB, likes: {}, saves: {}, comments: {} };
+    return { ...EMPTY_DB, likes: {}, saves: {}, comments: {}, commentReports: [] };
   }
 }
 
@@ -172,12 +185,25 @@ export async function listReelComments(
 ): Promise<ReelComment[]> {
   const db = await readDb();
   const list = Array.isArray(db.comments[reelId]) ? db.comments[reelId]! : [];
+  const reports = Array.isArray(db.commentReports) ? db.commentReports : [];
+  const reportCounts = new Map<string, number>();
+  for (const r of reports) {
+    if (r.reelId === reelId) {
+      reportCounts.set(r.commentId, (reportCounts.get(r.commentId) ?? 0) + 1);
+    }
+  }
   return [...list]
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-    .map((c) => ({
-      ...c,
-      canDelete: Boolean(currentUserId && c.userId === currentUserId),
-    }));
+    .map((c) => {
+      const isOwner = Boolean(currentUserId && c.userId === currentUserId);
+      return {
+        ...c,
+        editedAt: c.editedAt ?? null,
+        reportCount: reportCounts.get(c.id) ?? 0,
+        canEdit: isOwner,
+        canDelete: isOwner,
+      };
+    });
 }
 
 export async function addReelComment(input: {
@@ -196,11 +222,78 @@ export async function addReelComment(input: {
       authorName: input.authorName,
       body: input.body,
       createdAt: new Date().toISOString(),
+      editedAt: null,
     };
     current.unshift(record);
     db.comments[input.reelId] = current.slice(0, 500);
     await writeDb(db);
-    return { ...record, canDelete: true };
+    return { ...record, reportCount: 0, canEdit: true, canDelete: true };
+  });
+}
+
+export async function editReelComment(input: {
+  reelId: string;
+  commentId: string;
+  userId: string;
+  body: string;
+}): Promise<{ status: "updated"; comment: ReelComment } | { status: "not_found" | "forbidden" }> {
+  return withWriteLock(async () => {
+    const db = await readDb();
+    const current = Array.isArray(db.comments[input.reelId]) ? [...db.comments[input.reelId]!] : [];
+    const idx = current.findIndex((c) => c.id === input.commentId);
+    if (idx === -1) return { status: "not_found" };
+    const target = current[idx]!;
+    if (target.userId !== input.userId) return { status: "forbidden" };
+
+    const updated: StoredReelComment = {
+      ...target,
+      body: input.body,
+      editedAt: new Date().toISOString(),
+    };
+    current[idx] = updated;
+    db.comments[input.reelId] = current;
+    await writeDb(db);
+    return {
+      status: "updated",
+      comment: { ...updated, canEdit: true, canDelete: true },
+    };
+  });
+}
+
+export async function reportReelComment(input: {
+  reelId: string;
+  commentId: string;
+  reporterId: string;
+  reason: string;
+}): Promise<"reported" | "already_reported" | "not_found"> {
+  return withWriteLock(async () => {
+    const db = await readDb();
+    const current = Array.isArray(db.comments[input.reelId]) ? db.comments[input.reelId]! : [];
+    if (!current.some((c) => c.id === input.commentId)) {
+      return "not_found";
+    }
+    const reports = Array.isArray(db.commentReports) ? [...db.commentReports] : [];
+    if (
+      reports.some(
+        (r) =>
+          r.reelId === input.reelId &&
+          r.commentId === input.commentId &&
+          r.reporterId === input.reporterId,
+      )
+    ) {
+      return "already_reported";
+    }
+    reports.unshift({
+      id: randomUUID(),
+      reelId: input.reelId,
+      commentId: input.commentId,
+      reporterId: input.reporterId,
+      reason: input.reason.slice(0, 300),
+      createdAt: new Date().toISOString(),
+    });
+    db.commentReports = reports.slice(0, 2000);
+    await writeDb(db);
+    return "reported";
   });
 }
 

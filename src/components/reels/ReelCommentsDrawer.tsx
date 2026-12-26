@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Loader2, MessageCircle, Send, Trash2, X } from "lucide-react";
+import { Check, Flag, Loader2, MessageCircle, Pencil, Send, Trash2, X } from "lucide-react";
 import { useAuth } from "@/features/auth/AuthContext";
 import { useI18n } from "@/features/i18n/I18nContext";
 import type { ReelComment } from "@/lib/reels/types";
@@ -30,6 +30,11 @@ export function ReelCommentsDrawer({
   const [body, setBody] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editingBody, setEditingBody] = useState("");
+  const [savingEdit, setSavingEdit] = useState(false);
+  const [reportedIds, setReportedIds] = useState<Set<string>>(() => new Set());
+  const [statusNotice, setStatusNotice] = useState<string | null>(null);
 
   const loading = Boolean(open && reelId && loadedState?.reelId !== reelId);
   const comments = loadedState && loadedState.reelId === reelId ? loadedState.items : [];
@@ -114,9 +119,81 @@ export function ReelCommentsDrawer({
         const next = comments.filter((c) => c.id !== commentId);
         setLoadedState({ reelId, items: next, error: null });
         onCountChange(reelId, next.length);
+        setStatusNotice("Comment deleted.");
+        window.setTimeout(() => setStatusNotice(null), 2500);
       }
     } catch {
       setSubmitError("Could not delete comment.");
+    }
+  };
+
+  const handleSaveEdit = async (commentId: string) => {
+    const trimmed = editingBody.trim();
+    if (trimmed.length < 2 || savingEdit) return;
+    setSavingEdit(true);
+    setSubmitError(null);
+    try {
+      const res = await fetch("/api/reels/comments", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "edit", reelId, commentId, body: trimmed }),
+      });
+      const data = (await res.json().catch(() => null)) as
+        | { comment?: ReelComment; error?: string }
+        | null;
+      if (!res.ok || !data?.comment) {
+        setSubmitError(data?.error ?? "Unable to update comment.");
+        return;
+      }
+      const next = comments.map((c) => (c.id === commentId ? data.comment! : c));
+      setLoadedState({ reelId, items: next, error: null });
+      setEditingId(null);
+      setEditingBody("");
+      setStatusNotice("Comment updated.");
+      window.setTimeout(() => setStatusNotice(null), 2500);
+    } catch {
+      setSubmitError("Network error while updating comment.");
+    } finally {
+      setSavingEdit(false);
+    }
+  };
+
+  const handleReport = async (commentId: string) => {
+    if (!authenticated) {
+      setSubmitError("Sign in to report inappropriate comments.");
+      return;
+    }
+    try {
+      const res = await fetch("/api/reels/comments", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "report",
+          reelId,
+          commentId,
+          reason: "Inappropriate content",
+        }),
+      });
+      const data = (await res.json().catch(() => null)) as
+        | { reported?: boolean; alreadyReported?: boolean; error?: string }
+        | null;
+      if (!res.ok) {
+        setSubmitError(data?.error ?? "Could not report comment.");
+        return;
+      }
+      setReportedIds((prev) => {
+        const next = new Set(prev);
+        next.add(commentId);
+        return next;
+      });
+      setStatusNotice(
+        data?.alreadyReported
+          ? "You already reported this comment."
+          : "Comment reported for moderation.",
+      );
+      window.setTimeout(() => setStatusNotice(null), 3000);
+    } catch {
+      setSubmitError("Could not report comment.");
     }
   };
 
@@ -162,37 +239,114 @@ export function ReelCommentsDrawer({
           ) : comments.length === 0 ? (
             <p className="py-12 text-center text-sm text-text-muted">{t.reelsNoComments}</p>
           ) : (
-            comments.map((comment) => (
-              <div
-                key={comment.id}
-                className="flex items-start justify-between gap-3 rounded-xl border border-border bg-bg p-3"
-              >
-                <div className="min-w-0 flex-1 space-y-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-xs font-bold text-text">{comment.authorName}</span>
-                    <span className="text-[11px] text-text-muted">
-                      {new Date(comment.createdAt).toLocaleDateString()}
-                    </span>
+            comments.map((comment) => {
+              const isEditing = editingId === comment.id;
+              const isReported = reportedIds.has(comment.id);
+              return (
+                <div
+                  key={comment.id}
+                  className="flex items-start justify-between gap-3 rounded-xl border border-border bg-bg p-3"
+                >
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-xs font-bold text-text">{comment.authorName}</span>
+                      <span className="text-[11px] text-text-muted">
+                        {new Date(comment.createdAt).toLocaleDateString()}
+                      </span>
+                      {comment.editedAt ? (
+                        <span className="text-[10px] italic text-text-muted">(edited)</span>
+                      ) : null}
+                    </div>
+                    {isEditing ? (
+                      <div className="flex items-center gap-1.5 pt-1">
+                        <input
+                          type="text"
+                          value={editingBody}
+                          onChange={(e) => setEditingBody(e.target.value)}
+                          maxLength={500}
+                          aria-label="Edit comment"
+                          className="h-8 flex-1 rounded-lg border border-border bg-surface px-2.5 text-xs text-text focus:border-accent focus:outline-none"
+                        />
+                        <button
+                          type="button"
+                          disabled={savingEdit || editingBody.trim().length < 2}
+                          onClick={() => void handleSaveEdit(comment.id)}
+                          aria-label="Save edited comment"
+                          className="flex h-8 w-8 items-center justify-center rounded-lg bg-accent text-accent-contrast disabled:opacity-50 cursor-pointer"
+                        >
+                          {savingEdit ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            <Check className="h-3.5 w-3.5" />
+                          )}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingId(null);
+                            setEditingBody("");
+                          }}
+                          aria-label="Cancel edit"
+                          className="flex h-8 w-8 items-center justify-center rounded-lg border border-border text-text-muted hover:text-text cursor-pointer"
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    ) : (
+                      <p className="break-words text-sm text-text">{comment.body}</p>
+                    )}
                   </div>
-                  <p className="break-words text-sm text-text">{comment.body}</p>
+                  <div className="flex shrink-0 items-center gap-1">
+                    {comment.canEdit && !isEditing ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingId(comment.id);
+                          setEditingBody(comment.body);
+                        }}
+                        aria-label="Edit comment"
+                        title="Edit comment"
+                        className="rounded-lg p-1.5 text-text-muted hover:bg-surface-elevated hover:text-text cursor-pointer"
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                      </button>
+                    ) : null}
+                    {comment.canDelete ? (
+                      <button
+                        type="button"
+                        onClick={() => void handleDelete(comment.id)}
+                        aria-label={t.reelsDeleteComment}
+                        title={t.reelsDeleteComment}
+                        className="rounded-lg p-1.5 text-text-muted hover:bg-red-500/10 hover:text-red-500 cursor-pointer"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    ) : null}
+                    {!comment.canDelete ? (
+                      <button
+                        type="button"
+                        onClick={() => void handleReport(comment.id)}
+                        aria-label={isReported ? "Reported" : "Report comment"}
+                        title={isReported ? "Reported" : "Report comment"}
+                        disabled={isReported}
+                        className="rounded-lg p-1.5 text-text-muted hover:bg-amber-500/10 hover:text-amber-500 disabled:text-amber-500 cursor-pointer"
+                      >
+                        <Flag className="h-3.5 w-3.5" />
+                      </button>
+                    ) : null}
+                  </div>
                 </div>
-                {comment.canDelete ? (
-                  <button
-                    type="button"
-                    onClick={() => void handleDelete(comment.id)}
-                    aria-label={t.reelsDeleteComment}
-                    title={t.reelsDeleteComment}
-                    className="rounded-lg p-1.5 text-text-muted hover:bg-red-500/10 hover:text-red-500 cursor-pointer"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
-                ) : null}
-              </div>
-            ))
+              );
+            })
           )}
         </div>
 
         <div className="border-t border-border bg-surface p-3.5">
+          {statusNotice ? (
+            <p role="status" className="mb-2 text-xs font-medium text-emerald-500">
+              {statusNotice}
+            </p>
+          ) : null}
           {error ? (
             <p role="alert" className="mb-2 text-xs font-medium text-red-500">
               {error}

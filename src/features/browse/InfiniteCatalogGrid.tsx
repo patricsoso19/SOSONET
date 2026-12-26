@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AlertCircle, Loader2, RefreshCw } from "lucide-react";
 import { MediaCard } from "@/components/media/MediaCard";
+import { useI18n } from "@/features/i18n/I18nContext";
 import type { MediaSummary, MediaType, PaginatedResult } from "@/lib/media-provider/types";
 
 export interface InfiniteDiscoverFilters {
@@ -34,6 +35,7 @@ export function InfiniteCatalogGrid({
   totalPages: number;
   filters: InfiniteDiscoverFilters;
 }) {
+  const { t, locale } = useI18n();
   const [items, setItems] = useState<MediaSummary[]>(initialItems);
   const [nextPage, setNextPage] = useState<number>(initialPage + 1);
   const [hasMore, setHasMore] = useState<boolean>(initialPage < totalPages);
@@ -66,6 +68,7 @@ export function InfiniteCatalogGrid({
       params.set("type", filters.type);
       params.set("page", String(nextPage));
       params.set("sortBy", filters.sortBy);
+      params.set("lang", locale);
       if (filters.genre) params.set("genre", filters.genre);
       if (filters.year) params.set("year", String(filters.year));
       if (filters.language) params.set("language", filters.language);
@@ -110,13 +113,13 @@ export function InfiniteCatalogGrid({
       setNextPage(data.page + 1);
     } catch (err) {
       if ((err as Error)?.name !== "AbortError") {
-        setError("Couldn't load more titles right now. Please try again.");
+        setError(t.searchLoadMoreError);
       }
     } finally {
       inFlightRef.current = false;
       setLoading(false);
     }
-  }, [filters, hasMore, nextPage]);
+  }, [filters, hasMore, locale, nextPage, t.searchLoadMoreError]);
 
   useEffect(() => {
     const sentinel = sentinelRef.current;
@@ -147,12 +150,12 @@ export function InfiniteCatalogGrid({
         {loading ? (
           <div className="inline-flex items-center gap-2.5 rounded-full border border-border bg-surface px-4 py-2 text-sm text-text-muted">
             <Loader2 className="h-4 w-4 animate-spin text-accent" aria-hidden="true" />
-            <span>Loading more titles...</span>
+            <span>{t.searchLoadingMore}</span>
           </div>
         ) : error ? (
           <div className="flex flex-col items-center gap-3 rounded-2xl border border-border bg-surface px-6 py-4">
             <div className="inline-flex items-center gap-2 text-sm text-text">
-              <AlertCircle className="h-4 w-4 text-amber-400" aria-hidden="true" />
+              <AlertCircle className="h-4 w-4 text-amber-500" aria-hidden="true" />
               <span>{error}</span>
             </div>
             <button
@@ -161,12 +164,12 @@ export function InfiniteCatalogGrid({
               className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-accent px-4 text-xs font-semibold text-accent-contrast hover:bg-accent-hover cursor-pointer"
             >
               <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-              Retry
+              {t.retry}
             </button>
           </div>
         ) : !hasMore ? (
           <p className="text-xs font-medium uppercase tracking-wider text-text-muted">
-            You&apos;ve reached the end of available results.
+            {t.searchEndOfResults}
           </p>
         ) : null}
       </div>

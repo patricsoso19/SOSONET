@@ -1,4 +1,4 @@
-import "server-only";
+﻿import "server-only";
 import { createHash } from "node:crypto";
 import { getReelStatsMap, getSeenReelIds, rankReelsForViewer } from "./discovery/analytics";
 import {
@@ -8,28 +8,51 @@ import {
 } from "./discovery/rights";
 import { getReelEngagementSnapshot } from "./store";
 import {
+  buildCanonicalMediaHref,
   filterReelsByGenre,
+  hasVerifiedCanonicalMedia,
   interleaveMixedReels,
   isAllowedDirectVideoUrl,
   isAllowedSocialEmbedUrl,
   type ReelGenreSlug,
   type ReelItem,
+  type StoredShortVideo,
 } from "./types";
 import { listPublishedShortVideos } from "./videos-store";
 
 const MAX_REELS_PER_FEED = 100;
 
-/**
- * Loads ONLY authorized, verified, playable movie scene video clips.
- * - NEVER returns trailers, teasers, static images, posters, or broken playback entries.
- * - Prioritizes 2024–2026 clips first, then 2022–2023, then interleaves genres evenly.
- * - Places unseen clips ahead of already-seen clips for each viewer.
- */
+function isPlayableAndVerified(video: StoredShortVideo): boolean {
+  if (video.playbackStatus === "failed") return false;
+
+  if (isLikelyTrailerText(video.title, video.caption, video.hashtags).isTrailer) {
+    return false;
+  }
+
+  if (!hasVerifiedCanonicalMedia(video.linkedMedia)) return false;
+
+  if (video.sourceType === "direct_video") {
+    return isAllowedDirectVideoUrl(video.videoUrl);
+  }
+
+  return isAllowedSocialEmbedUrl(video.embedUrl);
+}
+
 export async function getReelsFeed(
   genre: ReelGenreSlug,
   userId: string | null,
-  excludeIds: Set<string> = new Set(),
+  excludeIdsOrFocusReelId: Set<string> | string | null = new Set<string>(),
 ): Promise<ReelItem[]> {
+  const excludeIds =
+    excludeIdsOrFocusReelId instanceof Set
+      ? excludeIdsOrFocusReelId
+      : new Set<string>();
+
+  const focusReelId =
+    typeof excludeIdsOrFocusReelId === "string"
+      ? excludeIdsOrFocusReelId
+      : null;
+
   const [videos, engagement, stats, seenIds] = await Promise.all([
     listPublishedShortVideos(),
     getReelEngagementSnapshot(userId),
@@ -37,25 +60,29 @@ export async function getReelsFeed(
     getSeenReelIds(userId),
   ]);
 
-  const playable = videos.filter((video) => {
-    if (video.playbackStatus === "failed") return false;
-    if (isLikelyTrailerText(video.title, video.caption, video.hashtags).isTrailer) return false;
-    if (video.sourceType === "direct_video") {
-      return isAllowedDirectVideoUrl(video.videoUrl);
-    }
-    return isAllowedSocialEmbedUrl(video.embedUrl);
-  });
+  const playable = videos.filter(isPlayableAndVerified);
 
-  if (playable.length === 0) {
-    return [];
-  }
+  if (playable.length === 0) return [];
 
   const hydrated: ReelItem[] = playable.map((video) => {
     const st = stats[video.id];
     const resolvedYear =
-      video.releaseYear ?? extractReleaseYear(video.title, video.caption, video.publishedAt);
+      video.releaseYear ??
+      extractReleaseYear(video.title, video.caption, video.publishedAt);
+
+    const linked = video.linkedMedia!;
+    const canonicalHref = buildCanonicalMediaHref(
+      linked.mediaType,
+      linked.movieId,
+    );
+
     return {
       ...video,
+      linkedMedia: {
+        ...linked,
+        href: canonicalHref,
+        watchNowUrl: canonicalHref,
+      },
       releaseYear: resolvedYear,
       likeCount: engagement.likeCounts[video.id] ?? 0,
       commentCount: engagement.commentCounts[video.id] ?? 0,
@@ -68,29 +95,99 @@ export async function getReelsFeed(
     };
   });
 
-  const filtered = filterReelsByGenre(hydrated, genre).filter((reel) => !excludeIds.has(reel.id));
+  const filtered = filterReelsByGenre(hydrated, genre).filter(
+    (reel) => !excludeIds.has(reel.id),
+  );
+
   const rotated = rankReelsForViewer(filtered, seenIds);
 
-  // Prioritize 2024–2026 (tier 0) before 2022–2023 (tier 1) before others
   const daySeed = new Date().toISOString().slice(0, 10);
+
   const rotationScore = (id: string) =>
-    createHash("sha256").update(`${userId ?? "guest"}:${daySeed}:${id}`).digest("hex");
+    createHash("sha256")
+      .update(`${userId ?? "guest"}:${daySeed}:${id}`)
+      .digest("hex");
 
   const byRecency = [...rotated].sort((a, b) => {
     const aSeen = seenIds.has(a.id) ? 1 : 0;
     const bSeen = seenIds.has(b.id) ? 1 : 0;
+
     if (aSeen !== bSeen) return aSeen - bSeen;
+
     const aTier = getReleaseYearPriority(a.releaseYear);
     const bTier = getReleaseYearPriority(b.releaseYear);
+
     if (aTier !== bTier) return aTier - bTier;
+
     if ((b.releaseYear ?? 0) !== (a.releaseYear ?? 0)) {
       return (b.releaseYear ?? 0) - (a.releaseYear ?? 0);
     }
-    // Stable per-viewer daily rotation changes the order each day without
-    // reshuffling during pagination or repeatedly showing one fixed sequence.
+
     return rotationScore(a.id).localeCompare(rotationScore(b.id));
   });
 
   const ordered = interleaveMixedReels(byRecency);
-  return ordered.slice(0, MAX_REELS_PER_FEED);
+  const sliced = ordered.slice(0, MAX_REELS_PER_FEED);
+
+  if (focusReelId) {
+    const matchIdx = ordered.findIndex((reel) => reel.id === focusReelId);
+
+    if (matchIdx >= 0) {
+      const target = ordered[matchIdx]!;
+      return [
+        target,
+        ...sliced.filter((reel) => reel.id !== target.id),
+      ].slice(0, MAX_REELS_PER_FEED);
+    }
+  }
+
+  return sliced;
+}
+
+export async function getRelatedReelsForMedia(
+  mediaType: "movie" | "tv",
+  movieId: number,
+  limit = 6,
+): Promise<ReelItem[]> {
+  if (!Number.isInteger(movieId) || movieId <= 0) return [];
+
+  const [videos, engagement, stats] = await Promise.all([
+    listPublishedShortVideos(),
+    getReelEngagementSnapshot(null),
+    getReelStatsMap(),
+  ]);
+
+  return videos
+    .filter(
+      (video) =>
+        isPlayableAndVerified(video) &&
+        video.linkedMedia?.mediaType === mediaType &&
+        video.linkedMedia?.movieId === movieId,
+    )
+    .slice(0, limit)
+    .map((video) => {
+      const st = stats[video.id];
+      const linked = video.linkedMedia!;
+      const canonicalHref = buildCanonicalMediaHref(
+        linked.mediaType,
+        linked.movieId,
+      );
+
+      return {
+        ...video,
+        linkedMedia: {
+          ...linked,
+          href: canonicalHref,
+          watchNowUrl: canonicalHref,
+        },
+        likeCount: engagement.likeCounts[video.id] ?? 0,
+        commentCount: engagement.commentCounts[video.id] ?? 0,
+        likedByUser: false,
+        savedByUser: false,
+        viewCount: st?.views ?? 0,
+        watchNowClicks: st?.watchNowClicks ?? 0,
+        downloadClicks: st?.downloadClicks ?? 0,
+        playbackErrors: st?.playbackErrors ?? 0,
+      };
+    });
 }

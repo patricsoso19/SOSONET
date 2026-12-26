@@ -1,6 +1,9 @@
+"use client";
+
 import Image from "next/image";
 import Link from "next/link";
 import { Play } from "lucide-react";
+import { useI18n } from "@/features/i18n/I18nContext";
 import type { MediaSummary } from "@/lib/media-provider/types";
 import { buildImageUrl, formatYear, isTmdbImageUrl } from "@/lib/format";
 import { RatingBadge } from "./RatingBadge";
@@ -13,9 +16,15 @@ export function MediaCard({
   media: MediaSummary;
   priority?: boolean;
 }) {
+  const { t } = useI18n();
   const posterUrl = buildImageUrl(media.posterPath, "w500") ?? "/images/poster-fallback.svg";
   const href = media.href ?? `/${media.mediaType}/${media.id}`;
-  const badgeText = media.badgeLabel ?? (media.mediaType === "tv" ? "Series" : "Movie");
+  const badgeText =
+    media.badgeLabel === "K-Drama"
+      ? t.kDramaBadge
+      : media.badgeLabel === "TV Show"
+        ? t.tvShowBadge
+        : (media.badgeLabel ?? (media.mediaType === "tv" ? t.seriesBadge : t.movieBadge));
 
   return (
     <article className="group flex h-full flex-col">
@@ -38,7 +47,7 @@ export function MediaCard({
             aria-hidden="true"
             className="pointer-events-none absolute left-1/2 top-1/2 hidden h-11 w-11 -translate-x-1/2 -translate-y-1/2 scale-90 items-center justify-center rounded-full bg-accent text-accent-contrast opacity-0 shadow-lg transition-all duration-300 group-hover:scale-100 group-hover:opacity-100 sm:flex"
           >
-            <Play className="ml-0.5 h-5 w-5 fill-current" />
+            <Play className="ms-0.5 h-5 w-5 fill-current" />
           </span>
         </Link>
 
@@ -49,10 +58,10 @@ export function MediaCard({
           </div>
         </div>
 
-        <div className="pointer-events-none absolute bottom-2 left-2 right-2 flex flex-wrap items-center gap-1">
+        <div className="pointer-events-none absolute bottom-2 start-2 end-2 flex flex-wrap items-center gap-1">
           {media.isComingSoon ? (
             <span className="rounded-md bg-amber-500 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#090c12] shadow-sm">
-              Coming Soon
+              {t.comingSoon}
             </span>
           ) : (
             <span className="rounded-md bg-black/75 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-slate-100 backdrop-blur-sm">

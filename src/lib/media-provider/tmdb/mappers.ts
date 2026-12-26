@@ -208,8 +208,8 @@ export function mapMovieDetail(raw: RawMovieDetail, region: string): MovieDetail
   return {
     id: raw.id,
     mediaType: "movie",
-    title: raw.title,
-    originalTitle: raw.original_title ?? raw.title,
+    title: raw.title || raw.original_title || "Untitled",
+    originalTitle: raw.original_title ?? (raw.title || "Untitled"),
     tagline: raw.tagline?.trim() || null,
     overview: raw.overview?.trim() || "",
     posterPath: raw.poster_path ?? null,
@@ -261,8 +261,8 @@ export function mapTvDetail(raw: RawTvDetail, region: string): TvDetail {
   return {
     id: raw.id,
     mediaType: "tv",
-    title: raw.name,
-    originalTitle: raw.original_name ?? raw.name,
+    title: raw.name || raw.original_name || "Untitled",
+    originalTitle: raw.original_name ?? (raw.name || "Untitled"),
     tagline: raw.tagline?.trim() || null,
     overview: raw.overview?.trim() || "",
     posterPath: raw.poster_path ?? null,
@@ -300,7 +300,7 @@ export function mapTvDetail(raw: RawTvDetail, region: string): TvDetail {
     seasons: raw.seasons.map((s) => ({
       id: s.id,
       seasonNumber: s.season_number,
-      name: s.name,
+      name: s.name || `Season ${s.season_number}`,
       overview: s.overview?.trim() || "",
       posterPath: s.poster_path ?? null,
       airDate: s.air_date ?? null,
@@ -324,7 +324,7 @@ export function mapSeasonDetail(raw: RawSeasonDetail): SeasonDetail {
   return {
     id: raw.id,
     seasonNumber: raw.season_number,
-    name: raw.name,
+    name: raw.name || `Season ${raw.season_number}`,
     overview: raw.overview?.trim() || "",
     posterPath: raw.poster_path ?? null,
     airDate: raw.air_date ?? null,
@@ -332,7 +332,7 @@ export function mapSeasonDetail(raw: RawSeasonDetail): SeasonDetail {
       id: ep.id,
       episodeNumber: ep.episode_number,
       seasonNumber: ep.season_number,
-      name: ep.name,
+      name: ep.name || `Episode ${ep.episode_number}`,
       overview: ep.overview?.trim() || "",
       stillPath: ep.still_path ?? null,
       airDate: ep.air_date ?? null,
@@ -406,7 +406,7 @@ export function mapCollectionDetail(raw: RawCollectionDetail): CollectionDetail 
 
   return {
     id: raw.id,
-    name: raw.name,
+    name: raw.name || "Collection",
     overview: raw.overview?.trim() || "",
     posterPath: raw.poster_path ?? null,
     backdropPath: raw.backdrop_path ?? null,

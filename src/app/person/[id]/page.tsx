@@ -10,10 +10,11 @@ import {
   formatRating,
   formatYear,
 } from "@/lib/format";
+import { getServerI18n } from "@/lib/i18n/server";
 import { getMediaProvider, MediaProviderError, type PersonCredit } from "@/lib/media-provider";
 import { parsePositiveInt } from "@/lib/security";
 
-export const revalidate = 21600;
+export const dynamic = "force-dynamic";
 
 export async function generateMetadata({
   params,
@@ -90,9 +91,10 @@ export default async function PersonDetailPage({
     );
   }
 
+  const { tmdbLanguage } = await getServerI18n();
   let person;
   try {
-    person = await provider.getPersonDetail(personId);
+    person = await provider.getPersonDetail(personId, tmdbLanguage);
   } catch (error) {
     if (error instanceof MediaProviderError && error.code === "NOT_FOUND") {
       notFound();

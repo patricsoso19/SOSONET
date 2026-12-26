@@ -25,7 +25,7 @@ export async function tmdbFetch<T extends z.ZodTypeAny>(
   if (!credentials) {
     throw new MediaProviderError(
       "UNCONFIGURED",
-      "TMDB credentials are not configured. Set TMDB_READ_ACCESS_TOKEN in .env.local.",
+      "TMDB credentials are not configured. Set TMDB_READ_ACCESS_TOKEN or TMDB_API_KEY in .env.local.",
       503,
     );
   }
@@ -107,13 +107,28 @@ export async function tmdbFetch<T extends z.ZodTypeAny>(
         );
       }
 
-      const json: unknown = await response.json();
+      let json: unknown;
+      try {
+        json = await response.json();
+      } catch {
+        throw new MediaProviderError(
+          "UPSTREAM_ERROR",
+          `Metadata provider returned non-JSON response for ${normalizedPath}.`,
+          502,
+        );
+      }
+
       const parsed = options.schema.safeParse(json);
 
       if (!parsed.success) {
+        const issueSummary = parsed.error.issues
+          .slice(0, 5)
+          .map((issue) => `${issue.path.join(".") || "<root>"}: ${issue.code} (${issue.message})`)
+          .join("; ");
+        console.error(`[tmdb] Validation mismatch on ${normalizedPath}: ${issueSummary}`);
         throw new MediaProviderError(
           "VALIDATION_ERROR",
-          "Received an unexpected payload from the metadata provider.",
+          `Received an unexpected payload from the metadata provider (${normalizedPath}).`,
           502,
         );
       }

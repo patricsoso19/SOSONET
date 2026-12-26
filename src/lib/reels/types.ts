@@ -34,7 +34,24 @@ export function buildCanonicalMediaHref(mediaType: "movie" | "tv", movieId: numb
 
 export function isSafeInternalMediaHref(raw: string | null | undefined): boolean {
   if (!raw) return false;
-  return /^\/(movie|tv)\/\d+$/.test(raw.trim());
+  const trimmed = raw.trim();
+  if (trimmed.startsWith("//")) return false;
+  return /^\/(movie|tv)\/\d+$/.test(trimmed);
+}
+
+/**
+ * Validates that a Reel's linked media relationship is strictly canonical:
+ * - movieId must be a positive integer
+ * - href must equal `/${mediaType}/${movieId}`
+ * Never falls back to a random movie or guessed slug.
+ */
+export function hasVerifiedCanonicalMedia(
+  linkedMedia: ReelLinkedMedia | null | undefined,
+): linkedMedia is ReelLinkedMedia {
+  if (!linkedMedia) return false;
+  if (linkedMedia.mediaType !== "movie" && linkedMedia.mediaType !== "tv") return false;
+  if (!Number.isInteger(linkedMedia.movieId) || linkedMedia.movieId <= 0) return false;
+  return linkedMedia.href === buildCanonicalMediaHref(linkedMedia.mediaType, linkedMedia.movieId);
 }
 
 export type ReelGenreSlug =
@@ -208,6 +225,9 @@ export interface ReelComment {
   authorName: string;
   body: string;
   createdAt: string;
+  editedAt?: string | null;
+  reportCount?: number;
+  canEdit?: boolean;
   canDelete: boolean;
 }
 

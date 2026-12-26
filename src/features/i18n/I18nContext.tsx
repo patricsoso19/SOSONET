@@ -9,22 +9,52 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from "react";
+import { useRouter } from "next/navigation";
 import {
   detectLocaleFromLanguageTag,
+  isSupportedLocale,
+  LOCALE_COOKIE_NAME,
   LOCALE_META,
+  LOCALE_STORAGE_KEY,
   MESSAGES,
   type Locale,
   type UiMessages,
 } from "@/lib/i18n/messages";
 
-const STORAGE_KEY = "sosonet.locale";
 const listeners = new Set<() => void>();
+
+function readCookieLocale(): Locale | null {
+  if (typeof document === "undefined") return null;
+  try {
+    const match = document.cookie
+      .split("; ")
+      .find((row) => row.startsWith(`${LOCALE_COOKIE_NAME}=`));
+    const value = match?.split("=")[1];
+    if (value && isSupportedLocale(decodeURIComponent(value))) {
+      return decodeURIComponent(value) as Locale;
+    }
+  } catch {
+    // Ignore cookie errors
+  }
+  return null;
+}
+
+function writeCookieLocale(locale: Locale) {
+  if (typeof document === "undefined") return;
+  try {
+    document.cookie = `${LOCALE_COOKIE_NAME}=${encodeURIComponent(locale)}; path=/; max-age=31536000; SameSite=Lax`;
+  } catch {
+    // Ignore cookie errors
+  }
+}
 
 function readLocale(): Locale {
   if (typeof window === "undefined") return "en";
   try {
-    const saved = window.localStorage.getItem(STORAGE_KEY);
-    if (saved && saved in MESSAGES) return saved as Locale;
+    const saved = window.localStorage.getItem(LOCALE_STORAGE_KEY);
+    if (isSupportedLocale(saved)) return saved;
+    const cookieLocale = readCookieLocale();
+    if (cookieLocale) return cookieLocale;
     return detectLocaleFromLanguageTag(window.navigator.language);
   } catch {
     return "en";
@@ -34,7 +64,7 @@ function readLocale(): Locale {
 function subscribe(callback: () => void) {
   listeners.add(callback);
   const onStorage = (e: StorageEvent) => {
-    if (e.key === STORAGE_KEY) callback();
+    if (e.key === LOCALE_STORAGE_KEY) callback();
   };
   window.addEventListener("storage", onStorage);
   return () => {
@@ -52,25 +82,42 @@ interface I18nContextValue {
 
 const I18nContext = createContext<I18nContextValue | null>(null);
 
-export function I18nProvider({ children }: { children: ReactNode }) {
-  const locale = useSyncExternalStore(subscribe, readLocale, (): Locale => "en");
+export function I18nProvider({
+  children,
+  initialLocale = "en",
+}: {
+  children: ReactNode;
+  initialLocale?: Locale;
+}) {
+  const router = useRouter();
+  const locale = useSyncExternalStore(
+    subscribe,
+    readLocale,
+    (): Locale => initialLocale,
+  );
   const dir = LOCALE_META[locale].dir;
 
   useEffect(() => {
     document.documentElement.lang = locale;
     document.documentElement.dir = dir;
+    writeCookieLocale(locale);
   }, [locale, dir]);
 
-  const setLocale = useCallback((next: Locale) => {
-    try {
-      window.localStorage.setItem(STORAGE_KEY, next);
-    } catch {
-      // Ignore storage errors
-    }
-    document.documentElement.lang = next;
-    document.documentElement.dir = LOCALE_META[next].dir;
-    for (const listener of listeners) listener();
-  }, []);
+  const setLocale = useCallback(
+    (next: Locale) => {
+      try {
+        window.localStorage.setItem(LOCALE_STORAGE_KEY, next);
+      } catch {
+        // Ignore storage errors
+      }
+      writeCookieLocale(next);
+      document.documentElement.lang = next;
+      document.documentElement.dir = LOCALE_META[next].dir;
+      for (const listener of listeners) listener();
+      router.refresh();
+    },
+    [router],
+  );
 
   const value = useMemo<I18nContextValue>(
     () => ({ locale, dir, t: MESSAGES[locale], setLocale }),

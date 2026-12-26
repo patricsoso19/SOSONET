@@ -88,6 +88,7 @@ export function AdminReelsConsole({
   const [counts, setCounts] = useState<Record<string, number>>({});
   const [jobs, setJobs] = useState<DiscoveryJobRecord[]>([]);
   const [integrations, setIntegrations] = useState<IntegrationStatus[]>([]);
+  const [sourceEnabledMap, setSourceEnabledMap] = useState<Partial<Record<SourcePlatform, boolean>>>({});
   const [storageStatus, setStorageStatus] = useState<ReelsStorageStatus | null>(null);
   const [summary, setSummary] = useState<ReelsAnalyticsSummary | null>(null);
   const [loadingData, setLoadingData] = useState(false);
@@ -137,10 +138,11 @@ export function AdminReelsConsole({
   const loadAll = useCallback(async () => {
     setLoadingData(true);
     try {
-      const [reelsRes, discRes, analyticsRes] = await Promise.all([
+      const [reelsRes, discRes, analyticsRes, sourcesRes] = await Promise.all([
         fetch("/api/admin/reels?filter=all", { cache: "no-store" }),
         fetch("/api/admin/reels/discover", { cache: "no-store" }),
         fetch("/api/admin/reels/analytics", { cache: "no-store" }),
+        fetch("/api/admin/reels/sources", { cache: "no-store" }),
       ]);
 
       if (reelsRes.status === 401 || discRes.status === 401) {
@@ -172,6 +174,11 @@ export function AdminReelsConsole({
         const data = (await analyticsRes.json()) as { summary?: ReelsAnalyticsSummary };
         if (data.summary) setSummary(data.summary);
       }
+
+      if (sourcesRes.ok) {
+        const data = (await sourcesRes.json()) as { enabledMap?: Partial<Record<SourcePlatform, boolean>> };
+        if (data.enabledMap) setSourceEnabledMap(data.enabledMap);
+      }
     } catch {
       flash("err", "Failed to load admin Reels data.");
     } finally {
@@ -184,10 +191,11 @@ export function AdminReelsConsole({
     let cancelled = false;
     void (async () => {
       try {
-        const [reelsRes, discRes, analyticsRes] = await Promise.all([
+        const [reelsRes, discRes, analyticsRes, sourcesRes] = await Promise.all([
           fetch("/api/admin/reels?filter=all", { cache: "no-store" }),
           fetch("/api/admin/reels/discover", { cache: "no-store" }),
           fetch("/api/admin/reels/analytics", { cache: "no-store" }),
+          fetch("/api/admin/reels/sources", { cache: "no-store" }),
         ]);
         if (cancelled) return;
         if (reelsRes.status === 401 || discRes.status === 401) {
@@ -219,6 +227,10 @@ export function AdminReelsConsole({
         if (analyticsRes.ok) {
           const data = (await analyticsRes.json()) as { summary?: ReelsAnalyticsSummary };
           if (!cancelled && data.summary) setSummary(data.summary);
+        }
+        if (sourcesRes.ok) {
+          const data = (await sourcesRes.json()) as { enabledMap?: Partial<Record<SourcePlatform, boolean>> };
+          if (!cancelled && data.enabledMap) setSourceEnabledMap(data.enabledMap);
         }
       } catch {
         if (!cancelled) flash("err", "Failed to load admin Reels data.");
@@ -763,32 +775,73 @@ export function AdminReelsConsole({
             <div className="space-y-3 rounded-3xl border border-border bg-surface p-5">
               <h2 className="font-display text-base font-bold text-text">Integration Status</h2>
               <div className="space-y-2">
-                {integrations.map((item) => (
-                  <div
-                    key={item.id}
-                    className="rounded-xl border border-border bg-bg p-3 text-xs"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-semibold text-text">{item.name}</span>
-                      <span
-                        className={cn(
-                          "rounded-full px-2 py-0.5 text-[10px] font-bold uppercase",
-                          item.configured
-                            ? "bg-emerald-500/15 text-emerald-400"
-                            : "bg-slate-500/15 text-text-muted",
-                        )}
-                      >
-                        {item.configured ? item.mode : "not configured"}
-                      </span>
+                {integrations.map((item) => {
+                  const isSource = item.category === "video_source";
+                  const platformId = item.id as SourcePlatform;
+                  const enabled = sourceEnabledMap[platformId] !== false;
+                  return (
+                    <div
+                      key={item.id}
+                      className="rounded-xl border border-border bg-bg p-3 text-xs"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-semibold text-text">{item.name}</span>
+                        <div className="flex items-center gap-1.5">
+                          <span
+                            className={cn(
+                              "rounded-full px-2 py-0.5 text-[10px] font-bold uppercase",
+                              item.configured
+                                ? "bg-emerald-500/15 text-emerald-400"
+                                : "bg-slate-500/15 text-text-muted",
+                            )}
+                          >
+                            {item.configured ? item.mode : "not configured"}
+                          </span>
+                          {isSource ? (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const next = !enabled;
+                                setSourceEnabledMap((prev) => ({ ...prev, [platformId]: next }));
+                                void fetch("/api/admin/reels/sources", {
+                                  method: "PATCH",
+                                  headers: { "Content-Type": "application/json" },
+                                  body: JSON.stringify({ platform: platformId, enabled: next }),
+                                })
+                                  .then((res) => {
+                                    if (res.ok) {
+                                      flash("ok", `${item.name} ${next ? "enabled" : "disabled"}.`);
+                                    } else {
+                                      setSourceEnabledMap((prev) => ({ ...prev, [platformId]: enabled }));
+                                      flash("err", `Could not update ${item.name}.`);
+                                    }
+                                  })
+                                  .catch(() => {
+                                    setSourceEnabledMap((prev) => ({ ...prev, [platformId]: enabled }));
+                                    flash("err", `Network error updating ${item.name}.`);
+                                  });
+                              }}
+                              className={cn(
+                                "rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase cursor-pointer",
+                                enabled
+                                  ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-300"
+                                  : "border-border bg-surface text-text-muted",
+                              )}
+                            >
+                              {enabled ? "On" : "Off"}
+                            </button>
+                          ) : null}
+                        </div>
+                      </div>
+                      <p className="mt-1 text-[11px] text-text-muted">{item.notes}</p>
+                      {item.missingEnvVars.length > 0 ? (
+                        <p className="mt-1 font-mono text-[10px] text-amber-400">
+                          Missing: {item.missingEnvVars.join(", ")}
+                        </p>
+                      ) : null}
                     </div>
-                    <p className="mt-1 text-[11px] text-text-muted">{item.notes}</p>
-                    {item.missingEnvVars.length > 0 ? (
-                      <p className="mt-1 font-mono text-[10px] text-amber-400">
-                        Missing: {item.missingEnvVars.join(", ")}
-                      </p>
-                    ) : null}
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
           </div>

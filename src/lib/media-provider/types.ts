@@ -223,6 +223,7 @@ export interface DiscoverFilters {
   genre?: string;
   year?: number;
   language?: string;
+  uiLanguage?: string;
   minRating?: number;
   sortBy?: SortOption;
   region?: string;
@@ -262,21 +263,21 @@ export interface ReleaseAvailabilityInfo {
 export interface MediaProvider {
   readonly name: string;
   isConfigured(): boolean;
-  getTrending(type: MediaType | "all", window: TimeWindow, page?: number): Promise<PaginatedResult<MediaSummary>>;
-  getNowPlayingMovies(page?: number, region?: string): Promise<PaginatedResult<MediaSummary>>;
-  getUpcomingMovies(page?: number, region?: string): Promise<PaginatedResult<MediaSummary>>;
-  getTopRated(type: MediaType, page?: number): Promise<PaginatedResult<MediaSummary>>;
-  getAiringTodayTv(page?: number): Promise<PaginatedResult<MediaSummary>>;
-  getPopular(type: MediaType, page?: number): Promise<PaginatedResult<MediaSummary>>;
-  getGenres(type: MediaType): Promise<Genre[]>;
+  getTrending(type: MediaType | "all", window: TimeWindow, page?: number, language?: string): Promise<PaginatedResult<MediaSummary>>;
+  getNowPlayingMovies(page?: number, region?: string, language?: string): Promise<PaginatedResult<MediaSummary>>;
+  getUpcomingMovies(page?: number, region?: string, language?: string): Promise<PaginatedResult<MediaSummary>>;
+  getTopRated(type: MediaType, page?: number, language?: string): Promise<PaginatedResult<MediaSummary>>;
+  getAiringTodayTv(page?: number, language?: string): Promise<PaginatedResult<MediaSummary>>;
+  getPopular(type: MediaType, page?: number, language?: string): Promise<PaginatedResult<MediaSummary>>;
+  getGenres(type: MediaType, language?: string): Promise<Genre[]>;
   discover(filters: DiscoverFilters): Promise<PaginatedResult<MediaSummary>>;
-  searchMulti(query: string, page?: number): Promise<PaginatedResult<SearchResultItem>>;
-  searchByType(type: "movie" | "tv" | "person", query: string, page?: number): Promise<PaginatedResult<SearchResultItem>>;
-  getMovieDetail(id: number, region?: string): Promise<MovieDetail>;
-  getTvDetail(id: number, region?: string): Promise<TvDetail>;
-  getTvSeasonDetail(tvId: number, seasonNumber: number): Promise<SeasonDetail>;
-  getPersonDetail(id: number): Promise<PersonDetail>;
-  getCollectionDetail(id: number): Promise<CollectionDetail>;
+  searchMulti(query: string, page?: number, language?: string): Promise<PaginatedResult<SearchResultItem>>;
+  searchByType(type: "movie" | "tv" | "person", query: string, page?: number, language?: string): Promise<PaginatedResult<SearchResultItem>>;
+  getMovieDetail(id: number, region?: string, language?: string): Promise<MovieDetail>;
+  getTvDetail(id: number, region?: string, language?: string): Promise<TvDetail>;
+  getTvSeasonDetail(tvId: number, seasonNumber: number, language?: string): Promise<SeasonDetail>;
+  getPersonDetail(id: number, language?: string): Promise<PersonDetail>;
+  getCollectionDetail(id: number, language?: string): Promise<CollectionDetail>;
   getVideos(type: MediaType, id: number): Promise<VideoItem[]>;
   getMovieReleaseAvailability?(
     id: number,

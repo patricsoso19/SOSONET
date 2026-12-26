@@ -3,6 +3,7 @@
 import { useRef } from "react";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { useI18n } from "@/features/i18n/I18nContext";
 import type { MediaSummary } from "@/lib/media-provider/types";
 import { MediaCard } from "./MediaCard";
 
@@ -19,6 +20,7 @@ export function MediaCarousel({
   items: MediaSummary[];
   seeAllHref?: string;
 }) {
+  const { t, dir } = useI18n();
   const scrollerRef = useRef<HTMLDivElement>(null);
 
   if (items.length === 0) return null;
@@ -26,7 +28,8 @@ export function MediaCarousel({
   const scrollBy = (direction: -1 | 1) => {
     const el = scrollerRef.current;
     if (!el) return;
-    el.scrollBy({ left: direction * el.clientWidth * 0.85, behavior: "smooth" });
+    const multiplier = dir === "rtl" ? -direction : direction;
+    el.scrollBy({ left: multiplier * el.clientWidth * 0.85, behavior: "smooth" });
   };
 
   const handleCarouselKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
@@ -59,7 +62,7 @@ export function MediaCarousel({
         <div className="min-w-0">
           <div className="flex items-center gap-2.5">
             {indexLabel ? (
-              <span className="rounded-md bg-accent/15 px-1.5 py-0.5 font-mono text-[11px] font-bold tracking-wider text-accent">
+              <span className="shrink-0 rounded-md bg-accent/15 px-1.5 py-0.5 font-mono text-[11px] font-bold tracking-wider text-accent">
                 {indexLabel}
               </span>
             ) : (
@@ -78,9 +81,9 @@ export function MediaCarousel({
           {seeAllHref ? (
             <Link
               href={seeAllHref}
-              className="mr-1.5 text-xs font-semibold text-accent transition-colors hover:text-accent-hover sm:text-sm"
+              className="me-1.5 whitespace-nowrap text-xs font-semibold text-accent transition-colors hover:text-accent-hover sm:text-sm"
             >
-              View all →
+              {t.viewAll} →
             </Link>
           ) : null}
           <button
@@ -89,7 +92,7 @@ export function MediaCarousel({
             aria-label={`Scroll ${title} left`}
             className="hidden h-8 w-8 items-center justify-center rounded-lg border border-border bg-surface text-text-muted transition-colors hover:bg-surface-elevated hover:text-text sm:inline-flex cursor-pointer"
           >
-            <ChevronLeft className="h-4 w-4" />
+            <ChevronLeft className="h-4 w-4 rtl:rotate-180" />
           </button>
           <button
             type="button"
@@ -97,7 +100,7 @@ export function MediaCarousel({
             aria-label={`Scroll ${title} right`}
             className="hidden h-8 w-8 items-center justify-center rounded-lg border border-border bg-surface text-text-muted transition-colors hover:bg-surface-elevated hover:text-text sm:inline-flex cursor-pointer"
           >
-            <ChevronRight className="h-4 w-4" />
+            <ChevronRight className="h-4 w-4 rtl:rotate-180" />
           </button>
         </div>
       </div>
@@ -105,12 +108,12 @@ export function MediaCarousel({
       <div
         ref={scrollerRef}
         onKeyDown={handleCarouselKeyDown}
-        className="no-scrollbar flex snap-x snap-mandatory gap-3.5 overflow-x-auto pb-1.5"
+        className="no-scrollbar flex snap-x snap-mandatory gap-3 overflow-x-auto pb-1.5 sm:gap-3.5"
       >
         {items.map((media, idx) => (
           <div
             key={media.href ?? `${media.mediaType}-${media.id}`}
-            className="w-[43vw] shrink-0 snap-start sm:w-[172px] md:w-[180px] lg:w-[188px] xl:w-[198px] 2xl:w-[215px]"
+            className="w-[42vw] shrink-0 snap-start sm:w-[172px] md:w-[180px] lg:w-[188px] xl:w-[198px] 2xl:w-[220px]"
           >
             <MediaCard media={media} priority={indexLabel === "01" && idx < 4} />
           </div>

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Image from "next/image";
 import { Clapperboard, Play } from "lucide-react";
+import { useI18n } from "@/features/i18n/I18nContext";
 import { isTmdbImageUrl } from "@/lib/format";
 
 export function InlineTrailerSection({
@@ -16,6 +17,7 @@ export function InlineTrailerSection({
   videoUrl?: string | null;
   posterBackdropUrl?: string | null;
 }) {
+  const { t } = useI18n();
   const [playing, setPlaying] = useState(false);
   const hasTrailer = Boolean(youtubeKey || videoUrl);
 
@@ -23,7 +25,7 @@ export function InlineTrailerSection({
     <section id="trailer" className="space-y-3.5 scroll-mt-24">
       <h2 className="flex items-center gap-2 font-display text-lg font-bold uppercase tracking-tight text-text sm:text-xl">
         <span className="h-5 w-1 shrink-0 rounded-full bg-accent" aria-hidden="true" />
-        <span>Official Trailer</span>
+        <span>{t.officialTrailer}</span>
       </h2>
 
       {hasTrailer ? (
@@ -32,7 +34,7 @@ export function InlineTrailerSection({
             youtubeKey ? (
               <iframe
                 src={`https://www.youtube-nocookie.com/embed/${encodeURIComponent(youtubeKey)}?autoplay=1&controls=1&rel=0&playsinline=1&cc_load_policy=1&modestbranding=1&iv_load_policy=3`}
-                title={`${title} Official Trailer`}
+                title={`${title} ${t.officialTrailer}`}
                 allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
                 allowFullScreen
                 className="h-full w-full border-0"
@@ -50,13 +52,13 @@ export function InlineTrailerSection({
             <button
               type="button"
               onClick={() => setPlaying(true)}
-              aria-label={`Play ${title} official trailer`}
+              aria-label={`${t.playTrailerAria}: ${title}`}
               className="group relative flex h-full w-full items-center justify-center cursor-pointer"
             >
               {posterBackdropUrl ? (
                 <Image
                   src={posterBackdropUrl}
-                  alt={`${title} trailer preview`}
+                  alt={`${title} ${t.officialTrailer}`}
                   fill
                   quality={90}
                   unoptimized={!isTmdbImageUrl(posterBackdropUrl)}
@@ -68,8 +70,8 @@ export function InlineTrailerSection({
                 aria-hidden="true"
                 className="absolute inset-0 bg-gradient-to-t from-black/55 via-black/20 to-black/20 transition-colors group-hover:bg-black/25"
               />
-              <span className="relative flex h-20 w-20 items-center justify-center rounded-full bg-accent text-accent-contrast shadow-2xl transition-transform duration-200 group-hover:scale-110">
-                <Play className="ml-1 h-9 w-9 fill-current" />
+              <span className="relative flex h-16 w-16 items-center justify-center rounded-full bg-accent text-accent-contrast shadow-2xl transition-transform duration-200 group-hover:scale-110 sm:h-20 sm:w-20">
+                <Play className="ms-1 h-7 w-7 fill-current sm:h-9 sm:w-9" />
               </span>
             </button>
           )}
@@ -79,10 +81,8 @@ export function InlineTrailerSection({
           <div className="flex h-12 w-12 items-center justify-center rounded-full bg-surface-elevated text-text-muted">
             <Clapperboard className="h-5 w-5" aria-hidden="true" />
           </div>
-          <p className="text-sm font-medium text-text">Official trailer is not available yet.</p>
-          <p className="text-xs text-text-muted">
-            SosoNet displays only verified official trailers when released.
-          </p>
+          <p className="text-sm font-medium text-text">{t.trailerUnavailableTitle}</p>
+          <p className="text-xs text-text-muted">{t.trailerUnavailableDesc}</p>
         </div>
       )}
     </section>

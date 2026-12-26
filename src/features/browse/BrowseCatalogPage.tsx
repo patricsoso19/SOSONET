@@ -3,10 +3,11 @@ import { EmptyState, SetupNotice } from "@/components/ui/States";
 import { BrowseFilters } from "@/features/browse/BrowseFilters";
 import { InfiniteCatalogGrid } from "@/features/browse/InfiniteCatalogGrid";
 import { getCountryName, MIN_HOMEPAGE_MOVIE_DATE } from "@/lib/format";
+import { getServerI18n } from "@/lib/i18n/server";
 import { getMediaProvider, type MediaType } from "@/lib/media-provider";
 import { discoverQuerySchema } from "@/lib/security";
 
-export const revalidate = 3600;
+export const dynamic = "force-dynamic";
 
 export async function generateBrowseMetadata(type: MediaType): Promise<Metadata> {
   return type === "movie"
@@ -21,6 +22,7 @@ export async function BrowseCatalogPage({
   type: MediaType;
   searchParams: Record<string, string | string[] | undefined>;
 }) {
+  const { t, tmdbLanguage } = await getServerI18n();
   const provider = getMediaProvider();
   if (!provider.isConfigured()) {
     return (
@@ -53,10 +55,11 @@ export async function BrowseCatalogPage({
     ? parsed.data
     : { type, page: 1, sortBy: "popularity.desc" as const };
 
-  const [genres, catalog] = await Promise.all([
-    provider.getGenres(type),
+  const [genresResult, catalogResult] = await Promise.allSettled([
+    provider.getGenres(type, tmdbLanguage),
     provider.discover({
       ...filters,
+      uiLanguage: tmdbLanguage,
       voteCountGte:
         filters.sortBy === "vote_average.desc" && filters.releaseDateGte
           ? (filters.voteCountGte ?? 50)
@@ -64,33 +67,46 @@ export async function BrowseCatalogPage({
     }),
   ]);
 
+  if (genresResult.status === "rejected") {
+    console.error(`[browse] Failed to load ${type} genres (${tmdbLanguage}):`, genresResult.reason instanceof Error ? genresResult.reason.message : "unknown error");
+  }
+  const genres = genresResult.status === "fulfilled" ? genresResult.value : [];
+
+  if (catalogResult.status === "rejected") {
+    console.error(`[browse] Failed to load ${type} catalog (${tmdbLanguage}):`, catalogResult.reason instanceof Error ? catalogResult.reason.message : "unknown error");
+  }
+  const catalog =
+    catalogResult.status === "fulfilled"
+      ? catalogResult.value
+      : { page: filters.page, totalPages: 1, totalResults: 0, results: [] };
+
   const isKDrama = type === "tv" && filters.originCountry === "KR";
   const isTvShowsFilter = type === "tv" && Boolean(filters.genre?.includes("|"));
   const is2026PlusMovies =
     type === "movie" &&
     Boolean(filters.releaseDateGte && filters.releaseDateGte >= MIN_HOMEPAGE_MOVIE_DATE);
 
-  const activeGenreName = filters.genre && !filters.genre.includes("|")
-    ? genres.find((g) => String(g.id) === filters.genre)?.name
-    : undefined;
+  const activeGenreName =
+    filters.genre && !filters.genre.includes("|")
+      ? genres.find((g) => String(g.id) === filters.genre)?.name
+      : undefined;
 
-  let heading = type === "movie" ? "Explore Movies" : "Explore TV Shows";
-  let subtitle =
-    "Filter by genre, country, release year, language, and rating — every view is shareable by URL.";
+  let heading = type === "movie" ? t.exploreMoviesTitle : t.exploreTvTitle;
+  let subtitle = t.exploreSubtitle;
 
   if (isKDrama) {
-    heading = activeGenreName ? `K-Drama · ${activeGenreName}` : "Trending K-Drama";
-    subtitle = "Popular Korean dramas, romances, thrillers, and trending series from South Korea.";
+    heading = activeGenreName ? `${t.kDramaBadge} · ${activeGenreName}` : t.homeTrendingKDramaTitle;
+    subtitle = t.kDramaSubtitle;
   } else if (isTvShowsFilter) {
-    heading = "TV Shows";
-    subtitle = "Reality, talk, news, variety, and non-scripted television shows.";
+    heading = t.navTv;
+    subtitle = t.tvShowsSubtitle;
   } else if (is2026PlusMovies) {
-    heading = activeGenreName ? `2026+ ${activeGenreName} Movies` : "2026+ Movies";
-    subtitle = "Discover films released from 2026 onwards, sorted and filtered to your taste.";
+    heading = activeGenreName ? `${activeGenreName} · ${t.movies2026Title}` : t.movies2026Title;
+    subtitle = t.movies2026Subtitle;
   } else if (activeGenreName) {
-    heading = `${activeGenreName} ${type === "movie" ? "Movies" : "TV Shows"}`;
+    heading = `${activeGenreName} · ${type === "movie" ? t.navMovies : t.navTv}`;
   } else if (filters.originCountry) {
-    heading = `${getCountryName(filters.originCountry)} ${type === "movie" ? "Movies" : "TV Shows"}`;
+    heading = `${getCountryName(filters.originCountry)} · ${type === "movie" ? t.navMovies : t.navTv}`;
   }
 
   const displayResults = isKDrama
@@ -99,6 +115,7 @@ export async function BrowseCatalogPage({
 
   const baseFilterKey = JSON.stringify({
     type,
+    tmdbLanguage,
     genre: filters.genre ?? "",
     year: filters.year ?? "",
     language: filters.language ?? "",
@@ -134,8 +151,8 @@ export async function BrowseCatalogPage({
 
       {displayResults.length === 0 ? (
         <EmptyState
-          title="No matching titles"
-          description="Try clearing one or more filters to broaden your discovery results."
+          title={t.noMatchingTitlesTitle}
+          description={t.noMatchingTitlesDesc}
         />
       ) : (
         <InfiniteCatalogGrid

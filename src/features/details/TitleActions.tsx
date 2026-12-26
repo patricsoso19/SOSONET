@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { CheckCircle2, Clock, Download, PlayCircle } from "lucide-react";
 import { useI18n } from "@/features/i18n/I18nContext";
 import { isSafeExternalUrl } from "@/lib/security";
@@ -18,6 +18,26 @@ export function TitleActions({
 }) {
   const { t } = useI18n();
   const [downloadNotice, setDownloadNotice] = useState(false);
+  const [highlighted, setHighlighted] = useState(false);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("intent") === "download" || window.location.hash === "#watch-download") {
+      const startTimer = window.setTimeout(() => {
+        const el = document.getElementById("watch-download");
+        if (el) {
+          el.scrollIntoView({ behavior: "smooth", block: "center" });
+          el.focus({ preventScroll: true });
+        }
+        setHighlighted(true);
+      }, 60);
+      const endTimer = window.setTimeout(() => setHighlighted(false), 3600);
+      return () => {
+        window.clearTimeout(startTimer);
+        window.clearTimeout(endTimer);
+      };
+    }
+  }, []);
 
   const safeWatch = watchNowUrl && isSafeExternalUrl(watchNowUrl) ? watchNowUrl : null;
   const safeDownload = downloadUrl && isSafeExternalUrl(downloadUrl) ? downloadUrl : null;
@@ -25,8 +45,12 @@ export function TitleActions({
 
   return (
     <section
+      id="watch-download"
+      tabIndex={-1}
       aria-label={`Watch and download ${title}`}
-      className="rounded-2xl border border-border bg-surface p-5 sm:p-6"
+      className={`scroll-mt-24 rounded-2xl border bg-surface p-5 transition-shadow sm:p-6 ${
+        highlighted ? "border-accent ring-2 ring-accent/40" : "border-border"
+      }`}
     >
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="space-y-1">

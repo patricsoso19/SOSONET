@@ -18,13 +18,14 @@ import {
   TV_SHOW_GENRE_PARAM,
   type HomepageSections,
 } from "@/lib/homepage-catalog";
+import { getServerI18n } from "@/lib/i18n/server";
 import {
   getMediaProvider,
   type MediaSummary,
   type PaginatedResult,
 } from "@/lib/media-provider";
 
-export const revalidate = 1800;
+export const dynamic = "force-dynamic";
 
 const MAX_HERO_SLIDES = 15;
 const MAX_THEATRICAL_AVAILABILITY_CHECKS = 10;
@@ -52,7 +53,7 @@ interface HomeFeedsSuccess {
 
 type HomeFeedsResult = HomeFeedsSuccess | { ok: false; message: string };
 
-async function loadHomeFeeds(): Promise<HomeFeedsResult> {
+async function loadHomeFeeds(tmdbLanguage: string): Promise<HomeFeedsResult> {
   const provider = getMediaProvider();
   const todayIso = getDateIso(0);
   const tomorrowIso = getDateIso(1);
@@ -80,13 +81,14 @@ async function loadHomeFeeds(): Promise<HomeFeedsResult> {
     tvShowsTopRatedRes,
   ] = await Promise.allSettled([
     listPublishedManagedTitles(),
-    provider.getNowPlayingMovies(1),
+    provider.getNowPlayingMovies(1, undefined, tmdbLanguage),
     provider.discover({
       type: "movie",
       releaseDateGte: tomorrowIso,
       releaseDateLte: comingSoonMaxIso,
       sortBy: "popularity.desc",
       page: 1,
+      uiLanguage: tmdbLanguage,
     }),
     provider.discover({
       type: "movie",
@@ -94,6 +96,7 @@ async function loadHomeFeeds(): Promise<HomeFeedsResult> {
       releaseDateLte: comingSoonMaxIso,
       sortBy: "popularity.desc",
       page: 2,
+      uiLanguage: tmdbLanguage,
     }),
     provider.discover({
       type: "tv",
@@ -101,8 +104,9 @@ async function loadHomeFeeds(): Promise<HomeFeedsResult> {
       releaseDateLte: comingSoonMaxIso,
       sortBy: "popularity.desc",
       page: 1,
+      uiLanguage: tmdbLanguage,
     }),
-    provider.getTrending("movie", "week"),
+    provider.getTrending("movie", "week", 1, tmdbLanguage),
     provider.discover({
       type: "movie",
       releaseDateGte: MIN_HOMEPAGE_MOVIE_DATE,
@@ -110,6 +114,7 @@ async function loadHomeFeeds(): Promise<HomeFeedsResult> {
       sortBy: "vote_average.desc",
       voteCountGte: 30,
       page: 1,
+      uiLanguage: tmdbLanguage,
     }),
     provider.discover({
       type: "movie",
@@ -117,6 +122,7 @@ async function loadHomeFeeds(): Promise<HomeFeedsResult> {
       releaseDateLte: todayIso,
       sortBy: "popularity.desc",
       page: 1,
+      uiLanguage: tmdbLanguage,
     }),
     provider.discover({
       type: "movie",
@@ -124,8 +130,9 @@ async function loadHomeFeeds(): Promise<HomeFeedsResult> {
       releaseDateLte: todayIso,
       sortBy: "popularity.desc",
       page: 2,
+      uiLanguage: tmdbLanguage,
     }),
-    provider.getTrending("tv", "week"),
+    provider.getTrending("tv", "week", 1, tmdbLanguage),
     provider.discover({
       type: "tv",
       releaseDateGte: MIN_HOMEPAGE_MOVIE_DATE,
@@ -133,6 +140,7 @@ async function loadHomeFeeds(): Promise<HomeFeedsResult> {
       sortBy: "vote_average.desc",
       voteCountGte: 20,
       page: 1,
+      uiLanguage: tmdbLanguage,
     }),
     provider.discover({
       type: "tv",
@@ -140,6 +148,7 @@ async function loadHomeFeeds(): Promise<HomeFeedsResult> {
       releaseDateLte: todayIso,
       sortBy: "popularity.desc",
       page: 1,
+      uiLanguage: tmdbLanguage,
     }),
     provider.discover({
       type: "tv",
@@ -147,6 +156,7 @@ async function loadHomeFeeds(): Promise<HomeFeedsResult> {
       releaseDateLte: todayIso,
       sortBy: "popularity.desc",
       page: 2,
+      uiLanguage: tmdbLanguage,
     }),
     provider.discover({
       type: "tv",
@@ -155,6 +165,7 @@ async function loadHomeFeeds(): Promise<HomeFeedsResult> {
       releaseDateLte: todayIso,
       sortBy: "popularity.desc",
       page: 1,
+      uiLanguage: tmdbLanguage,
     }),
     provider.discover({
       type: "tv",
@@ -163,6 +174,7 @@ async function loadHomeFeeds(): Promise<HomeFeedsResult> {
       releaseDateLte: todayIso,
       sortBy: "popularity.desc",
       page: 2,
+      uiLanguage: tmdbLanguage,
     }),
     provider.discover({
       type: "tv",
@@ -172,6 +184,7 @@ async function loadHomeFeeds(): Promise<HomeFeedsResult> {
       sortBy: "vote_average.desc",
       voteCountGte: 10,
       page: 1,
+      uiLanguage: tmdbLanguage,
     }),
     provider.discover({
       type: "tv",
@@ -180,6 +193,7 @@ async function loadHomeFeeds(): Promise<HomeFeedsResult> {
       releaseDateLte: todayIso,
       sortBy: "popularity.desc",
       page: 1,
+      uiLanguage: tmdbLanguage,
     }),
     provider.discover({
       type: "tv",
@@ -188,6 +202,7 @@ async function loadHomeFeeds(): Promise<HomeFeedsResult> {
       releaseDateLte: todayIso,
       sortBy: "popularity.desc",
       page: 2,
+      uiLanguage: tmdbLanguage,
     }),
     provider.discover({
       type: "tv",
@@ -197,6 +212,7 @@ async function loadHomeFeeds(): Promise<HomeFeedsResult> {
       sortBy: "vote_average.desc",
       voteCountGte: 5,
       page: 1,
+      uiLanguage: tmdbLanguage,
     }),
   ]);
 
@@ -412,6 +428,7 @@ async function loadHomeFeeds(): Promise<HomeFeedsResult> {
 }
 
 export default async function HomePage() {
+  const { t, tmdbLanguage } = await getServerI18n();
   const provider = getMediaProvider();
 
   if (!provider.isConfigured()) {
@@ -422,56 +439,56 @@ export default async function HomePage() {
     );
   }
 
-  const feeds = await loadHomeFeeds();
+  const feeds = await loadHomeFeeds(tmdbLanguage);
 
   if (!feeds.ok) {
     return (
       <div className="py-10">
-        <EmptyState title="Discovery feed unavailable" description={feeds.message} />
+        <EmptyState title={t.homeUnavailableTitle} description={t.homeUnavailableDesc} />
       </div>
     );
   }
 
   return (
-    <div className="space-y-10 sm:space-y-12 2xl:space-y-14">
+    <div className="space-y-9 sm:space-y-12 2xl:space-y-14">
       {feeds.heroSlides.length > 0 ? <HeroBanner slides={feeds.heroSlides} /> : null}
 
       <MediaCarousel
         indexLabel="01"
-        title="Coming Soon"
-        subtitle="Upcoming releases within the next 60 days and theatrical titles awaiting digital release"
+        title={t.homeComingSoonTitle}
+        subtitle={t.homeComingSoonSubtitle}
         items={feeds.sections.comingSoon}
         seeAllHref={`/movies?releaseDateGte=${feeds.tomorrowIso}&releaseDateLte=${feeds.comingSoonMaxIso}&sortBy=popularity.desc`}
       />
 
       <MediaCarousel
         indexLabel="02"
-        title="Trending Movies"
-        subtitle="Top-curated single films from 2026 onward, ranked by rating, popularity, and artwork"
+        title={t.homeTrendingMoviesTitle}
+        subtitle={t.homeTrendingMoviesSubtitle}
         items={feeds.sections.trendingMovies}
         seeAllHref={`/movies?releaseDateGte=${MIN_HOMEPAGE_MOVIE_DATE}&releaseDateLte=${feeds.todayIso}&sortBy=popularity.desc`}
       />
 
       <MediaCarousel
         indexLabel="03"
-        title="Trending Series"
-        subtitle="Top-curated scripted TV series released from 2026 onward"
+        title={t.homeTrendingSeriesTitle}
+        subtitle={t.homeTrendingSeriesSubtitle}
         items={feeds.sections.trendingSeries}
         seeAllHref={`/tv?releaseDateGte=${MIN_HOMEPAGE_MOVIE_DATE}&releaseDateLte=${feeds.todayIso}&sortBy=popularity.desc`}
       />
 
       <MediaCarousel
         indexLabel="04"
-        title="Trending K-Drama"
-        subtitle="Top-curated Korean dramas released from 2026 onward"
+        title={t.homeTrendingKDramaTitle}
+        subtitle={t.homeTrendingKDramaSubtitle}
         items={feeds.sections.trendingKDrama}
         seeAllHref={`/tv?originCountry=KR&releaseDateGte=${MIN_HOMEPAGE_MOVIE_DATE}&releaseDateLte=${feeds.todayIso}&sortBy=popularity.desc`}
       />
 
       <MediaCarousel
         indexLabel="05"
-        title="Trending TV Shows"
-        subtitle="Top-curated reality, talk, news, and variety shows from 2026 onward"
+        title={t.homeTrendingTvShowsTitle}
+        subtitle={t.homeTrendingTvShowsSubtitle}
         items={feeds.sections.trendingTvShows}
         seeAllHref={`/tv?genre=${encodeURIComponent(TV_SHOW_GENRE_PARAM)}&releaseDateGte=${MIN_HOMEPAGE_MOVIE_DATE}&releaseDateLte=${feeds.todayIso}&sortBy=popularity.desc`}
       />

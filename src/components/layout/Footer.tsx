@@ -9,8 +9,8 @@ export function Footer() {
   const { t } = useI18n();
 
   return (
-    <footer className="mt-16 border-t border-border bg-surface/50 pb-20 md:pb-0">
-      <div className="mx-auto max-w-[1600px] px-4 py-10 sm:px-6 lg:px-8 2xl:max-w-[1920px] 2xl:px-10">
+    <footer className="mt-12 border-t border-border bg-surface/60 safe-pb-nav md:mt-16">
+      <div className="mx-auto max-w-[1600px] px-4 py-10 sm:px-6 lg:px-8 2xl:max-w-[2048px] 2xl:px-10">
         <div className="flex flex-col justify-between gap-8 md:flex-row md:items-start">
           <div className="max-w-sm space-y-3">
             <Link href="/" className="inline-flex items-center gap-2.5">
@@ -32,7 +32,7 @@ export function Footer() {
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-10 text-sm sm:grid-cols-3">
+          <div className="grid grid-cols-2 gap-8 text-sm sm:grid-cols-3 sm:gap-10">
             <div className="space-y-2.5">
               <h3 className="font-semibold text-text">{t.footerExplore}</h3>
               <ul className="space-y-2 text-xs text-text-muted">
@@ -40,7 +40,7 @@ export function Footer() {
                 <li><Link href="/reels" className="hover:text-accent">{t.reelsTitle}</Link></li>
                 <li><Link href="/movies" className="hover:text-text">{t.navMovies}</Link></li>
                 <li><Link href="/tv" className="hover:text-text">{t.navTv}</Link></li>
-                <li><Link href="/tv?originCountry=KR" className="hover:text-text">K-Drama</Link></li>
+                <li><Link href="/tv?originCountry=KR" className="hover:text-text">{t.kDramaBadge}</Link></li>
                 <li><Link href="/search" className="hover:text-text">{t.footerSearch}</Link></li>
               </ul>
             </div>
@@ -74,7 +74,7 @@ export function Footer() {
           </div>
         </div>
 
-        <div className="mt-10 flex flex-col items-start justify-between gap-3 border-t border-border pt-6 text-xs text-text-muted sm:flex-row sm:items-center">
+        <div className="mt-10 flex flex-col items-start justify-between gap-3 border-t border-border pt-6 text-xs text-text-muted sm:flex-row sm:items-center md:pe-16">
           <p>{t.footerTmdbNote}</p>
           <p>© {new Date().getFullYear()} SosoNet</p>
         </div>
