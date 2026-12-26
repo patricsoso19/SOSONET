@@ -165,6 +165,20 @@ describe("Reels duplicate detection", () => {
     );
   });
 
+  it("canonicalizes TikTok, Instagram, and Facebook share/embed URLs", () => {
+    expect(normalizeMediaUrl("https://www.tiktok.com/@creator/video/7345678901234567890")).toBe(
+      normalizeMediaUrl("https://www.tiktok.com/player/v1/7345678901234567890"),
+    );
+    expect(normalizeMediaUrl("https://www.instagram.com/reel/AbC123xyz/")).toBe(
+      normalizeMediaUrl("https://www.instagram.com/reel/AbC123xyz/embed/"),
+    );
+    expect(normalizeMediaUrl("https://www.facebook.com/sosonet/videos/123456789/")).toBe(
+      normalizeMediaUrl(
+        "https://www.facebook.com/plugins/video.php?href=https%3A%2F%2Fwww.facebook.com%2Fsosonet%2Fvideos%2F123456789%2F",
+      ),
+    );
+  });
+
   it("detects source ID, URL fingerprint, perceptual hash, and caption similarity duplicates", () => {
     expect(
       checkDuplicateReel(
