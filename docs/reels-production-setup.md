@@ -14,7 +14,7 @@ Add these environment variables to the Netlify production site (Site configurati
 - `SUPABASE_URL`: Supabase project URL.
 - `SUPABASE_SERVICE_ROLE_KEY`: Supabase service-role key. Never use a `NEXT_PUBLIC_` prefix.
 
-The Reels video catalog will use Supabase PostgREST. Without both values, the app intentionally falls back to local JSON, which is not durable on Netlify serverless functions.
+The Reels video catalog, discovery-job history, and likes/saves/comments documents use Supabase PostgREST. Without both values, the app intentionally falls back to local JSON, which is not durable on Netlify serverless functions.
 
 ## 2. Enable official YouTube discovery
 
