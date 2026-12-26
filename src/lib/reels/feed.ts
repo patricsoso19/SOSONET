@@ -36,6 +36,7 @@ function shuffleReels<T>(items: T[]): T[] {
 export async function getReelsFeed(
   genre: ReelGenreSlug,
   userId: string | null,
+  excludeIds: ReadonlySet<string> = new Set(),
 ): Promise<ReelItem[]> {
   const [videos, engagement, stats, seenIds] = await Promise.all([
     listPublishedShortVideos(),
