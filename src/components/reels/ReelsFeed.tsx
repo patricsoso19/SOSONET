@@ -144,7 +144,7 @@ export function ReelsFeed({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [storageStatus, setStorageStatus] = useState<ReelStorageDiagnostics>(initialStorageStatus);
-  const [hasMore, setHasMore] = useState(initialReels.length === 60);
+  const [hasMore, setHasMore] = useState(initialReels.length === 100);
   const [loadingMore, setLoadingMore] = useState(false);
   const [pausedReelIds, setPausedReelIds] = useState<Set<string>>(() => new Set());
   const [activeIndex, setActiveIndex] = useState(0);
@@ -366,7 +366,7 @@ export function ReelsFeed({
       }
 
       const url = nextGenre === "all" ? "/reels" : `/reels?genre=${encodeURIComponent(nextGenre)}`;
-      router.replace(url, { scroll: false });
+      router.push(url, { scroll: false });
 
       try {
         const res = await fetch(`/api/reels?genre=${encodeURIComponent(nextGenre)}`, {
@@ -890,6 +890,11 @@ export function ReelsFeed({
                     {reel.caption ? (
                       <p className="mt-1 line-clamp-2 text-xs leading-5 text-white/85">{reel.caption}</p>
                     ) : null}
+                    {linked ? (
+                      <p className="mt-1 text-[11px] font-semibold text-white/90">
+                        {linked.title}{linked.year ? ` · ${linked.year}` : ""}{linked.rating > 0 ? ` · ★ ${linked.rating.toFixed(1)}` : ""}
+                      </p>
+                    ) : null}
                     <p className="mt-1 text-[10px] uppercase tracking-wide text-white/65">
                       {reel.genreSlugs.slice(0, 3).join(" · ")}
                     </p>
@@ -897,7 +902,7 @@ export function ReelsFeed({
 
                   {/* Minimal bottom Watch Now action (only when verified movie page exists) */}
                   {watchHref ? (
-                    <div className="absolute bottom-4 left-4 right-16 z-20 flex items-center">
+                    <div className="absolute bottom-4 left-4 right-16 z-20 flex flex-wrap items-center gap-2">
                       <Link
                         href={watchHref}
                         onClick={() => trackReelEvent(reel.id, "watch_now_click")}
@@ -905,6 +910,14 @@ export function ReelsFeed({
                       >
                         <ExternalLink className="h-3.5 w-3.5" />
                         {t.watchNow}
+                      </Link>
+                      <Link
+                        href={watchHref}
+                        onClick={() => trackReelEvent(reel.id, "download_click")}
+                        className="inline-flex h-9 items-center gap-1.5 rounded-full border border-white/35 bg-black/65 px-4 text-xs font-bold uppercase tracking-wide text-white shadow-lg backdrop-blur-md hover:bg-black/85"
+                      >
+                        <Download className="h-3.5 w-3.5" />
+                        Download
                       </Link>
                     </div>
                   ) : null}
