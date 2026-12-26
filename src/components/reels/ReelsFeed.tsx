@@ -5,10 +5,13 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   Bookmark,
+  Download,
   ExternalLink,
   Heart,
   Loader2,
   MessageCircle,
+  Pause,
+  Play,
   Share2,
   Video,
   Volume2,
@@ -24,6 +27,7 @@ import {
   REEL_GENRES,
   type ReelGenreSlug,
   type ReelItem,
+  type ReelStorageDiagnostics,
 } from "@/lib/reels/types";
 import { cn } from "@/lib/utils";
 import { ReelCommentsDrawer } from "./ReelCommentsDrawer";
@@ -122,9 +126,11 @@ function isPlayableReel(reel: ReelItem): boolean {
 export function ReelsFeed({
   initialGenre,
   initialReels,
+  initialStorageStatus,
 }: {
   initialGenre: ReelGenreSlug;
   initialReels: ReelItem[];
+  initialStorageStatus: ReelStorageDiagnostics;
 }) {
   const router = useRouter();
   const { authenticated } = useAuth();
@@ -137,6 +143,10 @@ export function ReelsFeed({
   const [brokenIds, setBrokenIds] = useState<Set<string>>(() => new Set());
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [storageStatus, setStorageStatus] = useState<ReelStorageDiagnostics>(initialStorageStatus);
+  const [hasMore, setHasMore] = useState(initialReels.length === 100);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [pausedReelIds, setPausedReelIds] = useState<Set<string>>(() => new Set());
   const [activeIndex, setActiveIndex] = useState(0);
   const [muted, setMuted] = useState(true);
   const [heartBurstId, setHeartBurstId] = useState<string | null>(null);
@@ -151,6 +161,7 @@ export function ReelsFeed({
   const reportedErrorsRef = useRef<Set<string>>(new Set());
   const lastTapRef = useRef<{ reelId: string; ts: number }>({ reelId: "", ts: 0 });
   const abortRef = useRef<AbortController | null>(null);
+  const loadingMoreRef = useRef(false);
 
   const trackReelEvent = useCallback(
     (reelId: string, event: "view" | "watch_now_click" | "download_click" | "playback_error") => {
@@ -285,6 +296,7 @@ export function ReelsFeed({
   // Auto-play active video (HTML5 <video> & YouTube iframe), pause all inactive videos
   useEffect(() => {
     const activeReel = reels[safeActiveIndex];
+    const activePaused = activeReel ? pausedReelIds.has(activeReel.id) : false;
     if (activeReel && !reportedViewsRef.current.has(activeReel.id)) {
       reportedViewsRef.current.add(activeReel.id);
       trackReelEvent(activeReel.id, "view");
@@ -293,7 +305,8 @@ export function ReelsFeed({
     for (const [idx, video] of videoRefs.current.entries()) {
       if (idx === safeActiveIndex) {
         video.muted = muted;
-        void video.play().catch(() => {});
+        if (activePaused) video.pause();
+        else void video.play().catch(() => {});
       } else {
         video.pause();
       }
@@ -303,14 +316,14 @@ export function ReelsFeed({
       if (reel.sourceType !== "youtube_shorts") return;
       const iframe = iframeRefs.current.get(reel.id);
       if (!iframe) return;
-      if (idx === safeActiveIndex) {
+      if (idx === safeActiveIndex && !pausedReelIds.has(reel.id)) {
         sendYouTubeCommand(iframe, muted ? "mute" : "unMute");
         sendYouTubeCommand(iframe, "playVideo");
       } else {
         sendYouTubeCommand(iframe, "pauseVideo");
       }
     });
-  }, [safeActiveIndex, muted, reels, trackReelEvent]);
+  }, [safeActiveIndex, muted, reels, trackReelEvent, pausedReelIds]);
 
   // Desktop ArrowUp / ArrowDown navigation between movie clips
   const handleFeedKeyDown = useCallback(
@@ -340,6 +353,8 @@ export function ReelsFeed({
       setCommentsTarget(null);
       setActiveIndex(0);
       setReels([]);
+      setHasMore(false);
+      setPausedReelIds(new Set());
       setError(null);
       setLoading(true);
       itemRefs.current.clear();
@@ -351,7 +366,7 @@ export function ReelsFeed({
       }
 
       const url = nextGenre === "all" ? "/reels" : `/reels?genre=${encodeURIComponent(nextGenre)}`;
-      router.replace(url, { scroll: false });
+      router.push(url, { scroll: false });
 
       try {
         const res = await fetch(`/api/reels?genre=${encodeURIComponent(nextGenre)}`, {
@@ -359,7 +374,7 @@ export function ReelsFeed({
           signal: controller.signal,
         });
         const data = (await res.json().catch(() => null)) as
-          | { reels?: ReelItem[]; error?: string }
+          | { reels?: ReelItem[]; error?: string; storageStatus?: ReelStorageDiagnostics; hasMore?: boolean }
           | null;
 
         if (controller.signal.aborted) return;
@@ -369,6 +384,9 @@ export function ReelsFeed({
           setReels([]);
           return;
         }
+
+        if (data?.storageStatus) setStorageStatus(data.storageStatus);
+        setHasMore(Boolean(data?.hasMore));
 
         const filtered = filterReelsByGenre(
           Array.isArray(data?.reels) ? data.reels : [],
@@ -389,6 +407,45 @@ export function ReelsFeed({
     },
     [router],
   );
+
+  const loadMore = useCallback(async () => {
+    if (!hasMore || loadingMoreRef.current || loading || error) return;
+    loadingMoreRef.current = true;
+    setLoadingMore(true);
+    try {
+      const exclude = rawReels.map((reel) => reel.id).join(",");
+      const res = await fetch(
+        `/api/reels?genre=${encodeURIComponent(selectedGenre)}&exclude=${encodeURIComponent(exclude)}`,
+        { cache: "no-store" },
+      );
+      const data = (await res.json().catch(() => null)) as
+        | { reels?: ReelItem[]; hasMore?: boolean }
+        | null;
+      if (!res.ok) throw new Error("Unable to load more Reels.");
+      const next = Array.isArray(data?.reels) ? data.reels.filter(isPlayableReel) : [];
+      const existing = new Set(rawReels.map((reel) => reel.id));
+      const fresh = next.filter((reel) => !existing.has(reel.id));
+      setReels((current) => [...current, ...fresh]);
+      setHasMore(Boolean(data?.hasMore) && fresh.length > 0);
+    } catch {
+      showToast("Could not load more Reels. Please try again.");
+    } finally {
+      loadingMoreRef.current = false;
+      setLoadingMore(false);
+    }
+  }, [error, hasMore, loading, rawReels, selectedGenre, showToast]);
+
+  useEffect(() => {
+    const container = feedRef.current;
+    if (!container) return;
+    const onScroll = () => {
+      if (container.scrollTop + container.clientHeight >= container.scrollHeight - container.clientHeight) {
+        void loadMore();
+      }
+    };
+    container.addEventListener("scroll", onScroll, { passive: true });
+    return () => container.removeEventListener("scroll", onScroll);
+  }, [loadMore]);
 
   const handleToggleLike = useCallback(
     async (reel: ReelItem, forceLike = false) => {
@@ -598,6 +655,18 @@ export function ReelsFeed({
         >
           <Video className="h-10 w-10 text-accent/80" aria-hidden="true" />
           <p className="font-display text-lg font-bold">{t.reelsEmptyTitle}</p>
+          <p className="max-w-md text-xs leading-6 text-white/65">{storageStatus.message}</p>
+          <a
+            href="/api/reels/health"
+            target="_blank"
+            rel="noreferrer"
+            className="mt-1 rounded-full border border-white/25 px-4 py-2 text-[11px] font-semibold text-white/85 transition hover:bg-white/10"
+          >
+            Run Reels Health Check
+          </a>
+          {storageStatus.state === "missing" || storageStatus.state === "invalid" || storageStatus.state === "unreadable" ? (
+            <p className="text-[11px] text-white/45">Storage status: {storageStatus.state} · {storageStatus.fileName}</p>
+          ) : null}
           {selectedGenre !== "all" ? (
             <button
               type="button"
@@ -783,6 +852,34 @@ export function ReelsFeed({
                       </span>
                     </button>
 
+                    {hasDirectVideo || isYouTube ? (
+                      <button
+                        type="button"
+                        onClick={() => setPausedReelIds((current) => {
+                          const next = new Set(current);
+                          if (next.has(reel.id)) next.delete(reel.id);
+                          else next.add(reel.id);
+                          return next;
+                        })}
+                        aria-label={pausedReelIds.has(reel.id) ? "Play video" : "Pause video"}
+                        className="flex h-10 w-10 items-center justify-center rounded-full bg-black/50 text-white backdrop-blur-md hover:bg-black/75 cursor-pointer"
+                      >
+                        {pausedReelIds.has(reel.id) ? <Play className="h-4 w-4" /> : <Pause className="h-4 w-4" />}
+                      </button>
+                    ) : null}
+
+                    {hasDirectVideo && reel.rightsStatus === "authorized_host" ? (
+                      <a
+                        href={reel.videoUrl!}
+                        download
+                        onClick={() => trackReelEvent(reel.id, "download_click")}
+                        aria-label="Download authorized video"
+                        className="flex h-10 w-10 items-center justify-center rounded-full bg-black/50 text-white backdrop-blur-md hover:bg-black/75"
+                      >
+                        <Download className="h-4 w-4" />
+                      </a>
+                    ) : null}
+
                     <button
                       type="button"
                       onClick={() => setMuted((m) => !m)}
@@ -793,9 +890,27 @@ export function ReelsFeed({
                     </button>
                   </div>
 
+                  <div className="pointer-events-none absolute bottom-16 left-4 right-20 z-20 text-left text-white drop-shadow-lg">
+                    <p className="line-clamp-2 text-sm font-bold">{reel.title}</p>
+                    <p className="mt-0.5 text-[11px] font-semibold text-white/80">
+                      {reel.creatorName}{reel.creatorHandle ? ` · @${reel.creatorHandle}` : ""}
+                    </p>
+                    {reel.caption ? (
+                      <p className="mt-1 line-clamp-2 text-xs leading-5 text-white/85">{reel.caption}</p>
+                    ) : null}
+                    {linked ? (
+                      <p className="mt-1 text-[11px] font-semibold text-white/90">
+                        {linked.title}{linked.year ? ` · ${linked.year}` : ""}{linked.rating > 0 ? ` · ★ ${linked.rating.toFixed(1)}` : ""}
+                      </p>
+                    ) : null}
+                    <p className="mt-1 text-[10px] uppercase tracking-wide text-white/65">
+                      {reel.genreSlugs.slice(0, 3).join(" · ")}
+                    </p>
+                  </div>
+
                   {/* Minimal bottom Watch Now action (only when verified movie page exists) */}
                   {watchHref ? (
-                    <div className="absolute bottom-4 left-4 right-16 z-20 flex items-center">
+                    <div className="absolute bottom-4 left-4 right-16 z-20 flex flex-wrap items-center gap-2">
                       <Link
                         href={watchHref}
                         onClick={() => trackReelEvent(reel.id, "watch_now_click")}
@@ -804,12 +919,25 @@ export function ReelsFeed({
                         <ExternalLink className="h-3.5 w-3.5" />
                         {t.watchNow}
                       </Link>
+                      <Link
+                        href={watchHref}
+                        onClick={() => trackReelEvent(reel.id, "download_click")}
+                        className="inline-flex h-9 items-center gap-1.5 rounded-full border border-white/35 bg-black/65 px-4 text-xs font-bold uppercase tracking-wide text-white shadow-lg backdrop-blur-md hover:bg-black/85"
+                      >
+                        <Download className="h-3.5 w-3.5" />
+                        Download
+                      </Link>
                     </div>
                   ) : null}
                 </div>
               </article>
             );
           })}
+          {loadingMore ? (
+            <div className="flex h-16 w-full items-center justify-center text-xs text-white/60" role="status">
+              <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" /> Loading more Reels…
+            </div>
+          ) : null}
         </div>
       )}
 

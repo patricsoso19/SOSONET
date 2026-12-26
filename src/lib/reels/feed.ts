@@ -1,10 +1,6 @@
 import "server-only";
 import { getReelStatsMap, getSeenReelIds, rankReelsForViewer } from "./discovery/analytics";
-import {
-  extractReleaseYear,
-  getReleaseYearPriority,
-  isLikelyTrailerText,
-} from "./discovery/rights";
+import { extractReleaseYear, isLikelyTrailerText } from "./discovery/rights";
 import { getReelEngagementSnapshot } from "./store";
 import {
   filterReelsByGenre,
@@ -16,17 +12,31 @@ import {
 } from "./types";
 import { listPublishedShortVideos } from "./videos-store";
 
-const MAX_REELS_PER_FEED = 30;
+const MAX_REELS_PER_FEED = 100;
+
+/** Fisher–Yates shuffle: the feed order is freshly randomized on each request. */
+function shuffleReels<T>(items: T[]): T[] {
+  const shuffled = [...items];
+  for (let i = shuffled.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [shuffled[i], shuffled[j]] = [shuffled[j]!, shuffled[i]!];
+  }
+  return shuffled;
+}
 
 /**
- * Loads ONLY authorized, verified, playable movie scene video clips.
- * - NEVER returns trailers, teasers, static images, posters, or broken playback entries.
- * - Prioritizes 2024–2026 clips first, then 2022–2023, then interleaves genres evenly.
- * - Places unseen clips ahead of already-seen clips for each viewer.
+ * Loads published, playable short-form movie-scene clips.
+ * - Excludes trailers, teasers, static images, and failed playback entries.
+ * - Keeps unseen clips ahead of previously seen clips, but randomizes within both groups.
+ * - Mixes genres for the ALL feed and returns a larger discovery batch.
+ *
+ * Social-platform embeds remain official embeds. Only clips supplied as authorized
+ * direct video files can be presented as native SosoNet video without platform UI.
  */
 export async function getReelsFeed(
   genre: ReelGenreSlug,
   userId: string | null,
+  excludeIds: ReadonlySet<string> = new Set(),
 ): Promise<ReelItem[]> {
   const [videos, engagement, stats, seenIds] = await Promise.all([
     listPublishedShortVideos(),
@@ -44,9 +54,7 @@ export async function getReelsFeed(
     return isAllowedSocialEmbedUrl(video.embedUrl);
   });
 
-  if (playable.length === 0) {
-    return [];
-  }
+  if (playable.length === 0) return [];
 
   const hydrated: ReelItem[] = playable.map((video) => {
     const st = stats[video.id];
@@ -66,20 +74,17 @@ export async function getReelsFeed(
     };
   });
 
-  const filtered = filterReelsByGenre(hydrated, genre);
-  const rotated = rankReelsForViewer(filtered, seenIds);
+  const filtered = filterReelsByGenre(hydrated, genre).filter((reel) => !excludeIds.has(reel.id));
+  const ranked = rankReelsForViewer(filtered, seenIds);
 
-  // Prioritize 2024–2026 (tier 0) before 2022–2023 (tier 1) before others
-  const byRecency = [...rotated].sort((a, b) => {
-    const aSeen = seenIds.has(a.id) ? 1 : 0;
-    const bSeen = seenIds.has(b.id) ? 1 : 0;
-    if (aSeen !== bSeen) return aSeen - bSeen;
-    const aTier = getReleaseYearPriority(a.releaseYear);
-    const bTier = getReleaseYearPriority(b.releaseYear);
-    if (aTier !== bTier) return aTier - bTier;
-    return (b.releaseYear ?? 0) - (a.releaseYear ?? 0);
-  });
+  // Preserve the useful unseen-first rule without exposing a predictable next-reel sequence.
+  const unseen = shuffleReels(ranked.filter((reel) => !seenIds.has(reel.id)));
+  const seen = shuffleReels(ranked.filter((reel) => seenIds.has(reel.id)));
+  const randomized = [...unseen, ...seen];
 
-  const ordered = genre === "all" ? interleaveMixedReels(byRecency) : byRecency;
+  // Interleave randomly ordered genre queues so ALL remains varied without a fixed rotation.
+  const ordered =
+    genre === "all" ? interleaveMixedReels(randomized) : randomized;
+
   return ordered.slice(0, MAX_REELS_PER_FEED);
 }

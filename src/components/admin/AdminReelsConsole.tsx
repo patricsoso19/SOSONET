@@ -32,7 +32,7 @@ import type {
   SourcePlatform,
 } from "@/lib/reels/discovery/types";
 import type { ReelsStorageStatus } from "@/lib/reels/storage-adapter";
-import { REEL_GENRES, type ReelGenreTag, type ReelSourceType, type StoredShortVideo } from "@/lib/reels/types";
+import { REEL_GENRES, type ReelGenreTag, type ReelSourceType, type StoredShortVideo, type ReelStorageDiagnostics } from "@/lib/reels/types";
 import { cn } from "@/lib/utils";
 
 type AdminTab =
@@ -89,6 +89,7 @@ export function AdminReelsConsole({
   const [jobs, setJobs] = useState<DiscoveryJobRecord[]>([]);
   const [integrations, setIntegrations] = useState<IntegrationStatus[]>([]);
   const [storageStatus, setStorageStatus] = useState<ReelsStorageStatus | null>(null);
+  const [contentStatus, setContentStatus] = useState<ReelStorageDiagnostics | null>(null);
   const [summary, setSummary] = useState<ReelsAnalyticsSummary | null>(null);
   const [loadingData, setLoadingData] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -153,10 +154,12 @@ export function AdminReelsConsole({
           videos?: StoredShortVideo[];
           counts?: Record<string, number>;
           storageStatus?: ReelsStorageStatus;
+          contentStatus?: ReelStorageDiagnostics;
         };
         setVideos(Array.isArray(data.videos) ? data.videos : []);
         setCounts(data.counts ?? {});
         if (data.storageStatus) setStorageStatus(data.storageStatus);
+        if (data.contentStatus) setContentStatus(data.contentStatus);
       }
 
       if (discRes.ok) {
@@ -199,11 +202,13 @@ export function AdminReelsConsole({
             videos?: StoredShortVideo[];
             counts?: Record<string, number>;
             storageStatus?: ReelsStorageStatus;
+            contentStatus?: ReelStorageDiagnostics;
           };
           if (!cancelled) {
             setVideos(Array.isArray(data.videos) ? data.videos : []);
             setCounts(data.counts ?? {});
             if (data.storageStatus) setStorageStatus(data.storageStatus);
+            if (data.contentStatus) setContentStatus(data.contentStatus);
           }
         }
         if (discRes.ok) {
@@ -600,6 +605,18 @@ export function AdminReelsConsole({
             <p className="font-bold">Persistence Status: {storageStatus.backend}</p>
             <p className="mt-0.5 opacity-90">{storageStatus.notes}</p>
           </div>
+        </div>
+      ) : null}
+
+      {contentStatus ? (
+        <div className={cn(
+          "rounded-2xl border px-4 py-3 text-xs",
+          contentStatus.state === "ready" && contentStatus.publishedVideos > 0
+            ? "border-emerald-500/25 bg-emerald-500/5 text-emerald-200"
+            : "border-amber-500/30 bg-amber-500/10 text-amber-200",
+        )}>
+          <p className="font-bold">Reels content: {contentStatus.state} · {contentStatus.publishedVideos} published / {contentStatus.totalVideos} total</p>
+          <p className="mt-1 opacity-90">{contentStatus.message}</p>
         </div>
       ) : null}
 
