@@ -68,7 +68,7 @@ Generate a random secret of at least 32 characters and add the same value in bot
 
 Optionally set GitHub Actions variable `SOSONET_SITE_URL` if the production URL differs from `https://sosonet.netlify.app`.
 
-The workflow at `.github/workflows/reels-discovery.yml` runs twice daily (06:23 and 18:23 Tanzania time). Each run:
+The workflow at `.github/workflows/reels-discovery.yml` runs four times daily (03:23, 09:23, 15:23 and 21:23 Tanzania time) in small batches. Each run:
 - queries all configured source adapters once;
 - runs four additional varied YouTube searches;
 - stores new candidates after duplicate checks;
