@@ -32,7 +32,7 @@ You can also use the Add tab to curate a permitted official embed manually. For 
 - **TikTok, Instagram, Facebook:** manual official embeds can be curated where permitted. Automated discovery adapters are not implemented for these platforms in this version; adding credentials alone does not activate automated discovery.
 - **Creator/direct uploads:** require explicit hosting rights and administrator verification before publication.
 
-SosoNet must preserve platform attribution, watermarks, embed controls, and other source restrictions. It must not scrape private content, bypass DRM, or download third-party videos without permission. The Download action is shown only for direct videos explicitly marked `authorized_host`.
+SosoNet must preserve platform attribution, watermarks, embed controls, and other source restrictions. It must not scrape private content, bypass DRM, or download third-party videos without permission. The linked Download action opens the matching SosoNet movie/TV detail page (it does not download the movie). A separate direct-file download control is shown only for videos explicitly marked `authorized_host`.
 
 ## Production persistence warning
 
@@ -42,8 +42,8 @@ Do not assume that records created on one serverless invocation will be availabl
 
 ## Feed behavior
 
-- Up to 60 records are returned per request.
-- The order is randomized while unseen records are prioritized.
+- Up to 100 records are returned per request.
+- The order is randomized while unseen records are prioritized for both signed-in users and anonymous viewers; anonymous viewer identifiers are stored as SHA-256 hashes.
 - Additional batches exclude IDs already loaded by the browser.
 - Genre filters are applied on the server.
 - Failed, trailer-like, unpublished, unreviewed, expired, or unauthorized records are excluded.
