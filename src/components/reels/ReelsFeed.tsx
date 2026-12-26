@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   Bookmark,
+  Download,
   ExternalLink,
   Heart,
   Loader2,
@@ -793,17 +794,33 @@ export function ReelsFeed({
                     </button>
                   </div>
 
-                  {/* Minimal bottom Watch Now action (only when verified movie page exists) */}
-                  {watchHref ? (
-                    <div className="absolute bottom-4 left-4 right-16 z-20 flex items-center">
-                      <Link
-                        href={watchHref}
-                        onClick={() => trackReelEvent(reel.id, "watch_now_click")}
-                        className="inline-flex h-9 items-center gap-1.5 rounded-full bg-accent px-4 text-xs font-bold uppercase tracking-wide text-accent-contrast shadow-lg hover:bg-accent-hover"
-                      >
-                        <ExternalLink className="h-3.5 w-3.5" />
-                        {t.watchNow}
-                      </Link>
+                  {/* Linked movie details and actions — both actions open the exact SosoNet title page */}
+                  {watchHref && linked ? (
+                    <div className="absolute bottom-4 left-4 right-16 z-20 flex flex-col items-start gap-2">
+                      <div className="max-w-full rounded-lg bg-black/65 px-3 py-2 text-white shadow-lg backdrop-blur-md">
+                        <p className="line-clamp-2 text-sm font-bold leading-tight">{linked.title || reel.title}</p>
+                        <p className="mt-0.5 text-[11px] font-medium text-white/75">
+                          {[linked.year, typeof linked.rating === "number" && linked.rating > 0 ? `★ ${linked.rating.toFixed(1)}` : null].filter(Boolean).join(" · ")}
+                        </p>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Link
+                          href={watchHref}
+                          onClick={() => trackReelEvent(reel.id, "watch_now_click")}
+                          className="inline-flex h-9 items-center gap-1.5 rounded-full bg-accent px-4 text-xs font-bold uppercase tracking-wide text-accent-contrast shadow-lg hover:bg-accent-hover"
+                        >
+                          <ExternalLink className="h-3.5 w-3.5" />
+                          {t.watchNow}
+                        </Link>
+                        <Link
+                          href={watchHref}
+                          onClick={() => trackReelEvent(reel.id, "download_click")}
+                          className="inline-flex h-9 items-center gap-1.5 rounded-full border border-white/35 bg-black/65 px-4 text-xs font-bold uppercase tracking-wide text-white shadow-lg backdrop-blur-md hover:bg-black/85"
+                        >
+                          <Download className="h-3.5 w-3.5" />
+                          Download
+                        </Link>
+                      </div>
                     </div>
                   ) : null}
                 </div>
