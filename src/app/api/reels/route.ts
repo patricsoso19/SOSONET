@@ -20,10 +20,17 @@ export async function GET(request: NextRequest) {
   const rawGenre = request.nextUrl.searchParams.get("genre");
   const genre = normalizeReelGenre(rawGenre);
   const user = await getRequestUser(request);
+  const excludedIds = new Set(
+    (request.nextUrl.searchParams.get("exclude") ?? "")
+      .split(",")
+      .map((id) => id.trim())
+      .filter((id) => /^[a-zA-Z0-9_-]{2,80}$/.test(id))
+      .slice(0, 100),
+  );
 
   try {
     const [reels, storageStatus] = await Promise.all([
-      getReelsFeed(genre, user?.id ?? null),
+      getReelsFeed(genre, user?.id ?? null, excludedIds),
       getShortVideoStorageDiagnostics(),
     ]);
     return NextResponse.json(
@@ -31,6 +38,8 @@ export async function GET(request: NextRequest) {
         genre,
         genres: REEL_GENRES.map(({ slug, label }) => ({ slug, label })),
         reels,
+        hasMore: reels.length === 60,
+        storageStatus,
       },
       { headers: { "Cache-Control": "no-store" } },
     );
@@ -41,6 +50,8 @@ export async function GET(request: NextRequest) {
         genre,
         genres: REEL_GENRES.map(({ slug, label }) => ({ slug, label })),
         reels: [],
+        hasMore: false,
+        storageStatus: await getShortVideoStorageDiagnostics(),
       },
       { status: 500 },
     );
