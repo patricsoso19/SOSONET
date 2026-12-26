@@ -598,6 +598,14 @@ export function ReelsFeed({
         >
           <Video className="h-10 w-10 text-accent/80" aria-hidden="true" />
           <p className="font-display text-lg font-bold">{t.reelsEmptyTitle}</p>
+          <a
+            href="/api/reels/health"
+            target="_blank"
+            rel="noreferrer"
+            className="mt-1 rounded-full border border-white/25 px-5 py-2 text-xs font-semibold text-white/85 transition-colors hover:bg-white/10"
+          >
+            Run Reels Health Check
+          </a>
           {selectedGenre !== "all" ? (
             <button
               type="button"
