@@ -1,5 +1,5 @@
 import "server-only";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { ReelItem, StoredShortVideo } from "../types";
@@ -81,12 +81,13 @@ export async function recordReelAnalyticsEvent(input: {
     if (input.event === "view") {
       cur.views += 1;
       if (input.viewerId) {
-        const seen = Array.isArray(db.impressionsByViewer[input.viewerId])
-          ? db.impressionsByViewer[input.viewerId]!
+        const viewerKey = createHash("sha256").update(input.viewerId).digest("hex");
+        const seen = Array.isArray(db.impressionsByViewer[viewerKey])
+          ? db.impressionsByViewer[viewerKey]!
           : [];
         if (!seen.includes(input.reelId)) {
           seen.unshift(input.reelId);
-          db.impressionsByViewer[input.viewerId] = seen.slice(0, 400);
+          db.impressionsByViewer[viewerKey] = seen.slice(0, 400);
         }
       }
     } else if (input.event === "watch_now_click") {
@@ -105,7 +106,8 @@ export async function recordReelAnalyticsEvent(input: {
 export async function getSeenReelIds(viewerId: string | null): Promise<Set<string>> {
   if (!viewerId) return new Set();
   const db = await readAnalytics();
-  const seen = db.impressionsByViewer[viewerId];
+  const viewerKey = createHash("sha256").update(viewerId).digest("hex");
+  const seen = db.impressionsByViewer[viewerKey];
   return Array.isArray(seen) ? new Set(seen) : new Set();
 }
 
