@@ -555,45 +555,56 @@ export async function discoverFromTikTokDisplayApi(input: {
   if (!token) {
     return { candidates: [], quotaUsed: 0, error: "TIKTOK_ACCESS_TOKEN is not configured.", retryable: false };
   }
-  const maxResults = Math.min(Math.max(input.maxResults ?? 12, 1), 20);
+  const pageSize = Math.min(Math.max(input.maxResults ?? 15, 1), 20);
+  const maxPages = 3;
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 12_000);
+  const timeout = setTimeout(() => controller.abort(), 20_000);
+  const items: {
+    id?: string;
+    title?: string;
+    video_description?: string;
+    duration?: number;
+    cover_image_url?: string;
+    share_url?: string;
+    embed_link?: string;
+    create_time?: number;
+  }[] = [];
+  let cursor: number | undefined;
   try {
-    const response = await fetch(
-      "https://open.tiktokapis.com/v2/video/list/?fields=id,title,video_description,duration,cover_image_url,share_url,embed_link,create_time",
-      {
-        method: "POST",
-        signal: controller.signal,
-        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ max_count: maxResults }),
-      },
-    );
-    if (!response.ok) return apiFailure("TikTok Display API", response.status);
-    const payload = (await response.json()) as {
-      error?: { code?: string; message?: string };
-      data?: { videos?: {
-        id?: string;
-        title?: string;
-        video_description?: string;
-        duration?: number;
-        cover_image_url?: string;
-        share_url?: string;
-        embed_link?: string;
-        create_time?: number;
-      }[] };
-    };
-    if (payload.error?.code && payload.error.code !== "ok") {
-      return {
-        candidates: [],
-        quotaUsed: 1,
-        error: `TikTok Display API: ${payload.error.message ?? payload.error.code}. Confirm video.list scope and token validity.`,
-        retryable: false,
+    for (let page = 0; page < maxPages; page += 1) {
+      const response = await fetch(
+        "https://open.tiktokapis.com/v2/video/list/?fields=id,title,video_description,duration,cover_image_url,share_url,embed_link,create_time",
+        {
+          method: "POST",
+          signal: controller.signal,
+          headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+          body: JSON.stringify({ max_count: pageSize, ...(cursor !== undefined ? { cursor } : {}) }),
+        },
+      );
+      if (!response.ok) return apiFailure("TikTok Display API", response.status);
+      const payload = (await response.json()) as {
+        error?: { code?: string; message?: string };
+        data?: { videos?: typeof items; cursor?: number; has_more?: boolean };
       };
+      if (payload.error?.code && payload.error.code !== "ok") {
+        return {
+          candidates: [],
+          quotaUsed: page + 1,
+          error: `TikTok Display API: ${payload.error.message ?? payload.error.code}. Confirm video.list scope and token validity.`,
+          retryable: false,
+        };
+      }
+      items.push(...(payload.data?.videos ?? []));
+      if (!payload.data?.has_more || payload.data.cursor === undefined) break;
+      cursor = payload.data.cursor;
     }
+
     const rights = classifyDefaultRights("tiktok_official_api");
     const candidates: DiscoveryCandidate[] = [];
-    for (const item of payload.data?.videos ?? []) {
-      if (!item.id) continue;
+    const seen = new Set<string>();
+    for (const item of items) {
+      if (!item.id || seen.has(item.id)) continue;
+      seen.add(item.id);
       const title = (item.title || item.video_description || "TikTok video").trim();
       const caption = (item.video_description || item.title || "").trim();
       const duration = Number(item.duration ?? 0);
@@ -607,7 +618,8 @@ export async function discoverFromTikTokDisplayApi(input: {
         sourceType: "tiktok_embed",
         videoUrl: null,
         embedUrl,
-        // TikTok cover_image_url expires after a short TTL; avoid persisting a stale image URL.\n        thumbnailUrl: null,
+        // TikTok cover_image_url has a short expiry; do not persist stale CDN URLs.
+        thumbnailUrl: null,
         creatorName: "Connected TikTok creator",
         creatorHandle: null,
         creatorAvatarUrl: null,
@@ -620,7 +632,7 @@ export async function discoverFromTikTokDisplayApi(input: {
         publishedAt: item.create_time ? new Date(item.create_time * 1000).toISOString() : undefined,
       });
     }
-    return { candidates, quotaUsed: 1, error: null, retryable: false };
+    return { candidates, quotaUsed: Math.min(maxPages, Math.ceil(items.length / pageSize)), error: null, retryable: false };
   } catch {
     return { candidates: [], quotaUsed: 0, error: "TikTok Display API request failed or timed out.", retryable: true };
   } finally {
@@ -644,41 +656,56 @@ export async function discoverFromInstagramGraphApi(input: {
       retryable: false,
     };
   }
-  const url = new URL(`https://graph.facebook.com/${getMetaGraphApiVersion()}/${encodeURIComponent(accountId)}/media`);
-  url.searchParams.set("fields", "id,caption,media_type,media_product_type,permalink,thumbnail_url,timestamp,username");
-  url.searchParams.set("limit", String(Math.min(Math.max(input.maxResults ?? 20, 1), 50)));
-  url.searchParams.set("access_token", token);
+  const pageSize = Math.min(Math.max(input.maxResults ?? 15, 1), 50);
+  const maxPages = 3;
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 12_000);
+  const timeout = setTimeout(() => controller.abort(), 20_000);
+  const mediaItems: {
+    id?: string;
+    caption?: string;
+    media_type?: string;
+    media_product_type?: string;
+    permalink?: string;
+    thumbnail_url?: string;
+    timestamp?: string;
+    username?: string;
+  }[] = [];
+  let after: string | undefined;
   try {
-    const response = await fetch(url, { signal: controller.signal });
-    if (!response.ok) return apiFailure("Instagram Graph API", response.status);
-    const payload = (await response.json()) as {
-      error?: { message?: string };
-      data?: {
-        id?: string;
-        caption?: string;
-        media_type?: string;
-        media_product_type?: string;
-        permalink?: string;
-        thumbnail_url?: string;
-        timestamp?: string;
-        username?: string;
-      }[];
-    };
-    if (payload.error) {
-      return { candidates: [], quotaUsed: 1, error: `Instagram Graph API: ${payload.error.message ?? "request rejected"}`, retryable: false };
+    for (let page = 0; page < maxPages; page += 1) {
+      const url = new URL(`https://graph.facebook.com/${getMetaGraphApiVersion()}/${encodeURIComponent(accountId)}/media`);
+      url.searchParams.set("fields", "id,caption,media_type,media_product_type,permalink,thumbnail_url,timestamp,username");
+      url.searchParams.set("limit", String(pageSize));
+      url.searchParams.set("access_token", token);
+      if (after) url.searchParams.set("after", after);
+      const response = await fetch(url, { signal: controller.signal });
+      if (!response.ok) return apiFailure("Instagram Graph API", response.status);
+      const payload = (await response.json()) as {
+        error?: { message?: string };
+        data?: typeof mediaItems;
+        paging?: { cursors?: { after?: string } };
+      };
+      if (payload.error) {
+        return { candidates: [], quotaUsed: page + 1, error: `Instagram Graph API: ${payload.error.message ?? "request rejected"}`, retryable: false };
+      }
+      mediaItems.push(...(payload.data ?? []));
+      const nextAfter = payload.paging?.cursors?.after;
+      if (!nextAfter || nextAfter === after || !(payload.data?.length)) break;
+      after = nextAfter;
     }
+
     const rights = classifyDefaultRights("instagram_graph_api");
     const candidates: DiscoveryCandidate[] = [];
-    for (const item of payload.data ?? []) {
-      if (!item.id || item.media_type !== "VIDEO") continue;
+    const seen = new Set<string>();
+    for (const item of mediaItems) {
+      if (!item.id || seen.has(item.id) || item.media_type !== "VIDEO") continue;
+      seen.add(item.id);
       if (item.media_product_type && item.media_product_type !== "REELS") continue;
       if (!item.permalink) continue;
       const embedUrl = buildInstagramEmbed(item.permalink);
       if (!embedUrl) continue;
       const caption = item.caption ?? "";
-      const title = caption.split("\n")[0]?.trim().slice(0, 160) || "Instagram Reel";
+      const title = caption.split("\\n")[0]?.trim().slice(0, 160) || "Instagram Reel";
       if (isLikelyTrailerText(title, caption, []).isTrailer) continue;
       candidates.push({
         sourcePlatform: "instagram_graph_api",
@@ -699,7 +726,7 @@ export async function discoverFromInstagramGraphApi(input: {
         publishedAt: item.timestamp,
       });
     }
-    return { candidates, quotaUsed: 1, error: null, retryable: false };
+    return { candidates, quotaUsed: Math.min(maxPages, Math.ceil(mediaItems.length / pageSize)), error: null, retryable: false };
   } catch {
     return { candidates: [], quotaUsed: 0, error: "Instagram Graph API request failed or timed out.", retryable: true };
   } finally {
@@ -723,53 +750,69 @@ export async function discoverFromFacebookPageApi(input: {
       retryable: false,
     };
   }
-  const url = new URL(`https://graph.facebook.com/${getMetaGraphApiVersion()}/${encodeURIComponent(pageId)}/posts`);
-  url.searchParams.set("fields", "id,message,full_picture,permalink_url,created_time,attachments{media_type,type,target,url}");
-  url.searchParams.set("limit", String(Math.min(Math.max(input.maxResults ?? 20, 1), 50)));
-  url.searchParams.set("access_token", token);
+  const pageSize = Math.min(Math.max(input.maxResults ?? 15, 1), 50);
+  const maxPages = 3;
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 12_000);
-  try {
-    const response = await fetch(url, { signal: controller.signal });
-    if (!response.ok) return apiFailure("Facebook Graph API", response.status);
-    const payload = (await response.json()) as {
-      error?: { message?: string };
+  const timeout = setTimeout(() => controller.abort(), 20_000);
+  const posts: {
+    id?: string;
+    message?: string;
+    full_picture?: string;
+    permalink_url?: string;
+    created_time?: string;
+    attachments?: {
       data?: {
-        id?: string;
-        message?: string;
-        full_picture?: string;
-        permalink_url?: string;
-        created_time?: string;
-        attachments?: {
-          data?: {
-            media_type?: string;
-            type?: string;
-            target?: { id?: string };
-            url?: string;
-          }[];
-        };
+        media_type?: string;
+        type?: string;
+        target?: { id?: string };
+        url?: string;
       }[];
     };
-    if (payload.error) {
-      return { candidates: [], quotaUsed: 1, error: `Facebook Graph API: ${payload.error.message ?? "request rejected"}`, retryable: false };
+  }[] = [];
+  let after: string | undefined;
+  try {
+    for (let page = 0; page < maxPages; page += 1) {
+      const url = new URL(`https://graph.facebook.com/${getMetaGraphApiVersion()}/${encodeURIComponent(pageId)}/posts`);
+      url.searchParams.set("fields", "id,message,full_picture,permalink_url,created_time,attachments{media_type,type,target,url}");
+      url.searchParams.set("limit", String(pageSize));
+      url.searchParams.set("access_token", token);
+      if (after) url.searchParams.set("after", after);
+      const response = await fetch(url, { signal: controller.signal });
+      if (!response.ok) return apiFailure("Facebook Graph API", response.status);
+      const payload = (await response.json()) as {
+        error?: { message?: string };
+        data?: typeof posts;
+        paging?: { cursors?: { after?: string } };
+      };
+      if (payload.error) {
+        return { candidates: [], quotaUsed: page + 1, error: `Facebook Graph API: ${payload.error.message ?? "request rejected"}`, retryable: false };
+      }
+      posts.push(...(payload.data ?? []));
+      const nextAfter = payload.paging?.cursors?.after;
+      if (!nextAfter || nextAfter === after || !(payload.data?.length)) break;
+      after = nextAfter;
     }
+
     const rights = classifyDefaultRights("facebook_video_api");
     const candidates: DiscoveryCandidate[] = [];
-    for (const item of payload.data ?? []) {
+    const seen = new Set<string>();
+    for (const item of posts) {
       if (!item.id || !item.permalink_url) continue;
       const videoAttachment = (item.attachments?.data ?? []).find((attachment) =>
         [attachment.media_type, attachment.type].some((value) =>
           value?.toLowerCase().includes("video"),
         ),
       );
-      if (!videoAttachment) continue;
+      const videoId = videoAttachment?.target?.id ?? item.id;
+      if (!videoAttachment || seen.has(videoId)) continue;
+      seen.add(videoId);
       const caption = item.message ?? "";
-      const title = caption.split("\n")[0]?.trim().slice(0, 160) || "Facebook Page video";
+      const title = caption.split("\\n")[0]?.trim().slice(0, 160) || "Facebook Page video";
       if (isLikelyTrailerText(title, caption, []).isTrailer) continue;
       const embedUrl = `https://www.facebook.com/plugins/video.php?href=${encodeURIComponent(item.permalink_url)}&show_text=false&width=560`;
       candidates.push({
         sourcePlatform: "facebook_video_api",
-        sourceVideoId: videoAttachment.target?.id ?? item.id,
+        sourceVideoId: videoId,
         sourceType: "facebook_embed",
         videoUrl: null,
         embedUrl,
@@ -786,7 +829,7 @@ export async function discoverFromFacebookPageApi(input: {
         publishedAt: item.created_time,
       });
     }
-    return { candidates, quotaUsed: 1, error: null, retryable: false };
+    return { candidates, quotaUsed: Math.min(maxPages, Math.ceil(posts.length / pageSize)), error: null, retryable: false };
   } catch {
     return { candidates: [], quotaUsed: 0, error: "Facebook Graph API request failed or timed out.", retryable: true };
   } finally {
