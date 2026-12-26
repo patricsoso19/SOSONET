@@ -16,9 +16,9 @@ concurrency:
 jobs:
   discover:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
-      - name: Run authorized Reels discovery
+      - name: Discover from connected social accounts and rotate YouTube searches
         env:
           SOSONET_SITE_URL: ${{ vars.SOSONET_SITE_URL || 'https://sosonet.netlify.app' }}
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
@@ -30,18 +30,45 @@ jobs:
             exit 1
           fi
 
-          response="$(curl --silent --show-error --fail-with-body \
-            --max-time 180 \
-            -X POST "${SOSONET_SITE_URL%/}/api/admin/reels/discover" \
-            -H "Authorization: Bearer ${CRON_SECRET}" \
-            -H "Content-Type: application/json" \
-            --data '{"query":"popular movie scene short clip","genreFilter":"all","platforms":["youtube_shorts_api"],"autoPublishEnabled":false,"maxResultsPerPlatform":8}')"
+          endpoint="${SOSONET_SITE_URL%/}/api/admin/reels/discover"
 
-          echo "${response}" | jq '{
-            jobId: .job.id,
-            status: .job.status,
-            discovered: .job.discoveredCount,
-            pendingReview: .job.pendingReviewCount,
-            published: .job.publishedCount,
-            errors: .job.errors
-          }'
+          run_discovery() {
+            local query="$1"
+            local platforms="$2"
+            local payload response
+            payload="$(jq -n --arg query "${query}" --argjson platforms "${platforms}" '{
+              query: $query,
+              genreFilter: "all",
+              platforms: $platforms,
+              autoPublishEnabled: false,
+              maxResultsPerPlatform: 15
+            }')"
+            response="$(curl --silent --show-error --fail-with-body \
+              --max-time 240 \
+              -X POST "${endpoint}" \
+              -H "Authorization: Bearer ${CRON_SECRET}" \
+              -H "Content-Type: application/json" \
+              --data "${payload}")"
+            echo "${response}" | jq -c '{
+              jobId: .job.id,
+              status: .job.status,
+              platforms: .job.platforms,
+              discovered: .job.discoveredCount,
+              pendingReview: .job.pendingReviewCount,
+              approved: .job.approvedCount,
+              duplicates: .job.duplicateCount,
+              rightsRequired: .job.rightsRequiredCount,
+              errors: .job.errors
+            }'
+          }
+
+          # Run connected TikTok, Instagram, Facebook, licensed-feed and YouTube adapters once.
+          run_discovery "fresh popular short movie scenes" '["youtube_shorts_api","tiktok_official_api","instagram_graph_api","facebook_video_api","licensed_provider"]'
+
+          # Expand the YouTube pool with varied searches. The pipeline deduplicates each result
+          # against the permanent catalog, so repeated scheduled runs do not create duplicate rows.
+          youtube_only='["youtube_shorts_api"]'
+          run_discovery "funny movie moments short scene" "${youtube_only}"
+          run_discovery "action movie scene short clip" "${youtube_only}"
+          run_discovery "romantic movie scene emotional moment" "${youtube_only}"
+          run_discovery "African cinema movie scene short clip" "${youtube_only}"
