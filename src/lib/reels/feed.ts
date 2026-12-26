@@ -91,6 +91,6 @@ export async function getReelsFeed(
     return rotationScore(a.id).localeCompare(rotationScore(b.id));
   });
 
-  const ordered = genre === "all" ? interleaveMixedReels(byRecency) : byRecency;
+  const ordered = interleaveMixedReels(byRecency);
   return ordered.slice(0, MAX_REELS_PER_FEED);
 }
