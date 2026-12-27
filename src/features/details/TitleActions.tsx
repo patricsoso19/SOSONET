@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { CheckCircle2, Clock, Download, PlayCircle } from "lucide-react";
 import { useI18n } from "@/features/i18n/I18nContext";
-import { isSafeExternalUrl } from "@/lib/security";
+import { isSafeMovieActionUrl } from "@/lib/security";
 
 export function TitleActions({
   title,
@@ -39,8 +39,8 @@ export function TitleActions({
     }
   }, []);
 
-  const safeWatch = watchNowUrl && isSafeExternalUrl(watchNowUrl) ? watchNowUrl : null;
-  const safeDownload = downloadUrl && isSafeExternalUrl(downloadUrl) ? downloadUrl : null;
+  const safeWatch = watchNowUrl && isSafeMovieActionUrl(watchNowUrl) ? watchNowUrl : null;
+  const safeDownload = downloadUrl && isSafeMovieActionUrl(downloadUrl) ? downloadUrl : null;
   const downloadLabel = mediaType === "movie" ? t.downloadMovie : t.downloadSeries;
 
   return (

@@ -34,9 +34,10 @@ describe("universal movie presentation", () => {
   it("routes YouTube-discovered movies through the standard TMDB-backed detail pipeline", () => {
     expect(read("src/app/page.tsx").match(/cleanCards/g)?.length).toBe(6);
     expect(read("src/app/page.tsx").match(/hideSubtitle/g)?.length).toBe(6);
-    expect(movieRoute).toContain("resolveYouTubeMovieToStandardDetail");
-    expect(movieRoute).toContain("provider.searchByType(\"movie\", video.media.title");
-    expect(movieRoute).toContain("provider.getMovieDetail(match.id");
+    expect(movieRoute).toContain("normalizeNollywoodYouTubeMovie");
+    expect(movieRoute).not.toContain("YouTubeNollywoodMovieDetail");
+    expect(read("src/lib/nollywood/standard-detail.ts")).toContain("provider.searchByType(\"movie\", video.media.title");
+    expect(read("src/lib/nollywood/standard-detail.ts")).toContain("provider.getMovieDetail(match.id");
     expect(movieRoute).not.toContain("YouTubeNollywoodMovieDetail");
     expect(movieRoute).not.toContain("Watch Now on YouTube");
     expect(movieRoute).not.toContain("video.channelTitle");
@@ -58,12 +59,32 @@ describe("universal movie presentation", () => {
     expect(trailer).toContain("{hasTrailer ? (");
     expect(actions).toContain("watchNowUrl: string | null");
     expect(actions).toContain("downloadUrl: string | null");
-    expect(actions).toContain("isSafeExternalUrl");
+    expect(actions).toContain("isSafeMovieActionUrl");
+  });
+
+
+  it("applies clean cards and hidden subtitles to every homepage carousel", () => {
+    const homepage = read("src/app/page.tsx");
+    const carouselCalls = [...homepage.matchAll(/<MediaCarousel([\s\S]*?)\/>/g)];
+    expect(carouselCalls).toHaveLength(6);
+    for (const [, props] of carouselCalls) {
+      expect(props).toContain("cleanCards");
+      expect(props).toContain("hideSubtitle");
+    }
+  });
+
+  it("normalizes YouTube-discovered movies before the shared detail layout and blocks YouTube action URLs", () => {
+    expect(movieRoute).toContain("normalizeNollywoodYouTubeMovie(youtubeVideo, provider, tmdbLanguage)");
+    expect(movieRoute).toContain("<InlineTrailerSection");
+    expect(movieRoute).toContain("<TitleActions");
+    expect(actions).toContain("isSafeMovieActionUrl");
+    expect(read("src/lib/security.ts")).toContain("youtube-nocookie.com");
+    expect(read("src/lib/security.ts")).toContain("googlevideo.com");
   });
 
   it("does not use a full YouTube movie as its trailer or as a direct download", () => {
-    expect(movieRoute).toContain("videos: []");
-    expect(movieRoute).toContain("watchProviders: null");
+    expect(read("src/lib/nollywood/standard-detail.ts")).toContain("videos: []");
+    expect(read("src/lib/nollywood/standard-detail.ts")).toContain("watchProviders: null");
     expect(movieRoute).toContain("watchNowUrl={override?.watchNowUrl ?? null}");
     expect(movieRoute).toContain("downloadUrl={override?.downloadUrl ?? null}");
   });

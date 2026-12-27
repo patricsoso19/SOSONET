@@ -30,81 +30,12 @@ import { pickPrimaryOfficialTrailer } from "@/lib/homepage-catalog";
 import { getServerI18n } from "@/lib/i18n/server";
 import { getMediaProvider, MediaProviderError, type MovieDetail } from "@/lib/media-provider";
 import { getNollywoodYouTubeDetail } from "@/lib/nollywood/youtube-discovery";
+import { normalizeNollywoodYouTubeMovie } from "@/lib/nollywood/standard-detail";
 import { getRelatedReelsForMedia } from "@/lib/reels/feed";
 import { parsePositiveInt } from "@/lib/security";
 
 export const dynamic = "force-dynamic";
 
-
-async function resolveYouTubeMovieToStandardDetail(
-  video: NonNullable<Awaited<ReturnType<typeof getNollywoodYouTubeDetail>>>,
-  provider: ReturnType<typeof getMediaProvider>,
-  language: string,
-): Promise<MovieDetail> {
-  if (provider.isConfigured()) {
-    try {
-      const search = await provider.searchByType("movie", video.media.title, 1, language);
-      const normalizedTitle = (value: string) => value.toLowerCase().replace(/[^a-z0-9]/g, "");
-      const wanted = normalizedTitle(video.media.title);
-      const match = search.results.find((item) => {
-        if (item.mediaType !== "movie" || !item.releaseDate?.startsWith("2026")) return false;
-        if (!item.originCountry?.includes("NG")) return false;
-        const candidate = normalizedTitle(item.title);
-        return candidate === wanted || candidate.startsWith(wanted) || wanted.startsWith(candidate);
-      });
-      if (match && match.mediaType === "movie") {
-        return await provider.getMovieDetail(match.id, undefined, language);
-      }
-    } catch (error) {
-      console.error("[Movie details] TMDB metadata lookup for discovered title failed.", error);
-    }
-  }
-
-  const recommendations = provider.isConfigured()
-    ? await provider.discover({
-        type: "movie",
-        originCountry: "NG",
-        releaseDateGte: "2026-01-01",
-        releaseDateLte: "2026-12-31",
-        sortBy: "popularity.desc",
-        page: 1,
-      }).catch(() => ({ page: 1, totalPages: 1, totalResults: 0, results: [] }))
-    : { page: 1, totalPages: 1, totalResults: 0, results: [] };
-
-  // No TMDB record: preserve the verified title/date but never promote the
-  // YouTube upload description, thumbnail, channel, or full movie to metadata.
-  return {
-    ...video.media,
-    mediaType: "movie",
-    overview: "",
-    posterPath: null,
-    backdropPath: null,
-    rating: 0,
-    voteCount: 0,
-    popularity: 0,
-    originalLanguage: "und",
-    originCountry: ["NG"],
-    genreIds: [],
-    adult: false,
-    tagline: null,
-    runtime: null,
-    status: "Released",
-    budget: 0,
-    revenue: 0,
-    homepage: null,
-    imdbId: null,
-    genres: [],
-    productionCompanies: [],
-    productionCountries: ["Nigeria"],
-    collection: null,
-    videos: [],
-    cast: [],
-    crew: [],
-    watchProviders: null,
-    recommendations: [],
-    similar: recommendations.results,
-  };
-}
 
 export async function generateMetadata({
   params,
@@ -347,7 +278,7 @@ export default async function MovieDetailPage({
   let movie: MovieDetail;
   try {
     movie = youtubeVideo
-      ? await resolveYouTubeMovieToStandardDetail(youtubeVideo, provider, tmdbLanguage)
+      ? await normalizeNollywoodYouTubeMovie(youtubeVideo, provider, tmdbLanguage)
       : await provider.getMovieDetail(movieId!, undefined, tmdbLanguage);
   } catch (error) {
     if (error instanceof MediaProviderError && error.code === "NOT_FOUND") {
