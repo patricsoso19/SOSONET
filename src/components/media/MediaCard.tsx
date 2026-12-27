@@ -19,7 +19,7 @@ export function MediaCard({
   const { t } = useI18n();
   const posterUrl = buildImageUrl(media.posterPath, "w500") ?? "/images/poster-fallback.svg";
   const href = media.href ?? `/${media.mediaType}/${media.id}`;
-  const isYouTubeVideo = href.startsWith("https://www.youtube.com/watch?v=");
+  const isExternalYouTubeVideo = href.startsWith("https://www.youtube.com/watch?v=");\n  const isYouTubeVideo = isExternalYouTubeVideo || href.startsWith("/movie/yt-");
   const badgeText =
     media.badgeLabel === "K-Drama"
       ? t.kDramaBadge
@@ -32,8 +32,8 @@ export function MediaCard({
       <div className="relative aspect-[2/3] w-full overflow-hidden rounded-xl border border-border bg-surface-elevated shadow-sm transition-all duration-300 group-hover:-translate-y-0.5 group-hover:border-accent/60 group-hover:shadow-xl">
         <Link
           href={href}
-          target={isYouTubeVideo ? "_blank" : undefined}
-          rel={isYouTubeVideo ? "noopener noreferrer" : undefined}
+          target={isExternalYouTubeVideo ? "_blank" : undefined}
+          rel={isExternalYouTubeVideo ? "noopener noreferrer" : undefined}
           className="block h-full w-full rounded-xl focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-accent"
         >
           <Image
