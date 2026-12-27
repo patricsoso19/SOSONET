@@ -105,7 +105,7 @@ function extractSearchQueryFromPrompt(text: string): string | null {
   const cleaned = text
     .replace(/[?!."'`،؟]/g, " ")
     .replace(
-      /\b(do you have|have you got|is there|is|are|available|on sosonet|in catalog|similar to|something like|movie|movies|film|films|tv show|tv shows|series|k-drama|reels|tell me about|more about|recommend|suggest|find|search|for|can i watch|how do i|how to|download|watch|where|can i|the|a|an|me|please|good|best|what|coming soon|this|tonight|latest|trending|new|account|register|sign up|sign in|login|password|reset|forgot|use sosonet|nataka|kali|za|ya|kuna|mpya|je|habari|nipe|tafuta|pakua|tazama|filamu|bonjour|je veux|quiero|película|películas|olá|quero|filme|ich möchte|empfiehl)\b/gi,
+      /\b(do you have|have you got|is there|is|are|available|on sosonet|in catalog|similar to|something like|movie|movies|film|films|tv show|tv shows|series|k-drama|reels|tell me about|more about|recommend|suggest|find|search|for|can i watch|how do i|how to|download|watch|where|can i|the|a|an|me|please|good|best|what|coming soon|this|tonight|latest|trending|new|account|register|sign up|sign in|login|password|reset|forgot|use sosonet|some|great|any|something|anything|recommendations|mfululizo|tamthilia|nataka|kali|za|ya|kuna|mpya|je|habari|nipe|tafuta|pakua|tazama|filamu|bonjour|je veux|quiero|película|películas|olá|quero|filme|ich möchte|empfiehl)\b/gi,
       " ",
     )
     .replace(/\s+/g, " ")

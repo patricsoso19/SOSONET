@@ -44,7 +44,11 @@ export async function BrowseCatalogPage({
     type,
     page: pick("page") ?? 1,
     genre: pick("genre") || undefined,
-    year: pick("year") || new Date().getFullYear(),
+    year:
+      pick("year") ||
+      (!pick("releaseDateGte") && !pick("releaseDateLte")
+        ? new Date().getFullYear()
+        : undefined),
     language: pick("language") || undefined,
     originCountry: pick("originCountry") || undefined,
     releaseDateGte: pick("releaseDateGte") || undefined,
