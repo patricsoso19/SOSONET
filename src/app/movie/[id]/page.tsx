@@ -145,7 +145,7 @@ export default async function MovieDetailPage({
           />
 
           <div className="relative flex flex-col gap-6 p-5 sm:flex-row sm:gap-8 sm:p-8 lg:p-10">
-            <div className="relative mx-auto aspect-[2/3] w-44 shrink-0 overflow-hidden rounded-xl border border-white/20 shadow-2xl sm:mx-0 sm:w-56 lg:w-64">
+            <div className="relative mx-auto aspect-[2/3] w-44 shrink-0 overflow-hidden rounded-xl border border-white/20 bg-[#090c12] shadow-2xl sm:mx-0 sm:w-56 lg:w-64">
               <Image
                 src={posterUrl}
                 alt={entry.title}
@@ -296,10 +296,13 @@ export default async function MovieDetailPage({
   ]);
   const override = rawOverride && rawOverride.availabilityStatus !== "draft" ? rawOverride : null;
 
-  const backdropUrl = buildImageUrl(override?.backdropUrl ?? movie.backdropPath, "original");
+  const backdropUrl = buildImageUrl(override?.backdropUrl ?? movie.backdropPath ?? (youtubeVideo ? movie.posterPath : null), "original");
   const posterUrl =
     buildImageUrl(override?.posterUrl ?? movie.posterPath, "w500") ?? "/images/poster-fallback.svg";
-  const overview = movie.overview || override?.overview || "";
+  const overview =
+    movie.overview ||
+    override?.overview ||
+    (youtubeVideo ? "A verified movie synopsis is not currently available." : "");
   const trailer = pickPrimaryOfficialTrailer(movie.videos, override?.trailerUrl);
   const hasTrailer = Boolean(trailer.youtubeKey || trailer.directVideoUrl);
   const countries =
@@ -365,7 +368,7 @@ export default async function MovieDetailPage({
               preload
               unoptimized={!isTmdbImageUrl(posterUrl)}
               sizes="(max-width: 640px) 176px, (max-width: 1024px) 224px, 256px"
-              className="object-cover opacity-100"
+                            className={youtubeVideo ? "object-contain opacity-100" : "object-cover opacity-100"}
             />
           </div>
 
