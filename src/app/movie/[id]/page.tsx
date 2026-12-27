@@ -9,6 +9,7 @@ import { LibraryActionButtons } from "@/components/media/LibraryActionButtons";
 import { MediaCarousel } from "@/components/media/MediaCarousel";
 import { RelatedReelsSection } from "@/components/reels/RelatedReelsSection";
 import { CastGrid } from "@/features/details/CastGrid";
+import { YouTubeNollywoodMovieDetail } from "@/features/details/YouTubeNollywoodMovieDetail";
 import { ScrollToTopOnMount } from "@/components/layout/ScrollToTopOnMount";
 import { InlineTrailerSection } from "@/features/details/InlineTrailerSection";
 import { TitleActions } from "@/features/details/TitleActions";
@@ -29,6 +30,7 @@ import {
 import { pickPrimaryOfficialTrailer } from "@/lib/homepage-catalog";
 import { getServerI18n } from "@/lib/i18n/server";
 import { getMediaProvider, MediaProviderError } from "@/lib/media-provider";
+import { getNollywoodYouTubeDetail } from "@/lib/nollywood/youtube-discovery";
 import { getRelatedReelsForMedia } from "@/lib/reels/feed";
 import { parsePositiveInt } from "@/lib/security";
 
@@ -41,6 +43,20 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { id } = await params;
   const { tmdbLanguage } = await getServerI18n();
+
+  if (id.startsWith("yt-")) {
+    const video = await getNollywoodYouTubeDetail(id.slice(3));
+    if (!video) return { title: "Movie" };
+    return {
+      title: video.media.title,
+      description: video.media.overview,
+      openGraph: {
+        title: video.media.title,
+        description: video.media.overview,
+        images: video.media.posterPath ? [video.media.posterPath] : undefined,
+      },
+    };
+  }
 
   if (id.startsWith("custom-")) {
     const entry = await getManagedTitleById(id.slice("custom-".length));
@@ -90,6 +106,12 @@ export default async function MovieDetailPage({
 }) {
   const { id } = await params;
   const { t, tmdbLanguage } = await getServerI18n();
+
+  if (id.startsWith("yt-")) {
+    const video = await getNollywoodYouTubeDetail(id.slice(3));
+    if (!video) notFound();
+    return <YouTubeNollywoodMovieDetail video={video} />;
+  }
 
   if (id.startsWith("custom-")) {
     const entry = await getManagedTitleById(id.slice("custom-".length));
