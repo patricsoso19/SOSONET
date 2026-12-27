@@ -251,6 +251,24 @@ async function loadHomeFeeds(tmdbLanguage: string): Promise<HomeFeedsResult> {
   }
 
   const trendingMovieItems = unwrapResults(trendingMoviesRes);
+  const [nollywoodMoviesRes, nollywoodMoviesP2Res] = await Promise.allSettled([
+    provider.discover({
+      type: "movie",
+      originCountry: "NG",
+      releaseDateLte: todayIso,
+      sortBy: "popularity.desc",
+      page: 1,
+      uiLanguage: tmdbLanguage,
+    }),
+    provider.discover({
+      type: "movie",
+      originCountry: "NG",
+      releaseDateLte: todayIso,
+      sortBy: "popularity.desc",
+      page: 2,
+      uiLanguage: tmdbLanguage,
+    }),
+  ]);
   const tmdbNollywoodFallback = [
     ...unwrapResults(nollywoodMoviesRes),
     ...unwrapResults(nollywoodMoviesP2Res),
