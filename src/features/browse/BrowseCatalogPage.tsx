@@ -97,7 +97,9 @@ export async function BrowseCatalogPage({
       : undefined;
 
   let heading = type === "movie" ? t.exploreMoviesTitle : t.exploreTvTitle;
-  let subtitle = type === "movie"\n    ? "Trending and highly rated released movies, starting with 2026 and moving back year by year as you scroll."\n    : t.exploreSubtitle;
+  let subtitle = type === "movie"
+    ? "Trending and highly rated released movies, starting with 2026 and moving back year by year as you scroll."
+    : t.exploreSubtitle;
 
   if (isKDrama) {
     heading = activeGenreName ? `${t.kDramaBadge} · ${activeGenreName}` : t.homeTrendingKDramaTitle;
