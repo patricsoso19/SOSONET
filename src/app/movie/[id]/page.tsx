@@ -153,7 +153,7 @@ export default async function MovieDetailPage({
                 preload
                 unoptimized={!isTmdbImageUrl(posterUrl)}
                 sizes="(max-width: 640px) 176px, (max-width: 1024px) 224px, 256px"
-                className={youtubeVideo ? "object-contain opacity-100" : "object-cover opacity-100"}
+                className={movie.artworkType === "landscape_thumbnail" ? "object-contain opacity-100" : "object-cover opacity-100"}
               />
             </div>
 
