@@ -37,7 +37,8 @@ interface YouTubeVideoItem {
   statistics?: { viewCount?: string; likeCount?: string; commentCount?: string; };
   contentDetails?: { duration?: string };
 }
-interface YouTubeSearchResponse { items?: YouTubeSearchItem[]; }\ninterface YouTubeVideoResponse { items?: YouTubeVideoItem[]; }
+interface YouTubeSearchResponse { items?: YouTubeSearchItem[]; }
+interface YouTubeVideoResponse { items?: YouTubeVideoItem[]; }
 interface NollywoodCandidate {
   id: string;
   title: string;
