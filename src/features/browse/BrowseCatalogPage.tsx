@@ -37,6 +37,8 @@ export async function BrowseCatalogPage({
     return Array.isArray(val) ? val[0] : val;
   };
 
+  const defaultSortBy = type === "movie" ? "primary_release_date.desc" : "first_air_date.desc";
+
   const parsed = discoverQuerySchema.safeParse({
     type,
     page: pick("page") ?? 1,
@@ -48,12 +50,12 @@ export async function BrowseCatalogPage({
     releaseDateLte: pick("releaseDateLte") || undefined,
     voteCountGte: pick("voteCountGte") || undefined,
     minRating: pick("minRating") || undefined,
-    sortBy: pick("sortBy") || "popularity.desc",
+    sortBy: pick("sortBy") || defaultSortBy,
   });
 
   const filters = parsed.success
     ? parsed.data
-    : { type, page: 1, sortBy: "popularity.desc" as const };
+    : { type, page: 1, sortBy: defaultSortBy };
 
   const [genresResult, catalogResult] = await Promise.allSettled([
     provider.getGenres(type, tmdbLanguage),
