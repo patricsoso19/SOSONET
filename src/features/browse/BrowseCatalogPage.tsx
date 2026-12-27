@@ -40,6 +40,7 @@ export async function BrowseCatalogPage({
   const defaultSortBy: SortOption =
     type === "movie" ? "primary_release_date.desc" : "first_air_date.desc";
 
+  const todayIso = new Date().toISOString().slice(0, 10);
   const parsed = discoverQuerySchema.safeParse({
     type,
     page: pick("page") ?? 1,
@@ -48,7 +49,7 @@ export async function BrowseCatalogPage({
     language: pick("language") || undefined,
     originCountry: pick("originCountry") || undefined,
     releaseDateGte: pick("releaseDateGte") || undefined,
-    releaseDateLte: pick("releaseDateLte") || undefined,
+    releaseDateLte: pick("releaseDateLte") || (type === "movie" ? todayIso : undefined),
     voteCountGte: pick("voteCountGte") || undefined,
     minRating: pick("minRating") || undefined,
     sortBy: pick("sortBy") || defaultSortBy,
