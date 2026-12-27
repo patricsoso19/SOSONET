@@ -9,7 +9,6 @@ import { LibraryActionButtons } from "@/components/media/LibraryActionButtons";
 import { MediaCarousel } from "@/components/media/MediaCarousel";
 import { RelatedReelsSection } from "@/components/reels/RelatedReelsSection";
 import { CastGrid } from "@/features/details/CastGrid";
-import { YouTubeNollywoodMovieDetail } from "@/features/details/YouTubeNollywoodMovieDetail";
 import { ScrollToTopOnMount } from "@/components/layout/ScrollToTopOnMount";
 import { InlineTrailerSection } from "@/features/details/InlineTrailerSection";
 import { TitleActions } from "@/features/details/TitleActions";
@@ -29,12 +28,83 @@ import {
 } from "@/lib/format";
 import { pickPrimaryOfficialTrailer } from "@/lib/homepage-catalog";
 import { getServerI18n } from "@/lib/i18n/server";
-import { getMediaProvider, MediaProviderError } from "@/lib/media-provider";
+import { getMediaProvider, MediaProviderError, type MovieDetail } from "@/lib/media-provider";
 import { getNollywoodYouTubeDetail } from "@/lib/nollywood/youtube-discovery";
 import { getRelatedReelsForMedia } from "@/lib/reels/feed";
 import { parsePositiveInt } from "@/lib/security";
 
 export const dynamic = "force-dynamic";
+
+
+async function resolveYouTubeMovieToStandardDetail(
+  video: NonNullable<Awaited<ReturnType<typeof getNollywoodYouTubeDetail>>>,
+  provider: ReturnType<typeof getMediaProvider>,
+  language: string,
+): Promise<MovieDetail> {
+  if (provider.isConfigured()) {
+    try {
+      const search = await provider.searchByType("movie", video.media.title, 1, language);
+      const normalizedTitle = (value: string) => value.toLowerCase().replace(/[^a-z0-9]/g, "");
+      const wanted = normalizedTitle(video.media.title);
+      const match = search.results.find((item) => {
+        if (item.mediaType !== "movie" || !item.releaseDate?.startsWith("2026")) return false;
+        if (!item.originCountry?.includes("NG")) return false;
+        const candidate = normalizedTitle(item.title);
+        return candidate === wanted || candidate.startsWith(wanted) || wanted.startsWith(candidate);
+      });
+      if (match && match.mediaType === "movie") {
+        return await provider.getMovieDetail(match.id, undefined, language);
+      }
+    } catch (error) {
+      console.error("[Movie details] TMDB metadata lookup for discovered title failed.", error);
+    }
+  }
+
+  const recommendations = provider.isConfigured()
+    ? await provider.discover({
+        type: "movie",
+        originCountry: "NG",
+        releaseDateGte: "2026-01-01",
+        releaseDateLte: "2026-12-31",
+        sortBy: "popularity.desc",
+        page: 1,
+      }).catch(() => ({ page: 1, totalPages: 1, totalResults: 0, results: [] }))
+    : { page: 1, totalPages: 1, totalResults: 0, results: [] };
+
+  // No TMDB record: preserve the verified title/date but never promote the
+  // YouTube upload description, thumbnail, channel, or full movie to metadata.
+  return {
+    ...video.media,
+    mediaType: "movie",
+    overview: "",
+    posterPath: null,
+    backdropPath: null,
+    rating: 0,
+    voteCount: 0,
+    popularity: 0,
+    originalLanguage: "und",
+    originCountry: ["NG"],
+    genreIds: [],
+    adult: false,
+    tagline: null,
+    runtime: null,
+    status: "Released",
+    budget: 0,
+    revenue: 0,
+    homepage: null,
+    imdbId: null,
+    genres: [],
+    productionCompanies: [],
+    productionCountries: ["Nigeria"],
+    collection: null,
+    videos: [],
+    cast: [],
+    crew: [],
+    watchProviders: null,
+    recommendations: [],
+    similar: recommendations.results,
+  };
+}
 
 export async function generateMetadata({
   params,
@@ -46,16 +116,7 @@ export async function generateMetadata({
 
   if (id.startsWith("yt-")) {
     const video = await getNollywoodYouTubeDetail(id.slice(3));
-    if (!video) return { title: "Movie" };
-    return {
-      title: video.media.title,
-      description: video.media.overview,
-      openGraph: {
-        title: video.media.title,
-        description: video.media.overview,
-        images: video.media.posterPath ? [video.media.posterPath] : undefined,
-      },
-    };
+    return video ? { title: video.media.title } : { title: "Movie" };
   }
 
   if (id.startsWith("custom-")) {
@@ -107,11 +168,10 @@ export default async function MovieDetailPage({
   const { id } = await params;
   const { t, tmdbLanguage } = await getServerI18n();
 
-  if (id.startsWith("yt-")) {
-    const video = await getNollywoodYouTubeDetail(id.slice(3));
-    if (!video) notFound();
-    return <YouTubeNollywoodMovieDetail video={video} />;
-  }
+  const youtubeVideo = id.startsWith("yt-")
+    ? await getNollywoodYouTubeDetail(id.slice(3))
+    : null;
+  if (id.startsWith("yt-") && !youtubeVideo) notFound();
 
   if (id.startsWith("custom-")) {
     const entry = await getManagedTitleById(id.slice("custom-".length));
@@ -273,10 +333,10 @@ export default async function MovieDetailPage({
   }
 
   const movieId = parsePositiveInt(id);
-  if (!movieId) notFound();
+  if (!movieId && !youtubeVideo) notFound();
 
   const provider = getMediaProvider();
-  if (!provider.isConfigured()) {
+  if (!youtubeVideo && !provider.isConfigured()) {
     return (
       <div className="py-10">
         <SetupNotice />
@@ -284,9 +344,11 @@ export default async function MovieDetailPage({
     );
   }
 
-  let movie;
+  let movie: MovieDetail;
   try {
-    movie = await provider.getMovieDetail(movieId, undefined, tmdbLanguage);
+    movie = youtubeVideo
+      ? await resolveYouTubeMovieToStandardDetail(youtubeVideo, provider, tmdbLanguage)
+      : await provider.getMovieDetail(movieId!, undefined, tmdbLanguage);
   } catch (error) {
     if (error instanceof MediaProviderError && error.code === "NOT_FOUND") {
       notFound();
@@ -294,9 +356,12 @@ export default async function MovieDetailPage({
     throw error;
   }
 
+  const resolvedTmdbMovieId = movie.id > 0 ? movie.id : null;
   const [rawOverride, relatedReels] = await Promise.all([
-    findOverrideByTmdb("movie", movieId),
-    getRelatedReelsForMedia("movie", movieId).catch(() => []),
+    resolvedTmdbMovieId
+      ? findOverrideByTmdb("movie", resolvedTmdbMovieId)
+      : Promise.resolve(null),
+    getRelatedReelsForMedia("movie", movie.id).catch(() => []),
   ]);
   const override = rawOverride && rawOverride.availabilityStatus !== "draft" ? rawOverride : null;
 
@@ -384,25 +449,31 @@ export default async function MovieDetailPage({
             </div>
 
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-slate-100">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-black/45 px-3 py-1 font-semibold backdrop-blur-md">
-                <Star className="h-4 w-4 fill-amber-400 text-amber-400" />
-                {formatRating(movie.rating)}
-                <span className="text-xs font-normal text-slate-300">
-                  ({formatCompactNumber(movie.voteCount)})
+              {movie.voteCount > 0 && movie.rating > 0 ? (
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-black/45 px-3 py-1 font-semibold backdrop-blur-md">
+                  <Star className="h-4 w-4 fill-amber-400 text-amber-400" />
+                  {formatRating(movie.rating)}
+                  <span className="text-xs font-normal text-slate-300">
+                    ({formatCompactNumber(movie.voteCount)})
+                  </span>
                 </span>
-              </span>
+              ) : null}
               <span className="inline-flex items-center gap-1.5">
                 <Calendar className="h-4 w-4 text-slate-200" />
                 {formatYear(movie.releaseDate)}
               </span>
-              <span className="inline-flex items-center gap-1.5">
-                <Clock className="h-4 w-4 text-slate-200" />
-                {formatRuntime(movie.runtime)}
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <Globe className="h-4 w-4 text-slate-200" />
-                {getLanguageName(movie.originalLanguage)}
-              </span>
+              {movie.runtime && movie.runtime > 0 ? (
+                <span className="inline-flex items-center gap-1.5">
+                  <Clock className="h-4 w-4 text-slate-200" />
+                  {formatRuntime(movie.runtime)}
+                </span>
+              ) : null}
+              {movie.originalLanguage && movie.originalLanguage !== "und" ? (
+                <span className="inline-flex items-center gap-1.5">
+                  <Globe className="h-4 w-4 text-slate-200" />
+                  {getLanguageName(movie.originalLanguage)}
+                </span>
+              ) : null}
               {countries.length > 0 ? (
                 <span className="inline-flex items-center gap-1.5">
                   <MapPin className="h-4 w-4 text-slate-200" />
