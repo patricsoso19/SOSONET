@@ -35,7 +35,7 @@ export function MediaCard({
       <article className="group flex h-full flex-col">
         <Link
           href={href}
-          className="relative block aspect-[2/3] w-full overflow-hidden rounded-xl border border-border bg-surface-elevated shadow-sm transition-all duration-300 group-hover:-translate-y-0.5 group-hover:border-accent/60 group-hover:shadow-xl focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-accent"
+          className="relative block aspect-[2/3] w-full overflow-hidden rounded-xl border border-border bg-[#090c12] shadow-sm transition-all duration-300 group-hover:-translate-y-0.5 group-hover:border-accent/60 group-hover:shadow-xl focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-accent"
         >
           <Image
             src={posterUrl}
@@ -44,7 +44,7 @@ export function MediaCard({
             preload={priority}
             unoptimized={!isTmdbImageUrl(posterUrl)}
             sizes="(max-width: 640px) 46vw, (max-width: 1024px) 22vw, (max-width: 1440px) 16vw, 14vw"
-            className="object-cover opacity-100 transition-transform duration-500 group-hover:scale-105"
+            className={isYouTubeVideo ? "object-contain opacity-100" : "object-cover opacity-100 transition-transform duration-500 group-hover:scale-105"}
           />
         </Link>
         <Link href={href} className="mt-2 space-y-0.5">
@@ -59,7 +59,7 @@ export function MediaCard({
 
   return (
     <article className="group flex h-full flex-col">
-      <div className="relative aspect-[2/3] w-full overflow-hidden rounded-xl border border-border bg-surface-elevated shadow-sm transition-all duration-300 group-hover:-translate-y-0.5 group-hover:border-accent/60 group-hover:shadow-xl">
+      <div className="relative aspect-[2/3] w-full overflow-hidden rounded-xl border border-border bg-[#090c12] shadow-sm transition-all duration-300 group-hover:-translate-y-0.5 group-hover:border-accent/60 group-hover:shadow-xl">
         <Link
           href={href}
           target={isExternalYouTubeVideo ? "_blank" : undefined}
@@ -73,7 +73,7 @@ export function MediaCard({
             preload={priority}
             unoptimized={!isTmdbImageUrl(posterUrl)}
             sizes="(max-width: 640px) 46vw, (max-width: 1024px) 22vw, (max-width: 1440px) 16vw, 14vw"
-            className="object-cover opacity-100 transition-transform duration-500 group-hover:scale-105"
+            className={isYouTubeVideo ? "object-contain opacity-100" : "object-cover opacity-100 transition-transform duration-500 group-hover:scale-105"}
           />
           <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-transparent opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
           <span
