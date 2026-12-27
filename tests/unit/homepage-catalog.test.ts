@@ -308,3 +308,27 @@ describe("single official trailer selector", () => {
     expect(picked.source).toBe("manual_override");
   });
 });
+
+
+describe("official trailer selection safety", () => {
+  it("rejects full-length movie uploads even if an upstream provider labels them as trailers", () => {
+    const fullMovie: VideoItem = {
+      id: "full-movie",
+      key: "abcdefghijk",
+      name: "The Full Movie (Full Movie)",
+      site: "YouTube",
+      type: "Trailer",
+      official: true,
+      publishedAt: "2026-06-01T00:00:00Z",
+    };
+    const realTrailer: VideoItem = {
+      ...fullMovie,
+      id: "official-trailer",
+      key: "lmnopqrstuv",
+      name: "Official Trailer",
+    };
+
+    expect(pickPrimaryOfficialTrailer([fullMovie]).youtubeKey).toBeNull();
+    expect(pickPrimaryOfficialTrailer([realTrailer]).youtubeKey).toBe("lmnopqrstuv");
+  });
+});
