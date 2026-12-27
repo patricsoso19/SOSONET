@@ -72,9 +72,6 @@ export function MediaCarousel({
               {title}
             </h2>
           </div>
-          {subtitle ? (
-            <p className="mt-1 text-xs text-text-muted sm:text-[13px]">{subtitle}</p>
-          ) : null}
         </div>
 
         <div className="flex shrink-0 items-center gap-1.5">
