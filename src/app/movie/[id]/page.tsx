@@ -299,6 +299,7 @@ export default async function MovieDetailPage({
   const backdropUrl = buildImageUrl(override?.backdropUrl ?? movie.backdropPath ?? (youtubeVideo ? movie.posterPath : null), "original");
   const posterUrl =
     buildImageUrl(override?.posterUrl ?? movie.posterPath, "w500") ?? "/images/poster-fallback.svg";
+  const isLandscapePoster = !override?.posterUrl && movie.artworkType === "landscape_thumbnail";
   const overview =
     movie.overview ||
     override?.overview ||
@@ -368,7 +369,7 @@ export default async function MovieDetailPage({
               preload
               unoptimized={!isTmdbImageUrl(posterUrl)}
               sizes="(max-width: 640px) 176px, (max-width: 1024px) 224px, 256px"
-                            className={movie.artworkType === "landscape_thumbnail" ? "object-contain opacity-100" : "object-cover opacity-100"}
+                            className={isLandscapePoster ? "object-contain opacity-100" : "object-cover opacity-100"}
             />
           </div>
 
