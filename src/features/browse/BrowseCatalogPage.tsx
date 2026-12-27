@@ -4,7 +4,7 @@ import { BrowseFilters } from "@/features/browse/BrowseFilters";
 import { InfiniteCatalogGrid } from "@/features/browse/InfiniteCatalogGrid";
 import { getCountryName, MIN_HOMEPAGE_MOVIE_DATE } from "@/lib/format";
 import { getServerI18n } from "@/lib/i18n/server";
-import { getMediaProvider, type MediaType } from "@/lib/media-provider";
+import { getMediaProvider, type DiscoverFilters, type MediaType, type SortOption } from "@/lib/media-provider";
 import { discoverQuerySchema } from "@/lib/security";
 
 export const dynamic = "force-dynamic";
@@ -37,7 +37,8 @@ export async function BrowseCatalogPage({
     return Array.isArray(val) ? val[0] : val;
   };
 
-  const defaultSortBy = type === "movie" ? "primary_release_date.desc" : "first_air_date.desc";
+  const defaultSortBy: SortOption =
+    type === "movie" ? "primary_release_date.desc" : "first_air_date.desc";
 
   const parsed = discoverQuerySchema.safeParse({
     type,
@@ -53,7 +54,7 @@ export async function BrowseCatalogPage({
     sortBy: pick("sortBy") || defaultSortBy,
   });
 
-  const filters = parsed.success
+  const filters: DiscoverFilters = parsed.success
     ? parsed.data
     : { type, page: 1, sortBy: defaultSortBy };
 
@@ -80,7 +81,7 @@ export async function BrowseCatalogPage({
   const catalog =
     catalogResult.status === "fulfilled"
       ? catalogResult.value
-      : { page: filters.page, totalPages: 1, totalResults: 0, results: [] };
+      : { page: filters.page ?? 1, totalPages: 1, totalResults: 0, results: [] };
 
   const isKDrama = type === "tv" && filters.originCountry === "KR";
   const isTvShowsFilter = type === "tv" && Boolean(filters.genre?.includes("|"));
@@ -175,7 +176,7 @@ export async function BrowseCatalogPage({
                 ? (filters.voteCountGte ?? 50)
                 : filters.voteCountGte,
             minRating: filters.minRating,
-            sortBy: filters.sortBy,
+            sortBy: filters.sortBy ?? defaultSortBy,
             isKDrama,
           }}
         />
