@@ -36,7 +36,7 @@ const COUNTRIES = [
   { value: "NG", label: "Nigeria" },
 ];
 
-const YEARS = Array.from({ length: 40 }, (_, i) => new Date().getFullYear() + 1 - i);
+const YEARS = Array.from({ length: 40 }, (_, i) => new Date().getFullYear() - i);
 
 export function BrowseFilters({
   mediaType,
