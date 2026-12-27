@@ -500,6 +500,8 @@ export default async function HomePage() {
       {feeds.heroSlides.length > 0 ? <HeroBanner slides={feeds.heroSlides} /> : null}
 
       <MediaCarousel
+        cleanCards
+        hideSubtitle
         indexLabel="01"
         title={t.homeComingSoonTitle}
         subtitle={t.homeComingSoonSubtitle}
@@ -508,6 +510,8 @@ export default async function HomePage() {
       />
 
       <MediaCarousel
+        cleanCards
+        hideSubtitle
         indexLabel="02"
         title={t.homeTrendingMoviesTitle}
         subtitle={t.homeTrendingMoviesSubtitle}
@@ -516,6 +520,8 @@ export default async function HomePage() {
       />
 
       <MediaCarousel
+        cleanCards
+        hideSubtitle
         indexLabel="03"
         title={t.homeTrendingSeriesTitle}
         subtitle={t.homeTrendingSeriesSubtitle}
@@ -524,6 +530,8 @@ export default async function HomePage() {
       />
 
       <MediaCarousel
+        cleanCards
+        hideSubtitle
         indexLabel="04"
         title={t.homeTrendingKDramaTitle}
         subtitle={t.homeTrendingKDramaSubtitle}
@@ -533,6 +541,8 @@ export default async function HomePage() {
 
       {feeds.trendingNollywoodMovies.length > 0 ? (
         <MediaCarousel
+        cleanCards
+        hideSubtitle
           indexLabel="05"
           title="Trending Nollywood"
           subtitle="Verified 2026 Nigerian film premieres · ranked by real YouTube views and engagement"
@@ -550,6 +560,8 @@ export default async function HomePage() {
       )}
 
       <MediaCarousel
+        cleanCards
+        hideSubtitle
         indexLabel="06"
         title={t.homeTrendingTvShowsTitle}
         subtitle={t.homeTrendingTvShowsSubtitle}
