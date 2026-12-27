@@ -64,6 +64,7 @@ describe("homepage clean presentation", () => {
       id: -123,
       title: "OKOSISI",
       posterPath: "https://i.ytimg.com/vi/CKkuFOL0LSk/hqdefault.jpg",
+      artworkType: "landscape_thumbnail",
       href: "/movie/yt-CKkuFOL0LSk",
     };
     const { unmount } = renderWithI18n(<MediaCard media={nollywood} cleanPresentation />);
