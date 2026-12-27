@@ -54,6 +54,82 @@ interface NollywoodCandidate {
   comments: number;
 }
 
+// Verified 2026 releases from Uche Montana TV. Snapshot metrics are a resilient
+// fallback (captured from public YouTube listings on 2026-12-27); live API data
+// replaces these values whenever YouTube is available.
+const CURATED_2026_CANDIDATES: NollywoodCandidate[] = [
+  {
+    id: "-yVrN03f610", title: "MONICA - UCHE MONTANA, JOHN EKANEM, Latest 2026 Nigerian Movie",
+    description: "A romantic drama from Uche Montana TV, starring Uche Montana and John Ekanem.",
+    publishedAt: "2026-03-07", channelId: "UCGRC6hm8mD8WqeY0auwrCrQ", channelTitle: "Uche Montana TV",
+    thumbnail: "https://i.ytimg.com/vi/-yVrN03f610/hqdefault.jpg", durationMinutes: 124,
+    views: 29_791_814, likes: 348_000, comments: 0,
+  },
+  {
+    id: "YsW3tcUcvuY", title: "BEYOND BLOOD - UCHE MONTANA, EMEKA IKE, Latest 2026 Nigerian Movie",
+    description: "When betrayal turns into a desire for revenge, how far can someone go to make things right? A Nollywood drama about family conflict, secrets and vengeance.",
+    publishedAt: "2026-11-07", channelId: "UCGRC6hm8mD8WqeY0auwrCrQ", channelTitle: "Uche Montana TV",
+    thumbnail: "https://i.ytimg.com/vi/YsW3tcUcvuY/hqdefault.jpg", durationMinutes: 173,
+    views: 25_890_759, likes: 282_000, comments: 0,
+  },
+  {
+    id: "Vzg7hNXk7lo", title: "THE MERGER - UCHE MONTANA, TIMINI EGBUSON, Latest 2026 Nigerian Movie",
+    description: "An emotional Nollywood drama about love, attraction, complicated relationships and unexpected connections.",
+    publishedAt: "2026-09-05", channelId: "UCGRC6hm8mD8WqeY0auwrCrQ", channelTitle: "Uche Montana TV",
+    thumbnail: "https://i.ytimg.com/vi/Vzg7hNXk7lo/hqdefault.jpg", durationMinutes: 95,
+    views: 13_938_094, likes: 101_000, comments: 0,
+  },
+  {
+    id: "4L1xY-tSOCw", title: "SECOND CHANCES - UCHE MONTANA, BIMBO ADEMOYE, BAMBAM OLAWUNMI, Latest 2026 Nigerian Movie",
+    description: "An emotional drama about resilience, forgiveness, new beginnings and rebuilding life after loss.",
+    publishedAt: "2026-08-15", channelId: "UCGRC6hm8mD8WqeY0auwrCrQ", channelTitle: "Uche Montana TV",
+    thumbnail: "https://i.ytimg.com/vi/4L1xY-tSOCw/hqdefault.jpg", durationMinutes: 164,
+    views: 19_381_127, likes: 183_000, comments: 0,
+  },
+  {
+    id: "Ia47wPj0Z7o", title: "A PLACE WITH YOU - UCHE MONTANA, CHIDI DIKE, Latest 2026 Nigerian Movie",
+    description: "An emotional romantic drama about fate, healing and choosing love despite fear.",
+    publishedAt: "2026-01-31", channelId: "UCGRC6hm8mD8WqeY0auwrCrQ", channelTitle: "Uche Montana TV",
+    thumbnail: "https://i.ytimg.com/vi/Ia47wPj0Z7o/hqdefault.jpg", durationMinutes: 115,
+    views: 12_893_951, likes: 141_000, comments: 0,
+  },
+  {
+    id: "nQ14h3EDlR0", title: "BEAUTY IS THE BEAST - UCHE MONTANA, KUNLE REMI, Latest 2026 Nigerian Movie",
+    description: "A romantic drama about fate, healing and choosing love despite fear.",
+    publishedAt: "2026-02-14", channelId: "UCGRC6hm8mD8WqeY0auwrCrQ", channelTitle: "Uche Montana TV",
+    thumbnail: "https://i.ytimg.com/vi/nQ14h3EDlR0/hqdefault.jpg", durationMinutes: 118,
+    views: 7_591_345, likes: 73_000, comments: 0,
+  },
+  {
+    id: "tYp-UskX0cM", title: "THE LONG WAY HOME - UCHE MONTANA, MAURICE SAM, NADIA BUARI, Latest 2026 Nigerian Movie",
+    description: "A Nigerian romantic drama featuring Uche Montana, Maurice Sam and Nadia Buari.",
+    publishedAt: "2026-07-04", channelId: "UCGRC6hm8mD8WqeY0auwrCrQ", channelTitle: "Uche Montana TV",
+    thumbnail: "https://i.ytimg.com/vi/tYp-UskX0cM/hqdefault.jpg", durationMinutes: 133,
+    views: 11_164_020, likes: 128_000, comments: 0,
+  },
+  {
+    id: "7jteLIoNDaQ", title: "MONICA 2 - UCHE MONTANA, BLESSING ONWUKWE, JOSEPH MOMODU, Latest 2026 Nigerian Movie",
+    description: "A Nigerian feature film starring Uche Montana, Blessing Onwukwe and Joseph Momodu.",
+    publishedAt: "2026-05-02", channelId: "UCGRC6hm8mD8WqeY0auwrCrQ", channelTitle: "Uche Montana TV",
+    thumbnail: "https://i.ytimg.com/vi/7jteLIoNDaQ/hqdefault.jpg", durationMinutes: 130,
+    views: 29_139_793, likes: 510_000, comments: 0,
+  },
+  {
+    id: "G8DHZC-JJgU", title: "WINGS TO FLY - UCHE MONTANA, BLOSSOM CHUKWUJEKWU, MICHAEL DAPPA, Latest 2026 Nigerian Movie",
+    description: "A romantic drama about passion, betrayal and life-changing decisions.",
+    publishedAt: "2026-03-22", channelId: "UCGRC6hm8mD8WqeY0auwrCrQ", channelTitle: "Uche Montana TV",
+    thumbnail: "https://i.ytimg.com/vi/G8DHZC-JJgU/hqdefault.jpg", durationMinutes: 114,
+    views: 7_764_441, likes: 92_000, comments: 0,
+  },
+  {
+    id: "CKkuFOL0LSk", title: "OKOSISI - UCHE MONTANA, YUL EDOCHIE, Latest 2026 Nigerian Full Movie",
+    description: "A Nollywood family drama about tradition, marriage, sacrifice and the pressure of family expectations.",
+    publishedAt: "2026-12-12", channelId: "UCGRC6hm8mD8WqeY0auwrCrQ", channelTitle: "Uche Montana TV",
+    thumbnail: "https://i.ytimg.com/vi/CKkuFOL0LSk/hqdefault.jpg", durationMinutes: 153,
+    views: 16_305_167, likes: 166_000, comments: 0,
+  },
+];
+
 export interface NollywoodYouTubeDetail {
   videoId: string;
   media: MediaSummary;
@@ -262,34 +338,52 @@ async function discoverCandidates(apiKey: string): Promise<NollywoodCandidate[]>
   });
 }
 
-export async function getTrendingNollywoodVideos(limit = 20): Promise<MediaSummary[]> {
-  const apiKey = getApiKey();
-  if (!apiKey) {
-    console.error("[Nollywood YouTube] Server-side YOUTUBE_API_KEY is unavailable.");
-    return [];
-  }
-  try {
-    const candidates = await discoverCandidates(apiKey);
-    const now = Date.now();
-    return candidates
-      .sort((a, b) => rankScore(b, now) - rankScore(a, now) || b.views - a.views)
-      .slice(0, Math.max(0, limit))
-      .map(makeMedia);
-  } catch (error) {
-    console.error(
-      "[Nollywood YouTube] Discovery failed; homepage will use the cached 2026 TMDB fallback.",
-      error,
-    );
-    return [];
-  }
+function toDetail(video: NollywoodCandidate): NollywoodYouTubeDetail {
+  return {
+    videoId: video.id,
+    media: makeMedia(video),
+    channelTitle: video.channelTitle,
+    views: video.views,
+    likes: video.likes,
+    comments: video.comments,
+    durationMinutes: video.durationMinutes,
+    watchUrl: "https://www.youtube.com/watch?v=" + video.id,
+  };
 }
 
+/** Live 2026 feature films; verified snapshot entries prevent an empty shelf during API outages. */
+export async function getTrendingNollywoodVideos(limit = 20): Promise<MediaSummary[]> {
+  const apiKey = getApiKey();
+  const merged = new Map(CURATED_2026_CANDIDATES.map((video) => [video.id, video]));
+
+  if (!apiKey) {
+    console.error("[Nollywood YouTube] Server-side YOUTUBE_API_KEY is unavailable; using verified 2026 snapshot.");
+  } else {
+    try {
+      const liveCandidates = await discoverCandidates(apiKey);
+      for (const candidate of liveCandidates) merged.set(candidate.id, candidate);
+    } catch (error) {
+      console.error("[Nollywood YouTube] Discovery failed; using verified 2026 snapshot and cached TMDB fallback.", error);
+    }
+  }
+
+  const now = Date.now();
+  return [...merged.values()]
+    .filter(isVerified2026FullMovie)
+    .sort((a, b) => rankScore(b, now) - rankScore(a, now) || b.views - a.views)
+    .slice(0, Math.max(0, limit))
+    .map(makeMedia);
+}
+
+/** Re-fetches a validated YouTube movie; a verified snapshot keeps detail links usable during outages. */
 export async function getNollywoodYouTubeDetail(
   videoId: string,
 ): Promise<NollywoodYouTubeDetail | null> {
   if (!/^[A-Za-z0-9_-]{11}$/.test(videoId)) return null;
+  const fallback = CURATED_2026_CANDIDATES.find((video) => video.id === videoId);
   const apiKey = getApiKey();
-  if (!apiKey) return null;
+  if (!apiKey) return fallback ? toDetail(fallback) : null;
+
   try {
     const url = new URL("https://www.googleapis.com/youtube/v3/videos");
     url.searchParams.set("part", "snippet,statistics,contentDetails");
@@ -297,11 +391,12 @@ export async function getNollywoodYouTubeDetail(
     url.searchParams.set("key", apiKey);
     const response = await youtubeRequest<YouTubeVideoResponse>(url);
     const item = response.items?.[0];
-    if (!item?.id || !item.snippet) return null;
+    if (!item?.id || !item.snippet) return fallback ? toDetail(fallback) : null;
+
     const trusted = TRUSTED_NOLLYWOOD_CHANNELS.find(
       (channel) => channel.id === item.snippet?.channelId,
     );
-    if (!trusted) return null;
+    if (!trusted) return fallback ? toDetail(fallback) : null;
 
     const candidate: NollywoodCandidate = {
       id: videoId,
@@ -320,19 +415,9 @@ export async function getNollywoodYouTubeDetail(
       likes: Number(item.statistics?.likeCount ?? 0),
       comments: Number(item.statistics?.commentCount ?? 0),
     };
-    if (!isVerified2026FullMovie(candidate)) return null;
-    return {
-      videoId,
-      media: makeMedia(candidate),
-      channelTitle: candidate.channelTitle,
-      views: candidate.views,
-      likes: candidate.likes,
-      comments: candidate.comments,
-      durationMinutes: candidate.durationMinutes,
-      watchUrl: "https://www.youtube.com/watch?v=" + videoId,
-    };
+    return isVerified2026FullMovie(candidate) ? toDetail(candidate) : fallback ? toDetail(fallback) : null;
   } catch (error) {
-    console.error("[Nollywood YouTube] Detail lookup failed.", error);
-    return null;
+    console.error("[Nollywood YouTube] Detail lookup failed; using verified snapshot when available.", error);
+    return fallback ? toDetail(fallback) : null;
   }
 }
