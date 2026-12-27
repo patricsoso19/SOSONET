@@ -36,7 +36,7 @@ export function InfiniteCatalogGrid({
   filters: InfiniteDiscoverFilters;
 }) {
   const { t, locale } = useI18n();
-  const [items, setItems] = useState<MediaSummary[]>(initialItems);
+  const [items, setItems] = useState<MediaSummary[]>(() =>\n    filters.continuePreviousYears ? rankYearlyMovies(initialItems) : initialItems,\n  );
   const [nextPage, setNextPage] = useState<number>(initialPage + 1);\n  const [activeYear, setActiveYear] = useState<number>(filters.year ?? new Date().getFullYear());
   const [hasMore, setHasMore] = useState<boolean>(initialPage < totalPages);
   const [loading, setLoading] = useState(false);
@@ -105,7 +105,7 @@ export function InfiniteCatalogGrid({
       }
 
       if (additions.length > 0) {
-        setItems((prev) => [...prev, ...additions]);
+        setItems((prev) => {\n          const combined = [...prev, ...additions];\n          return filters.continuePreviousYears ? rankYearlyMovies(combined) : combined;\n        });
       }
 
       const reachedEnd = data.page >= data.totalPages || data.results.length === 0;
