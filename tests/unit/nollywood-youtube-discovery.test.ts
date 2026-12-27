@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
+vi.mock("next/cache", () => ({ unstable_cache: (fn: (...args: unknown[]) => unknown) => fn }));
 
 import {
   getNollywoodYouTubeDetail,
@@ -137,7 +138,10 @@ describe("verified Nollywood YouTube discovery", () => {
     const liveResult = results.find((item) => item.href === "/movie/yt-AAAAAAAAAAA");
     expect(liveResult).toMatchObject({
       title: "THE 2026 HIT",
-      releaseDate: "2026-12-10",
+      releaseDate: null,
+      sourcePublishedAt: "2026-12-10T18:00:00Z",
+      artworkType: "landscape_thumbnail",
+      overview: "",
       originCountry: ["NG"],
       rating: 0,
       popularity: 2_500_000,
@@ -145,7 +149,7 @@ describe("verified Nollywood YouTube discovery", () => {
       badgeLabel: "Nollywood",
     });
     expect(liveResult?.posterPath).toContain("AAAAAAAAAAA");
-    expect(results.every((item) => item.releaseDate?.startsWith("2026-"))).toBe(true);
+    expect(results.every((item) => item.releaseDate === null && item.sourcePublishedAt?.startsWith("2026-"))).toBe(true);
     expect(results.some((item) => item.href === "/movie/yt-BBBBBBBBBBB")).toBe(false);
     expect(fetchMock).toHaveBeenCalled();
   });
@@ -183,7 +187,7 @@ describe("verified Nollywood YouTube discovery", () => {
       likes: 45_000,
       durationMinutes: 130,
       watchUrl: "https://www.youtube.com/watch?v=AAAAAAAAAAA",
-      media: { releaseDate: "2026-12-10", href: "/movie/yt-AAAAAAAAAAA" },
+      media: { releaseDate: null, sourcePublishedAt: "2026-12-10T18:00:00Z", artworkType: "landscape_thumbnail", overview: "", href: "/movie/yt-AAAAAAAAAAA" },
     });
   });
 
@@ -197,7 +201,7 @@ describe("verified Nollywood YouTube discovery", () => {
 
     const results = await getTrendingNollywoodVideos(20);
     expect(results).toHaveLength(10);
-    expect(results.every((item) => item.releaseDate?.startsWith("2026-"))).toBe(true);
+    expect(results.every((item) => item.releaseDate === null && item.sourcePublishedAt?.startsWith("2026-"))).toBe(true);
     expect(results.every((item) => item.href?.startsWith("/movie/yt-"))).toBe(true);
     expect(results.every((item) => item.rating === 0)).toBe(true);
   });
@@ -213,7 +217,7 @@ describe("verified Nollywood YouTube discovery", () => {
     const detail = await getNollywoodYouTubeDetail("CKkuFOL0LSk");
     expect(detail).toMatchObject({
       videoId: "CKkuFOL0LSk",
-      media: { title: "OKOSISI", releaseDate: "2026-12-12" },
+      media: { title: "OKOSISI", releaseDate: null, sourcePublishedAt: "2026-12-12", artworkType: "landscape_thumbnail", overview: "" },
       channelTitle: "Uche Montana TV",
       watchUrl: "https://www.youtube.com/watch?v=CKkuFOL0LSk",
     });
