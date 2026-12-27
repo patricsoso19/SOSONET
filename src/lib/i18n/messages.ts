@@ -418,7 +418,7 @@ const EN_MESSAGES: UiMessages = {
   noMatchingTitlesTitle: "No matching titles",
   noMatchingTitlesDesc: "Try clearing one or more filters to broaden your discovery results.",
   officialTrailer: "Official Trailer",
-  trailerUnavailableTitle: "Official trailer is not available yet.",
+  trailerUnavailableTitle: "Trailer currently unavailable.",
   trailerUnavailableDesc: "SosoNet displays only verified official trailers when released.",
   playTrailerAria: "Play official trailer",
   watchNow: "Watch Now",

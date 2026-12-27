@@ -37,10 +37,8 @@ jobs:
       - name: Typecheck
         run: npm run typecheck
 
-      # The existing Reels full-platform fixture is absent from this repository checkout.
-      # Keep this Movies/Homepage PR verifiable without changing Reels source or its tests.
-      - name: Unit tests (exclude unrelated Reels full-platform fixture)
-        run: npm run test -- --exclude tests/unit/reels-full-platform.test.ts
+      - name: Unit tests
+        run: npm run test
 
       - name: Production build
         run: npm run build

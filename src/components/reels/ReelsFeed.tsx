@@ -128,9 +128,11 @@ function isPlayableReel(reel: ReelItem): boolean {
 export function ReelsFeed({
   initialGenre,
   initialReels,
+  initialLoadError = null,
 }: {
   initialGenre: ReelGenreSlug;
   initialReels: ReelItem[];
+  initialLoadError?: string | null;
 }) {
   const router = useRouter();
   const { authenticated } = useAuth();
@@ -146,7 +148,7 @@ export function ReelsFeed({
   const [loading, setLoading] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [hasMore, setHasMore] = useState(initialReels.length >= 100);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(initialLoadError);
   const [activeIndex, setActiveIndex] = useState(0);
   const [muted, setMuted] = useState(true);
   const [heartBurstId, setHeartBurstId] = useState<string | null>(null);

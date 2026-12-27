@@ -5,8 +5,9 @@ import type { NollywoodYouTubeDetail } from "@/lib/nollywood/youtube-discovery";
  * Normalize a verified YouTube-discovered Nollywood title into the same
  * MovieDetail contract consumed by the standard SosoNet movie page.
  *
- * YouTube upload metadata is deliberately not promoted to movie metadata:
- * the full-film description, thumbnail, upload URL and channel stay internal.
+ * YouTube upload captions and source URLs are never promoted to movie metadata.
+ * A trusted source thumbnail is retained as an artwork fallback when TMDB has
+ * no exact movie match, so homepage and detail pages stay image-consistent.
  */
 export async function normalizeNollywoodYouTubeMovie(
   video: NollywoodYouTubeDetail,
@@ -25,9 +26,7 @@ export async function normalizeNollywoodYouTubeMovie(
         if (!item.originCountry?.some((country) => country.toUpperCase() === "NG")) return false;
         const candidate = normalizeTitle(item.title);
         return Boolean(candidate && wanted && (
-          candidate === wanted ||
-          candidate.startsWith(wanted) ||
-          wanted.startsWith(candidate)
+          candidate === wanted
         ));
       });
 
@@ -51,15 +50,15 @@ export async function normalizeNollywoodYouTubeMovie(
       }).catch(() => ({ page: 1, totalPages: 1, totalResults: 0, results: [] }))
     : { page: 1, totalPages: 1, totalResults: 0, results: [] };
 
-  // Without a verified TMDB record, preserve only the verified title and
-  // 2026 premiere date. Never use a YouTube thumbnail as the movie poster,
-  // an upload caption as the synopsis, or the full movie as a trailer.
+  // Without a verified TMDB record, retain the trusted channel thumbnail as
+  // artwork only. It is rendered with object-contain on poster surfaces.
+  // Never promote upload captions to the official synopsis or full movie to trailer.
   return {
     ...video.media,
     mediaType: "movie",
     overview: "",
-    posterPath: null,
-    backdropPath: null,
+    posterPath: video.media.posterPath,
+    backdropPath: video.media.backdropPath ?? video.media.posterPath,
     rating: 0,
     voteCount: 0,
     popularity: 0,
