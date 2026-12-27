@@ -6,7 +6,7 @@ const WESTERN_MARKETS = new Set(["US", "GB", "CA", "AU", "NZ", "IE"]);
 export function isIndianProduction(item: MediaSummary): boolean {
   const language = item.originalLanguage?.toLowerCase() ?? "";
   const countries = (item.originCountry ?? []).map((country) => country.toUpperCase());
-  return countries.includes("IN") || INDIA_LANGUAGES.has(language);
+  return countries.length > 0 ? countries.includes("IN") : INDIA_LANGUAGES.has(language);
 }
 
 export function isHollywoodProduction(item: MediaSummary): boolean {

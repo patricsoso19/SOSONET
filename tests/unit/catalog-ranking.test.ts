@@ -39,6 +39,16 @@ describe("catalog curation ranking", () => {
     expect(ranked.map((item) => item.id)).toEqual([1, 2, 5, 3, 4, 6]);
   });
 
+  it("prioritizes Hollywood series year by year while retaining Indian series lower down", () => {
+    const items = [
+      media({ id: 20, mediaType: "tv", title: "Hollywood Series", releaseDate: "2026-02-01", originCountry: ["US"] }),
+      media({ id: 21, mediaType: "tv", title: "International Series", releaseDate: "2026-03-01", originalLanguage: "fr", originCountry: ["FR"] }),
+      media({ id: 22, mediaType: "tv", title: "Indian Series", releaseDate: "2026-04-01", originalLanguage: "hi", originCountry: ["IN"] }),
+      media({ id: 23, mediaType: "tv", title: "Older Series", releaseDate: "2025-01-01", originCountry: ["GB"] }),
+    ];
+    expect(rankYearlyCatalogItems(items, "tv").map((item) => item.id)).toEqual([20, 21, 22, 23]);
+  });
+
   it("does not mistake English-language Nigerian productions for Hollywood", () => {
     const nollywood = media({ id: 12, originalLanguage: "en", originCountry: ["NG"] });
     expect(isHollywoodProduction(nollywood)).toBe(false);
