@@ -47,19 +47,7 @@ export async function generateMetadata({
 
   if (id.startsWith("yt-")) {
     const video = await getNollywoodYouTubeDetail(id.slice(3));
-    if (!video) return { title: "Movie" };
-    const provider = getMediaProvider();
-    const movie = await normalizeNollywoodYouTubeMovie(video, provider, tmdbLanguage);
-    const poster = buildImageUrl(movie.backdropPath ?? movie.posterPath, "w1280");
-    return {
-      title: movie.title,
-      description: movie.overview || `Movie details for ${movie.title}.`,
-      openGraph: {
-        title: movie.title,
-        description: movie.overview || undefined,
-        images: poster ? [poster] : undefined,
-      },
-    };
+    return video ? { title: video.media.title } : { title: "Movie" };
   }
 
   if (id.startsWith("custom-")) {
