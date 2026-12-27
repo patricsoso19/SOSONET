@@ -94,7 +94,7 @@ describe("Nollywood source normalization", () => {
     expect(result.videos[0]?.key).toBe("BBBBBBBBBBB");
   });
 
-  it("does not promote YouTube thumbnails, upload captions, full movie URLs or channel labels when TMDB has no match", async () => {
+  it("preserves trusted artwork but does not promote upload captions, full movie URLs or channel labels when TMDB has no match", async () => {
     const provider = {
       isConfigured: () => true,
       searchByType: vi.fn().mockResolvedValue({ results: [] }),
@@ -106,8 +106,8 @@ describe("Nollywood source normalization", () => {
 
     expect(result.title).toBe("MONICA");
     expect(result.releaseDate).toBe("2026-03-07");
-    expect(result.posterPath).toBeNull();
-    expect(result.backdropPath).toBeNull();
+    expect(result.posterPath).toBe(youtubeDetail.media.posterPath);
+    expect(result.backdropPath).toBe(youtubeDetail.media.backdropPath);
     expect(result.overview).toBe("");
     expect(result.videos).toEqual([]);
     expect(result.cast).toEqual([]);
@@ -134,7 +134,7 @@ describe("Nollywood source normalization", () => {
 
     const result = await normalizeNollywoodYouTubeMovie(youtubeDetail, provider, "en-US");
 
-    expect(result.posterPath).toBeNull();
+    expect(result.posterPath).toBe(youtubeDetail.media.posterPath);
     expect(provider.getMovieDetail).not.toHaveBeenCalled();
   });
 });
