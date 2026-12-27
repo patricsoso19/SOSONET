@@ -19,6 +19,7 @@ export function MediaCard({
   const { t } = useI18n();
   const posterUrl = buildImageUrl(media.posterPath, "w500") ?? "/images/poster-fallback.svg";
   const href = media.href ?? `/${media.mediaType}/${media.id}`;
+  const isYouTubeVideo = href.startsWith("https://www.youtube.com/watch?v=");
   const badgeText =
     media.badgeLabel === "K-Drama"
       ? t.kDramaBadge
@@ -31,6 +32,8 @@ export function MediaCard({
       <div className="relative aspect-[2/3] w-full overflow-hidden rounded-xl border border-border bg-surface-elevated shadow-sm transition-all duration-300 group-hover:-translate-y-0.5 group-hover:border-accent/60 group-hover:shadow-xl">
         <Link
           href={href}
+          target={isYouTubeVideo ? "_blank" : undefined}
+          rel={isYouTubeVideo ? "noopener noreferrer" : undefined}
           className="block h-full w-full rounded-xl focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-accent"
         >
           <Image
@@ -53,9 +56,11 @@ export function MediaCard({
 
         <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between p-2">
           <RatingBadge rating={media.rating} />
-          <div className="pointer-events-auto opacity-100 sm:opacity-0 sm:transition-opacity sm:group-hover:opacity-100 sm:focus-within:opacity-100">
-            <LibraryActionButtons media={media} compact />
-          </div>
+          {!isYouTubeVideo ? (
+            <div className="pointer-events-auto opacity-100 sm:opacity-0 sm:transition-opacity sm:group-hover:opacity-100 sm:focus-within:opacity-100">
+              <LibraryActionButtons media={media} compact />
+            </div>
+          ) : null}
         </div>
 
         <div className="pointer-events-none absolute bottom-2 start-2 end-2 flex flex-wrap items-center gap-1">
@@ -71,7 +76,7 @@ export function MediaCard({
         </div>
       </div>
 
-      <Link href={href} className="mt-2 space-y-0.5">
+      <Link href={href} target={isYouTubeVideo ? "_blank" : undefined} rel={isYouTubeVideo ? "noopener noreferrer" : undefined} className="mt-2 space-y-0.5">
         <h3 className="line-clamp-1 text-[13px] font-semibold leading-snug text-text transition-colors group-hover:text-accent sm:text-sm">
           {media.title}
         </h3>
