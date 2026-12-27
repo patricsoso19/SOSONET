@@ -133,8 +133,9 @@ describe("verified Nollywood YouTube discovery", () => {
 
     const results = await getTrendingNollywoodVideos(20);
 
-    expect(results).toHaveLength(1);
-    expect(results[0]).toMatchObject({
+    expect(results).toHaveLength(11);
+    const liveResult = results.find((item) => item.href === "/movie/yt-AAAAAAAAAAA");
+    expect(liveResult).toMatchObject({
       title: "THE 2026 HIT",
       releaseDate: "2026-12-10",
       originCountry: ["NG"],
@@ -143,7 +144,9 @@ describe("verified Nollywood YouTube discovery", () => {
       href: "/movie/yt-AAAAAAAAAAA",
       badgeLabel: "Nollywood",
     });
-    expect(results[0]?.posterPath).toContain("AAAAAAAAAAA");
+    expect(liveResult?.posterPath).toContain("AAAAAAAAAAA");
+    expect(results.every((item) => item.releaseDate?.startsWith("2026-"))).toBe(true);
+    expect(results.some((item) => item.href === "/movie/yt-BBBBBBBBBBB")).toBe(false);
     expect(fetchMock).toHaveBeenCalled();
   });
 
@@ -181,6 +184,38 @@ describe("verified Nollywood YouTube discovery", () => {
       durationMinutes: 130,
       watchUrl: "https://www.youtube.com/watch?v=AAAAAAAAAAA",
       media: { releaseDate: "2026-12-10", href: "/movie/yt-AAAAAAAAAAA" },
+    });
+  });
+
+  it("keeps ten verified 2026 titles available when YouTube API requests fail", async () => {
+    vi.stubEnv("YOUTUBE_API_KEY", "test-server-key");
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response("quota exceeded", { status: 403 })),
+    );
+
+    const results = await getTrendingNollywoodVideos(20);
+    expect(results).toHaveLength(10);
+    expect(results.every((item) => item.releaseDate?.startsWith("2026-"))).toBe(true);
+    expect(results.every((item) => item.href?.startsWith("/movie/yt-"))).toBe(true);
+    expect(results.every((item) => item.rating === 0)).toBe(true);
+  });
+
+  it("serves a verified cached detail page if YouTube is temporarily unavailable", async () => {
+    vi.stubEnv("YOUTUBE_API_KEY", "test-server-key");
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response("temporarily unavailable", { status: 503 })),
+    );
+
+    const detail = await getNollywoodYouTubeDetail("CKkuFOL0LSk");
+    expect(detail).toMatchObject({
+      videoId: "CKkuFOL0LSk",
+      media: { title: "OKOSISI", releaseDate: "2026-12-12" },
+      channelTitle: "Uche Montana TV",
+      watchUrl: "https://www.youtube.com/watch?v=CKkuFOL0LSk",
     });
   });
 
