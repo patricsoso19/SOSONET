@@ -7,24 +7,19 @@ const PUBLISHED_AFTER = "2026-01-01T00:00:00Z";
 const PUBLISHED_BEFORE = "2027-01-01T00:00:00Z";
 const CACHE_SECONDS = 21_600;
 
-// Official, established Nigerian film-maker / production channels.
-// These channel IDs are the allow-list; generic search results are never trusted.
 const TRUSTED_NOLLYWOOD_CHANNELS = [
   { id: "UCbvdwZvZgdl-pPyomEmaEfg", name: "Omoni Oboli TV" },
   { id: "UCLgjn9SPLG7BxyuFB_uNfXQ", name: "BIODUNSTEPHEN TV" },
   { id: "UCzKrLr1ZD1uds-7c7vaSjVA", name: "Uche Nancy TV" },
 ] as const;
 
-interface YouTubeThumbnail {
-  url?: string;
-}
+interface YouTubeThumbnail { url?: string; }
 interface YouTubeSnippet {
   title?: string;
   description?: string;
   publishedAt?: string;
   channelId?: string;
   channelTitle?: string;
-  categoryId?: string;
   thumbnails?: {
     maxres?: YouTubeThumbnail;
     high?: YouTubeThumbnail;
@@ -39,17 +34,10 @@ interface YouTubeSearchItem {
 interface YouTubeVideoItem {
   id?: string;
   snippet?: YouTubeSnippet;
-  statistics?: {
-    viewCount?: string;
-    likeCount?: string;
-    commentCount?: string;
-  };
+  statistics?: { viewCount?: string; likeCount?: string; commentCount?: string; };
   contentDetails?: { duration?: string };
 }
-interface YouTubeResponse {
-  items?: YouTubeVideoItem[];
-  error?: { message?: string; errors?: Array<{ reason?: string }> };
-}
+interface YouTubeResponse { items?: YouTubeVideoItem[]; }
 interface NollywoodCandidate {
   id: string;
   title: string;
@@ -75,17 +63,17 @@ export interface NollywoodYouTubeDetail {
   watchUrl: string;
 }
 
-const EXCLUDED_TITLE = /\\b(trailer|teaser|official video|music video|soundtrack|behind the scenes|review|reaction|recap|clip|short film|episode|part\\s*[2-9])\\b/i;
-const FULL_MOVIE_TITLE = /\\bfull\\s+movies?\\b/i;
+const EXCLUDED_TITLE =
+  /\b(trailer|teaser|official video|music video|soundtrack|behind the scenes|review|reaction|recap|clip|short film|episode|part\s*[2-9])\b/i;
+const FULL_MOVIE_TITLE = /\bfull\s+movies?\b/i;
 
 function parseDurationMinutes(value: string | undefined): number {
   if (!value) return 0;
-  const match = value.match(/^PT(?:(\\d+)H)?(?:(\\d+)M)?(?:(\\d+)S)?$/);
+  const match = value.match(/^PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/);
   if (!match) return 0;
-  const hours = Number(match[1] ?? 0);
-  const minutes = Number(match[2] ?? 0);
-  const seconds = Number(match[3] ?? 0);
-  return hours * 60 + minutes + seconds / 60;
+  return Number(match[1] ?? 0) * 60 +
+    Number(match[2] ?? 0) +
+    Number(match[3] ?? 0) / 60;
 }
 
 function stableVideoId(videoId: string): number {
@@ -97,18 +85,24 @@ function stableVideoId(videoId: string): number {
   return -((hash >>> 0) % 2_000_000_000) - 1;
 }
 
+function cleanMovieTitle(title: string): string {
+  return title
+    .replace(/\s*(?:\||-)\s*(?:Nigerian|Nollywood) Movies? 2026.*$/i, "")
+    .replace(/\s*\(Full Movie\)$/i, "")
+    .trim();
+}
+
 function makeMedia(video: NollywoodCandidate): MediaSummary {
-  const publishedDate = video.publishedAt.slice(0, 10);
   return {
     id: stableVideoId(video.id),
     mediaType: "movie",
-    title: video.title\n      .replace(/\\s*(?:\\||-)\\s*(?:Nigerian|Nollywood) Movies? 2026.*$/i, "")\n      .replace(/\\s*\\(Full Movie\\)$/i, "")\n      .trim(),
+    title: cleanMovieTitle(video.title),
     originalTitle: video.title,
     overview: video.description.trim(),
     posterPath: video.thumbnail,
     backdropPath: video.thumbnail,
-    releaseDate: publishedDate,
-    // YouTube does not provide a standard movie star rating. Never invent one.
+    releaseDate: video.publishedAt.slice(0, 10),
+    // YouTube has no standard movie star rating; never infer one from likes.
     rating: 0,
     voteCount: 0,
     popularity: video.views,
@@ -116,7 +110,7 @@ function makeMedia(video: NollywoodCandidate): MediaSummary {
     originCountry: ["NG"],
     genreIds: [],
     adult: false,
-    href: `/movie/yt-${video.id}`,
+    href: "/movie/yt-" + video.id,
     badgeLabel: "Nollywood",
   };
 }
@@ -124,8 +118,8 @@ function makeMedia(video: NollywoodCandidate): MediaSummary {
 function isVerified2026FullMovie(video: NollywoodCandidate): boolean {
   const publishedDate = video.publishedAt.slice(0, 10);
   return (
-    /^\\d{4}-\\d{2}-\\d{2}$/.test(publishedDate) &&
-    publishedDate.startsWith(`${RELEASE_YEAR}-`) &&
+    /^\d{4}-\d{2}-\d{2}$/.test(publishedDate) &&
+    publishedDate.startsWith(RELEASE_YEAR + "-") &&
     TRUSTED_NOLLYWOOD_CHANNELS.some((channel) => channel.id === video.channelId) &&
     FULL_MOVIE_TITLE.test(video.title) &&
     !EXCLUDED_TITLE.test(video.title) &&
@@ -162,14 +156,13 @@ async function youtubeRequest<T extends YouTubeResponse>(url: URL): Promise<T> {
       status: response.status,
       detail: detail.slice(0, 500),
     });
-    throw new Error(`YouTube API returned HTTP ${response.status}`);
+    throw new Error("YouTube API returned HTTP " + response.status);
   }
   return (await response.json()) as T;
 }
 
 function getApiKey(): string | null {
-  const key = process.env.YOUTUBE_API_KEY?.trim();
-  return key || null;
+  return process.env.YOUTUBE_API_KEY?.trim() || null;
 }
 
 async function discoverCandidates(apiKey: string): Promise<NollywoodCandidate[]> {
@@ -186,6 +179,7 @@ async function discoverCandidates(apiKey: string): Promise<NollywoodCandidate[]>
       url.searchParams.set("order", "viewCount");
       url.searchParams.set("maxResults", "50");
       url.searchParams.set("key", apiKey);
+
       const result = await youtubeRequest<YouTubeResponse>(url);
       return (result.items ?? []).flatMap((item) => {
         const id = item.id?.videoId ?? "";
@@ -203,7 +197,7 @@ async function discoverCandidates(apiKey: string): Promise<NollywoodCandidate[]>
             snippet.thumbnails?.high?.url ??
             snippet.thumbnails?.medium?.url ??
             snippet.thumbnails?.default?.url ??
-            `https://i.ytimg.com/vi/${id}/hqdefault.jpg`,
+            "https://i.ytimg.com/vi/" + id + "/hqdefault.jpg",
           durationMinutes: 0,
           views: 0,
           likes: 0,
@@ -221,8 +215,7 @@ async function discoverCandidates(apiKey: string): Promise<NollywoodCandidate[]>
     return [];
   }
 
-  const unique = new Map(searchItems.map((item) => [item.id, item]));
-  const candidates = [...unique.values()];
+  const candidates = [...new Map(searchItems.map((item) => [item.id, item])).values()];
   if (candidates.length === 0) return [];
 
   const videos: YouTubeVideoItem[] = [];
@@ -246,7 +239,6 @@ async function discoverCandidates(apiKey: string): Promise<NollywoodCandidate[]>
     const base = byId.get(id);
     const snippet = item.snippet;
     if (!base || !snippet) return [];
-    const duration = parseDurationMinutes(item.contentDetails?.duration);
     const candidate: NollywoodCandidate = {
       ...base,
       title: snippet.title?.trim() || base.title,
@@ -259,7 +251,7 @@ async function discoverCandidates(apiKey: string): Promise<NollywoodCandidate[]>
         snippet.thumbnails?.high?.url ??
         snippet.thumbnails?.medium?.url ??
         base.thumbnail,
-      durationMinutes: duration,
+      durationMinutes: parseDurationMinutes(item.contentDetails?.duration),
       views: Number(item.statistics?.viewCount ?? 0),
       likes: Number(item.statistics?.likeCount ?? 0),
       comments: Number(item.statistics?.commentCount ?? 0),
@@ -268,14 +260,12 @@ async function discoverCandidates(apiKey: string): Promise<NollywoodCandidate[]>
   });
 }
 
-/** Live 2026 feature films from allow-listed, established Nigerian film channels. */
 export async function getTrendingNollywoodVideos(limit = 20): Promise<MediaSummary[]> {
   const apiKey = getApiKey();
   if (!apiKey) {
-    console.error("[Nollywood YouTube] YOUTUBE_API_KEY is not available to the server runtime.");
+    console.error("[Nollywood YouTube] Server-side YOUTUBE_API_KEY is unavailable.");
     return [];
   }
-
   try {
     const candidates = await discoverCandidates(apiKey);
     const now = Date.now();
@@ -284,19 +274,20 @@ export async function getTrendingNollywoodVideos(limit = 20): Promise<MediaSumma
       .slice(0, Math.max(0, limit))
       .map(makeMedia);
   } catch (error) {
-    console.error("[Nollywood YouTube] Discovery failed; homepage will use the 2026 TMDB fallback.", error);
+    console.error(
+      "[Nollywood YouTube] Discovery failed; homepage will use the cached 2026 TMDB fallback.",
+      error,
+    );
     return [];
   }
 }
 
-/** Re-fetches one validated YouTube movie for its SosoNet detail page. */
 export async function getNollywoodYouTubeDetail(
   videoId: string,
 ): Promise<NollywoodYouTubeDetail | null> {
   if (!/^[A-Za-z0-9_-]{11}$/.test(videoId)) return null;
   const apiKey = getApiKey();
   if (!apiKey) return null;
-
   try {
     const url = new URL("https://www.googleapis.com/youtube/v3/videos");
     url.searchParams.set("part", "snippet,statistics,contentDetails");
@@ -305,7 +296,6 @@ export async function getNollywoodYouTubeDetail(
     const response = await youtubeRequest<YouTubeResponse>(url);
     const item = response.items?.[0];
     if (!item?.id || !item.snippet) return null;
-
     const trusted = TRUSTED_NOLLYWOOD_CHANNELS.find(
       (channel) => channel.id === item.snippet?.channelId,
     );
@@ -322,14 +312,13 @@ export async function getNollywoodYouTubeDetail(
         item.snippet.thumbnails?.maxres?.url ??
         item.snippet.thumbnails?.high?.url ??
         item.snippet.thumbnails?.medium?.url ??
-        `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`,
+        "https://i.ytimg.com/vi/" + videoId + "/hqdefault.jpg",
       durationMinutes: parseDurationMinutes(item.contentDetails?.duration),
       views: Number(item.statistics?.viewCount ?? 0),
       likes: Number(item.statistics?.likeCount ?? 0),
       comments: Number(item.statistics?.commentCount ?? 0),
     };
     if (!isVerified2026FullMovie(candidate)) return null;
-
     return {
       videoId,
       media: makeMedia(candidate),
@@ -338,7 +327,7 @@ export async function getNollywoodYouTubeDetail(
       likes: candidate.likes,
       comments: candidate.comments,
       durationMinutes: candidate.durationMinutes,
-      watchUrl: `https://www.youtube.com/watch?v=${videoId}`,
+      watchUrl: "https://www.youtube.com/watch?v=" + videoId,
     };
   } catch (error) {
     console.error("[Nollywood YouTube] Detail lookup failed.", error);
