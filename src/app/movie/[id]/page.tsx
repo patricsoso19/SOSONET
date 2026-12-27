@@ -75,6 +75,7 @@ async function resolveYouTubeMovieToStandardDetail(
   // YouTube upload description, thumbnail, channel, or full movie to metadata.
   return {
     ...video.media,
+    mediaType: "movie",
     overview: "",
     posterPath: null,
     backdropPath: null,
