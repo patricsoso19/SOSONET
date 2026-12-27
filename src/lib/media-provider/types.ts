@@ -23,6 +23,10 @@ export interface MediaSummary {
   overview: string;
   posterPath: string | null;
   backdropPath: string | null;
+  /** Describes non-poster artwork so UI never labels a landscape thumbnail as a portrait poster. */
+  artworkType?: "portrait_poster" | "landscape_thumbnail";
+  /** Original upload publication date; never treat it as a film's release date. */
+  sourcePublishedAt?: string | null;
   releaseDate: string | null;
   rating: number;
   voteCount: number;
