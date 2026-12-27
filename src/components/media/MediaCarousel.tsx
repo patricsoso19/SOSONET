@@ -9,15 +9,20 @@ import { MediaCard } from "./MediaCard";
 
 export function MediaCarousel({
   title,
+  subtitle,
   indexLabel,
   items,
   seeAllHref,
+  cleanCards = false,
+  hideSubtitle = false,
 }: {
   title: string;
   subtitle?: string;
   indexLabel?: string;
   items: MediaSummary[];
   seeAllHref?: string;
+  cleanCards?: boolean;
+  hideSubtitle?: boolean;
 }) {
   const { t, dir } = useI18n();
   const scrollerRef = useRef<HTMLDivElement>(null);
@@ -71,6 +76,9 @@ export function MediaCarousel({
               {title}
             </h2>
           </div>
+          {subtitle && !hideSubtitle ? (
+            <p className="mt-1 text-xs text-text-muted sm:text-[13px]">{subtitle}</p>
+          ) : null}
         </div>
 
         <div className="flex shrink-0 items-center gap-1.5">
@@ -111,7 +119,7 @@ export function MediaCarousel({
             key={media.href ?? `${media.mediaType}-${media.id}`}
             className="w-[42vw] shrink-0 snap-start sm:w-[172px] md:w-[180px] lg:w-[188px] xl:w-[198px] 2xl:w-[220px]"
           >
-            <MediaCard media={media} priority={indexLabel === "01" && idx < 4} />
+            <MediaCard media={media} priority={indexLabel === "01" && idx < 4} cleanPresentation={cleanCards} />
           </div>
         ))}
       </div>
