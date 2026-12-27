@@ -79,17 +79,15 @@ export async function BrowseCatalogPage({
         provider.discover({ ...discoverFilters, page: requestedPage }),
         provider.getTrending(type, "week", 1, tmdbLanguage).catch(() => null),
       ]);
-      let secondPage = null;
-      if (firstPage.totalPages > requestedPage) {
-        try {
-          secondPage = await provider.discover({
-            ...discoverFilters,
-            page: requestedPage + 1,
-          });
-        } catch {
-          // Keep the first page and weekly trending feed if optional prefetch fails.
-        }
-      }
+      const secondPage =
+        firstPage.totalPages > requestedPage
+          ? await provider
+              .discover({
+                ...discoverFilters,
+                page: requestedPage + 1,
+              })
+              .catch(() => null)
+          : null;
 
       const year = String(filters.year ?? new Date().getFullYear());
       const trendingItems = (trendingPage?.results ?? []).filter((item) => {
