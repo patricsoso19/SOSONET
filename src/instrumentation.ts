@@ -2,7 +2,7 @@ import type { Instrumentation } from "next";
 
 function redactSensitiveValues(value: string): string {
   return value.replace(
-    /([?&](?:key|api[_-]?key|token|access_token|authorization|password)=)[^&\\s]+/gi,
+    /([?&](?:key|api[_-]?key|token|access_token|authorization|password)=)[^&\s]+/gi,
     "$1[REDACTED]",
   );
 }
