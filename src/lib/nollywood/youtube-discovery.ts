@@ -102,7 +102,7 @@ function makeMedia(video: NollywoodCandidate): MediaSummary {
   return {
     id: stableVideoId(video.id),
     mediaType: "movie",
-    title: video.title.replace(/\\s*\\|\\s*Nigerian Movies 2026.*$/i, "").trim(),
+    title: video.title\n      .replace(/\\s*(?:\\||-)\\s*(?:Nigerian|Nollywood) Movies? 2026.*$/i, "")\n      .replace(/\\s*\\(Full Movie\\)$/i, "")\n      .trim(),
     originalTitle: video.title,
     overview: video.description.trim(),
     posterPath: video.thumbnail,
