@@ -39,6 +39,11 @@ describe("catalog curation ranking", () => {
     expect(ranked.map((item) => item.id)).toEqual([1, 2, 5, 3, 4, 6]);
   });
 
+  it("does not mistake English-language Nigerian productions for Hollywood", () => {
+    const nollywood = media({ id: 12, originalLanguage: "en", originCountry: ["NG"] });
+    expect(isHollywoodProduction(nollywood)).toBe(false);
+  });
+
   it("keeps Indian titles searchable but out of the Hollywood spotlight", () => {
     const india = media({ id: 10, originalLanguage: "hi", originCountry: ["IN"] });
     const hollywood = media({ id: 11, originalLanguage: "en", originCountry: ["US"] });

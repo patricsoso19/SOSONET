@@ -13,7 +13,9 @@ export function isHollywoodProduction(item: MediaSummary): boolean {
   if (isIndianProduction(item)) return false;
   const language = item.originalLanguage?.toLowerCase() ?? "";
   const countries = (item.originCountry ?? []).map((country) => country.toUpperCase());
-  return language === "en" || countries.some((country) => WESTERN_MARKETS.has(country));
+  return countries.length > 0
+    ? countries.some((country) => WESTERN_MARKETS.has(country))
+    : language === "en";
 }
 
 export function isMainstreamAnimation(item: MediaSummary): boolean {
