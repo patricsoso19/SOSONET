@@ -650,6 +650,14 @@ export default async function HomePage() {
 
       <MediaCarousel
         indexLabel="04"
+        title="Trending Nollywood Movies"
+        subtitle="Popular Nigerian films · ranked by recent YouTube views and likes"
+        items={feeds.trendingNollywoodMovies}
+        seeAllHref={`/movies?originCountry=NG&releaseDateLte=${feeds.todayIso}&sortBy=popularity.desc`}
+      />
+
+      <MediaCarousel
+        indexLabel="05"
         title={t.homeTrendingSeriesTitle}
         subtitle={t.homeTrendingSeriesSubtitle}
         items={feeds.sections.trendingSeries}
@@ -657,19 +665,11 @@ export default async function HomePage() {
       />
 
       <MediaCarousel
-        indexLabel="05"
+        indexLabel="06"
         title={t.homeTrendingKDramaTitle}
         subtitle={t.homeTrendingKDramaSubtitle}
         items={feeds.sections.trendingKDrama}
         seeAllHref={`/tv?originCountry=KR&releaseDateGte=${MIN_HOMEPAGE_MOVIE_DATE}&releaseDateLte=${feeds.todayIso}&sortBy=popularity.desc`}
-      />
-
-      <MediaCarousel
-        indexLabel="06"
-        title="Trending Nollywood Movies"
-        subtitle="Popular Nigerian films · ranked by recent YouTube views and likes"
-        items={feeds.trendingNollywoodMovies}
-        seeAllHref={`/movies?originCountry=NG&releaseDateLte=${feeds.todayIso}&sortBy=popularity.desc`}
       />
 
       <MediaCarousel
