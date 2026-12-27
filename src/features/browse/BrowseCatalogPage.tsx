@@ -90,6 +90,8 @@ export async function BrowseCatalogPage({
       const year = String(filters.year ?? new Date().getFullYear());
       const trendingItems = (trendingPage?.results ?? []).filter((item) => {
         if (!item.releaseDate || item.releaseDate.slice(0, 4) !== year || item.releaseDate > todayIso) return false;
+        if (filters.releaseDateGte && item.releaseDate < filters.releaseDateGte) return false;
+        if (filters.releaseDateLte && item.releaseDate > filters.releaseDateLte) return false;
         if (filters.genre) {
           const requestedGenres = filters.genre.split("|").map(Number).filter(Number.isFinite);
           if (requestedGenres.length && !requestedGenres.some((id) => item.genreIds.includes(id))) return false;
