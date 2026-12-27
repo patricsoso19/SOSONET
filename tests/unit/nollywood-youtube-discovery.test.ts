@@ -201,8 +201,12 @@ describe("verified Nollywood YouTube discovery", () => {
 
     const results = await getTrendingNollywoodVideos(20);
     expect(results).toHaveLength(10);
+    expect(new Set(results.map((item) => item.href)).size).toBe(results.length);
     expect(results.every((item) => item.releaseDate === null && item.sourcePublishedAt?.startsWith("2026-"))).toBe(true);
     expect(results.every((item) => item.href?.startsWith("/movie/yt-"))).toBe(true);
+    expect(results.every((item) => item.artworkType === "landscape_thumbnail")).toBe(true);
+    expect(results.every((item) => item.posterPath?.startsWith("https://i.ytimg.com/"))).toBe(true);
+    expect(results.every((item) => item.overview === "")).toBe(true);
     expect(results.every((item) => item.rating === 0)).toBe(true);
   });
 
