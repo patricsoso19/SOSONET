@@ -67,7 +67,7 @@ export interface NollywoodYouTubeDetail {
 
 const EXCLUDED_TITLE =
   /\b(trailer|teaser|official video|music video|soundtrack|behind the scenes|review|reaction|recap|clip|short film|episode|part\s*[2-9])\b/i;
-const FULL_MOVIE_TITLE = /\bfull\s+movies?\b/i;
+const MOVIE_TITLE = /\bmovies?\b/i;
 
 function parseDurationMinutes(value: string | undefined): number {
   if (!value) return 0;
