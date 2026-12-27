@@ -57,6 +57,7 @@ export async function BrowseCatalogPage({
   const filters: DiscoverFilters = parsed.success
     ? parsed.data
     : { type, page: 1, sortBy: defaultSortBy };
+  const sortBy: SortOption = filters.sortBy ?? defaultSortBy;
 
   const [genresResult, catalogResult] = await Promise.allSettled([
     provider.getGenres(type, tmdbLanguage),
@@ -64,7 +65,7 @@ export async function BrowseCatalogPage({
       ...filters,
       uiLanguage: tmdbLanguage,
       voteCountGte:
-        filters.sortBy === "vote_average.desc" && filters.releaseDateGte
+        sortBy === "vote_average.desc" && filters.releaseDateGte
           ? (filters.voteCountGte ?? 50)
           : filters.voteCountGte,
     }),
@@ -127,7 +128,7 @@ export async function BrowseCatalogPage({
     releaseDateLte: filters.releaseDateLte ?? "",
     voteCountGte: filters.voteCountGte ?? "",
     minRating: filters.minRating ?? "",
-    sortBy: filters.sortBy,
+    sortBy,
   });
 
   return (
@@ -143,7 +144,7 @@ export async function BrowseCatalogPage({
         mediaType={type}
         genres={genres}
         activeGenre={filters.genre}
-        activeSort={filters.sortBy}
+        activeSort={sortBy}
         activeYear={filters.year}
         activeLanguage={filters.language}
         activeCountry={filters.originCountry}
@@ -172,11 +173,11 @@ export async function BrowseCatalogPage({
             releaseDateGte: filters.releaseDateGte,
             releaseDateLte: filters.releaseDateLte,
             voteCountGte:
-              filters.sortBy === "vote_average.desc" && filters.releaseDateGte
+              sortBy === "vote_average.desc" && filters.releaseDateGte
                 ? (filters.voteCountGte ?? 50)
                 : filters.voteCountGte,
             minRating: filters.minRating,
-            sortBy: filters.sortBy ?? defaultSortBy,
+            sortBy,
             isKDrama,
           }}
         />
