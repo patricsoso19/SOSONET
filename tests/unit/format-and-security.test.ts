@@ -15,6 +15,7 @@ import {
 import {
   discoverQuerySchema,
   isSafeExternalUrl,
+  isSafeMovieActionUrl,
   parsePositiveInt,
   searchQuerySchema,
 } from "@/lib/security";
@@ -108,5 +109,14 @@ describe("security helpers", () => {
     expect(isSafeExternalUrl("https://www.themoviedb.org")).toBe(true);
     expect(isSafeExternalUrl("javascript:alert(1)")).toBe(false);
     expect(isSafeExternalUrl(null)).toBe(false);
+  });
+
+  it("never treats YouTube watch or video CDN URLs as SosoNet playback or direct downloads", () => {
+    expect(isSafeMovieActionUrl("https://stream.example.com/movie.mp4")).toBe(true);
+    expect(isSafeMovieActionUrl("https://www.youtube.com/watch?v=abcdefghijk")).toBe(false);
+    expect(isSafeMovieActionUrl("https://youtu.be/abcdefghijk")).toBe(false);
+    expect(isSafeMovieActionUrl("https://www.youtube-nocookie.com/embed/abcdefghijk")).toBe(false);
+    expect(isSafeMovieActionUrl("https://rr.googlevideo.com/videoplayback")).toBe(false);
+    expect(isSafeMovieActionUrl(null)).toBe(false);
   });
 });
