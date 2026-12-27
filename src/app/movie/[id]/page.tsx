@@ -355,9 +355,12 @@ export default async function MovieDetailPage({
     throw error;
   }
 
+  const resolvedTmdbMovieId = movie.id > 0 ? movie.id : null;
   const [rawOverride, relatedReels] = await Promise.all([
-    findOverrideByTmdb("movie", movieId),
-    getRelatedReelsForMedia("movie", movieId).catch(() => []),
+    resolvedTmdbMovieId
+      ? findOverrideByTmdb("movie", resolvedTmdbMovieId)
+      : Promise.resolve(null),
+    getRelatedReelsForMedia("movie", movie.id).catch(() => []),
   ]);
   const override = rawOverride && rawOverride.availabilityStatus !== "draft" ? rawOverride : null;
 
