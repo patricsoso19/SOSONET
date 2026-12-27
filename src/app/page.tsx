@@ -46,6 +46,7 @@ interface HomeFeedsSuccess {
   ok: true;
   heroSlides: HeroSlide[];
   sections: HomepageSections;
+  trendingNollywoodMovies: MediaSummary[];
   todayIso: string;
   tomorrowIso: string;
   comingSoonMaxIso: string;
@@ -79,6 +80,7 @@ async function loadHomeFeeds(tmdbLanguage: string): Promise<HomeFeedsResult> {
     tvShowsPopP1,
     tvShowsPopP2,
     tvShowsTopRatedRes,
+    nollywoodMoviesRes,
   ] = await Promise.allSettled([
     listPublishedManagedTitles(),
     provider.getNowPlayingMovies(1, undefined, tmdbLanguage),
@@ -214,6 +216,16 @@ async function loadHomeFeeds(tmdbLanguage: string): Promise<HomeFeedsResult> {
       page: 1,
       uiLanguage: tmdbLanguage,
     }),
+    provider.discover({
+      type: "movie",
+      originCountry: "NG",
+      year: 2026,
+      releaseDateGte: "2026-01-01",
+      releaseDateLte: todayIso,
+      sortBy: "popularity.desc",
+      page: 1,
+      uiLanguage: tmdbLanguage,
+    }),
   ]);
 
   // Verify theatrical-only status for top now-playing 2026+ non-anime movies using TMDB /release_dates
@@ -249,6 +261,15 @@ async function loadHomeFeeds(tmdbLanguage: string): Promise<HomeFeedsResult> {
   }
 
   const trendingMovieItems = unwrapResults(trendingMoviesRes);
+  const trendingNollywoodMovies = unwrapResults(nollywoodMoviesRes)
+    .filter(
+      (item) =>
+        item.mediaType === "movie" &&
+        item.releaseDate?.startsWith("2026-") &&
+        item.originCountry?.some((country) => country.toUpperCase() === "NG"),
+    )
+    .sort((a, b) => b.popularity - a.popularity)
+    .slice(0, 20);
   const trendingTvItems = unwrapResults(trendingTvRes);
   const trendingKeys = new Set<string>([
     ...trendingMovieItems.map(getMediaKey),
@@ -328,6 +349,7 @@ async function loadHomeFeeds(tmdbLanguage: string): Promise<HomeFeedsResult> {
     sections.trendingMovies.length +
     sections.trendingSeries.length +
     sections.trendingKDrama.length +
+    trendingNollywoodMovies.length +
     sections.trendingTvShows.length;
 
   if (totalCount === 0) {
@@ -421,6 +443,7 @@ async function loadHomeFeeds(tmdbLanguage: string): Promise<HomeFeedsResult> {
     ok: true,
     heroSlides,
     sections,
+    trendingNollywoodMovies,
     todayIso,
     tomorrowIso,
     comingSoonMaxIso,
@@ -487,6 +510,14 @@ export default async function HomePage() {
 
       <MediaCarousel
         indexLabel="05"
+        title="Trending Nollywood Movies"
+        subtitle="Popular Nigerian movies released in 2026"
+        items={feeds.trendingNollywoodMovies}
+        seeAllHref="/movies?originCountry=NG&year=2026&sortBy=popularity.desc"
+      />
+
+      <MediaCarousel
+        indexLabel="06"
         title={t.homeTrendingTvShowsTitle}
         subtitle={t.homeTrendingTvShowsSubtitle}
         items={feeds.sections.trendingTvShows}
