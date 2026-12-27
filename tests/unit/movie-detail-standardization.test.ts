@@ -12,7 +12,8 @@ const actions = read("src/features/details/TitleActions.tsx");
 
 describe("universal movie presentation", () => {
   it("renders homepage and carousel cards with poster, title and release year only", () => {
-    expect(cleanCardBranch).toContain("buildImageUrl(media.posterPath");
+    expect(mediaCard).toContain("buildImageUrl(media.posterPath");
+    expect(cleanCardBranch).toContain("src={posterUrl}");
     expect(cleanCardBranch).toContain("{media.title}");
     expect(cleanCardBranch).toContain("formatYear(media.releaseDate)");
     for (const forbidden of [
