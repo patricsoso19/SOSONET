@@ -53,12 +53,52 @@ export async function getReelsFeed(
       ? excludeIdsOrFocusReelId
       : null;
 
-  const [videos, engagement, stats, seenIds] = await Promise.all([
+  // The published video catalog is required to render Reels. Engagement,
+  // analytics, and viewer history are optional enrichments and must not take
+  // the entire Server Component route down when their storage is temporarily
+  // unavailable (React production error #441).
+  const [videosResult, engagementResult, statsResult, seenResult] = await Promise.allSettled([
     listPublishedShortVideos(),
     getReelEngagementSnapshot(userId),
     getReelStatsMap(),
     getSeenReelIds(userId),
   ]);
+
+  if (videosResult.status === "rejected") {
+    console.error("[Reels feed] Published video catalog read failed.", {
+      message: videosResult.reason instanceof Error ? videosResult.reason.message : String(videosResult.reason),
+    });
+    throw videosResult.reason;
+  }
+
+  const videos = videosResult.value;
+  const engagement = engagementResult.status === "fulfilled"
+    ? engagementResult.value
+    : {
+        likeCounts: {},
+        likedReelIds: new Set<string>(),
+        savedReelIds: new Set<string>(),
+        saveCounts: {},
+        commentCounts: {},
+      };
+  const stats = statsResult.status === "fulfilled" ? statsResult.value : {};
+  const seenIds = seenResult.status === "fulfilled" ? seenResult.value : new Set<string>();
+
+  if (engagementResult.status === "rejected") {
+    console.error("[Reels feed] Optional engagement data unavailable.", {
+      message: engagementResult.reason instanceof Error ? engagementResult.reason.message : String(engagementResult.reason),
+    });
+  }
+  if (statsResult.status === "rejected") {
+    console.error("[Reels feed] Optional analytics data unavailable.", {
+      message: statsResult.reason instanceof Error ? statsResult.reason.message : String(statsResult.reason),
+    });
+  }
+  if (seenResult.status === "rejected") {
+    console.error("[Reels feed] Optional viewer history unavailable.", {
+      message: seenResult.reason instanceof Error ? seenResult.reason.message : String(seenResult.reason),
+    });
+  }
 
   const playable = videos.filter(isPlayableAndVerified);
 
