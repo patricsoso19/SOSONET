@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 
 export async function generateBrowseMetadata(type: MediaType): Promise<Metadata> {
   return type === "movie"
-    ? { title: "Movies", description: "Browse and filter 2026+ releases, action, sci-fi, and top-rated movies." }
+    ? { title: "Movies", description: "Discover trending and highly rated released movies, grouped by release year from newest to oldest." }
     : { title: "TV Shows", description: "Browse and filter popular TV series, K-Dramas, and top-rated shows." };
 }
 
@@ -38,14 +38,14 @@ export async function BrowseCatalogPage({
   };
 
   const defaultSortBy: SortOption =
-    type === "movie" ? "primary_release_date.desc" : "first_air_date.desc";
+    type === "movie" ? "popularity.desc" : "first_air_date.desc";
 
   const todayIso = new Date().toISOString().slice(0, 10);
   const parsed = discoverQuerySchema.safeParse({
     type,
     page: pick("page") ?? 1,
     genre: pick("genre") || undefined,
-    year: pick("year") || undefined,
+    year: pick("year") || (type === "movie" ? new Date().getFullYear() : undefined),
     language: pick("language") || undefined,
     originCountry: pick("originCountry") || undefined,
     releaseDateGte: pick("releaseDateGte") || undefined,
@@ -97,7 +97,7 @@ export async function BrowseCatalogPage({
       : undefined;
 
   let heading = type === "movie" ? t.exploreMoviesTitle : t.exploreTvTitle;
-  let subtitle = t.exploreSubtitle;
+  let subtitle = type === "movie"\n    ? "Trending and highly rated released movies, starting with 2026 and moving back year by year as you scroll."\n    : t.exploreSubtitle;
 
   if (isKDrama) {
     heading = activeGenreName ? `${t.kDramaBadge} · ${activeGenreName}` : t.homeTrendingKDramaTitle;
