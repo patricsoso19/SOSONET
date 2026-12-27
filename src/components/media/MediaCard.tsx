@@ -23,6 +23,7 @@ export function MediaCard({
   const href = media.href ?? `/${media.mediaType}/${media.id}`;
   const isExternalYouTubeVideo = href.startsWith("https://www.youtube.com/watch?v=");
   const isYouTubeVideo = isExternalYouTubeVideo || href.startsWith("/movie/yt-");
+  const usesContainArtwork = media.artworkType === "landscape_thumbnail" || isYouTubeVideo;
   const badgeText =
     media.badgeLabel === "K-Drama"
       ? t.kDramaBadge
@@ -44,7 +45,7 @@ export function MediaCard({
             preload={priority}
             unoptimized={!isTmdbImageUrl(posterUrl)}
             sizes="(max-width: 640px) 46vw, (max-width: 1024px) 22vw, (max-width: 1440px) 16vw, 14vw"
-            className={isYouTubeVideo ? "object-contain opacity-100" : "object-cover opacity-100 transition-transform duration-500 group-hover:scale-105"}
+            className={usesContainArtwork ? "object-contain opacity-100" : "object-cover opacity-100 transition-transform duration-500 group-hover:scale-105"}
           />
         </Link>
         <Link href={href} className="mt-2 space-y-0.5">
