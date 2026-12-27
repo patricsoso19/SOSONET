@@ -66,7 +66,7 @@ export async function BrowseCatalogPage({
       ...filters,
       uiLanguage: tmdbLanguage,
       voteCountGte:
-        sortBy === "vote_average.desc" && filters.releaseDateGte
+        sortBy === "vote_average.desc"
           ? (filters.voteCountGte ?? 50)
           : filters.voteCountGte,
     }),
@@ -174,12 +174,13 @@ export async function BrowseCatalogPage({
             releaseDateGte: filters.releaseDateGte,
             releaseDateLte: filters.releaseDateLte,
             voteCountGte:
-              sortBy === "vote_average.desc" && filters.releaseDateGte
+              sortBy === "vote_average.desc"
                 ? (filters.voteCountGte ?? 50)
                 : filters.voteCountGte,
             minRating: filters.minRating,
             sortBy,
             isKDrama,
+            continuePreviousYears: type === "movie" && !pick("year"),
           }}
         />
       )}
