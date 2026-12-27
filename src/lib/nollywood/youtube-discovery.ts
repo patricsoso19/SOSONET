@@ -89,7 +89,7 @@ function stableVideoId(videoId: string): number {
 
 function cleanMovieTitle(title: string): string {
   return title
-    .replace(/\s*(?:\||-)\s*(?:Nigerian|Nollywood) Movies? 2026.*$/i, "")
+    .replace(/\s*(?:\||-)\s*.*\b2026\b.*\bmovies?\b.*$/i, "")
     .replace(/\s*\(Full Movie\)$/i, "")
     .trim();
 }
