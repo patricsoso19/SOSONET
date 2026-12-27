@@ -68,6 +68,22 @@ export function isSafeExternalUrl(url: string | null | undefined): boolean {
   }
 }
 
+/**
+ * Movie actions must point to an actual supported streaming or file URL.
+ * YouTube watch/embed pages and Google's video CDN are never treated as
+ * SosoNet playback or direct-download sources.
+ */
+export function isSafeMovieActionUrl(url: string | null | undefined): boolean {
+  if (!isSafeExternalUrl(url)) return false;
+  try {
+    const hostname = new URL(url!).hostname.toLowerCase();
+    const blockedHosts = ["youtube.com", "youtube-nocookie.com", "youtu.be", "googlevideo.com"];
+    return !blockedHosts.some((host) => hostname === host || hostname.endsWith("." + host));
+  } catch {
+    return false;
+  }
+}
+
 interface RateLimitBucket {
   count: number;
   resetAt: number;
