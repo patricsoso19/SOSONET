@@ -16,6 +16,7 @@ vi.mock("next/image", () => ({
 import { I18nProvider } from "@/features/i18n/I18nContext";
 import { MediaCard } from "@/components/media/MediaCard";
 import { MediaCarousel } from "@/components/media/MediaCarousel";
+import { TitleActions } from "@/features/details/TitleActions";
 import type { MediaSummary } from "@/lib/media-provider/types";
 
 const media: MediaSummary = {
@@ -71,5 +72,43 @@ describe("homepage clean presentation", () => {
     expect(screen.getByRole("heading", { name: "The Return of Love" })).toBeInTheDocument();
     expect(screen.queryByText(/Internal source and promotional context/)).not.toBeInTheDocument();
     expect(screen.queryByText(/views/i)).not.toBeInTheDocument();
+  });
+});
+
+
+describe("movie playback and download action safety", () => {
+  it("never exposes YouTube watch URLs as SosoNet playback or direct downloads", () => {
+    renderWithI18n(
+      <TitleActions
+        title="Monica"
+        mediaType="movie"
+        watchNowUrl="https://www.youtube.com/watch?v=AAAAAAAAAAA"
+        downloadUrl="https://youtu.be/AAAAAAAAAAA"
+      />,
+    );
+
+    expect(screen.queryByRole("link", { name: /Watch Now/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Download/i })).not.toBeInTheDocument();
+    expect(screen.getByText(/Watch Now/)).toHaveAttribute("aria-disabled", "true");
+  });
+
+  it("enables only separately supplied supported playback and download URLs", () => {
+    renderWithI18n(
+      <TitleActions
+        title="Licensed Movie"
+        mediaType="movie"
+        watchNowUrl="https://stream.example.com/movie/123"
+        downloadUrl="https://cdn.example.com/files/movie-123.mp4"
+      />,
+    );
+
+    expect(screen.getByRole("link", { name: /Watch Now/i })).toHaveAttribute(
+      "href",
+      "https://stream.example.com/movie/123",
+    );
+    expect(screen.getByRole("link", { name: /Download/i })).toHaveAttribute(
+      "href",
+      "https://cdn.example.com/files/movie-123.mp4",
+    );
   });
 });
