@@ -56,7 +56,7 @@ export async function getReelsFeed(
   // The published video catalog is required to render Reels. Engagement,
   // analytics, and viewer history are optional enrichments and must not take
   // the entire Server Component route down when their storage is temporarily
-  // unavailable (React production error #441).
+  // unavailable. This is resilience hardening, not a confirmed diagnosis of any prior React #441 digest.
   const [videosResult, engagementResult, statsResult, seenResult] = await Promise.allSettled([
     listPublishedShortVideos(),
     getReelEngagementSnapshot(userId),
