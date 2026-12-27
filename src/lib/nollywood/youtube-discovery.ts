@@ -37,7 +37,7 @@ interface YouTubeVideoItem {
   statistics?: { viewCount?: string; likeCount?: string; commentCount?: string; };
   contentDetails?: { duration?: string };
 }
-interface YouTubeResponse { items?: YouTubeVideoItem[]; }
+interface YouTubeSearchResponse { items?: YouTubeSearchItem[]; }\ninterface YouTubeVideoResponse { items?: YouTubeVideoItem[]; }
 interface NollywoodCandidate {
   id: string;
   title: string;
@@ -145,7 +145,7 @@ function rankScore(video: NollywoodCandidate, nowMs: number): number {
   );
 }
 
-async function youtubeRequest<T extends YouTubeResponse>(url: URL): Promise<T> {
+async function youtubeRequest<T>(url: URL): Promise<T> {
   const response = await fetch(url.toString(), {
     next: { revalidate: CACHE_SECONDS },
     signal: AbortSignal.timeout(12_000),
