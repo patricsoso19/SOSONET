@@ -51,9 +51,13 @@ export function InfiniteCatalogGrid({
   const [items, setItems] = useState<MediaSummary[]>(() =>
     filters.continuePreviousYears ? rankYearlyMovies(initialItems) : initialItems,
   );
-  const [nextPage, setNextPage] = useState<number>(initialPage + 1);
-  const [activeYear, setActiveYear] = useState<number>(filters.year ?? new Date().getFullYear());
-  const [hasMore, setHasMore] = useState<boolean>(initialPage < totalPages);
+  const [nextPage, setNextPage] = useState<number>(initialPage < totalPages ? initialPage + 1 : 1);
+  const [activeYear, setActiveYear] = useState<number>(
+    filters.continuePreviousYears && initialPage >= totalPages
+      ? (filters.year ?? new Date().getFullYear()) - 1
+      : filters.year ?? new Date().getFullYear(),
+  );
+  const [hasMore, setHasMore] = useState<boolean>(filters.continuePreviousYears ? true : initialPage < totalPages);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
