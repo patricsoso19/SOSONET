@@ -21,7 +21,7 @@ const youtubeDetail: NollywoodYouTubeDetail = {
     sourcePublishedAt: "2026-03-07T00:00:00Z",
     posterPath: "https://i.ytimg.com/vi/AAAAAAAAAAA/hqdefault.jpg",
     backdropPath: "https://i.ytimg.com/vi/AAAAAAAAAAA/hqdefault.jpg",
-    releaseDate: "2026-03-07",
+    releaseDate: null,
     rating: 0,
     voteCount: 0,
     popularity: 1_000_000,
