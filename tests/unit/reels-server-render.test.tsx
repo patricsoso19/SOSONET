@@ -81,7 +81,7 @@ describe("Reels server-render regression", () => {
     expect(html).toContain('data-testid="reels-feed"');
     expect(html).toContain("First movie scene");
     expect(html).toContain("Second movie scene");
-    expect(html).toContain("Third movie scene");
+    expect(html).toContain("data-reel-id=\\\"reel-three\\\"");
     expect(html).toContain("youtube-nocookie.com/embed/AAAAAAAAAAA");
     expect(html).toContain("youtube-nocookie.com/embed/BBBBBBBBBBB");
   });
