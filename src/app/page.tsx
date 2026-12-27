@@ -4,6 +4,7 @@ import { EmptyState, SetupNotice } from "@/components/ui/States";
 import { listPublishedManagedTitles } from "@/lib/catalog/store";
 import { managedTitleToSummary } from "@/lib/catalog/types";
 import { extractYouTubeKey, MIN_HOMEPAGE_MOVIE_DATE } from "@/lib/format";
+import { rankHollywoodAnimationSpotlight } from "@/lib/catalog-ranking";
 import {
   addDaysToIso,
   classifyHomepageSections,
@@ -163,6 +164,7 @@ interface HomeFeedsSuccess {
   heroSlides: HeroSlide[];
   sections: HomepageSections;
   trendingNollywoodMovies: MediaSummary[];
+  hollywoodSpotlight: MediaSummary[];
   todayIso: string;
   tomorrowIso: string;
   comingSoonMaxIso: string;
@@ -484,7 +486,10 @@ async function loadHomeFeeds(tmdbLanguage: string): Promise<HomeFeedsResult> {
     comingSoonLimit: 16,
   });
 
+  const hollywoodSpotlight = rankHollywoodAnimationSpotlight(sections.trendingMovies, 14);
+
   const totalCount =
+    hollywoodSpotlight.length +
     sections.comingSoon.length +
     sections.trendingMovies.length +
     sections.trendingSeries.length +
@@ -584,6 +589,7 @@ async function loadHomeFeeds(tmdbLanguage: string): Promise<HomeFeedsResult> {
     heroSlides,
     sections,
     trendingNollywoodMovies,
+    hollywoodSpotlight,
     todayIso,
     tomorrowIso,
     comingSoonMaxIso,
@@ -632,24 +638,18 @@ export default async function HomePage() {
         seeAllHref={`/movies?releaseDateGte=${MIN_HOMEPAGE_MOVIE_DATE}&releaseDateLte=${feeds.todayIso}&sortBy=popularity.desc`}
       />
 
-      <MediaCarousel
-        indexLabel="03"
-        title={t.homeTrendingSeriesTitle}
-        subtitle={t.homeTrendingSeriesSubtitle}
-        items={feeds.sections.trendingSeries}
-        seeAllHref={`/tv?releaseDateGte=${MIN_HOMEPAGE_MOVIE_DATE}&releaseDateLte=${feeds.todayIso}&sortBy=popularity.desc`}
-      />
+      {feeds.hollywoodSpotlight.length > 0 ? (
+        <MediaCarousel
+          indexLabel="03"
+          title="Hollywood & Animation Spotlight"
+          subtitle="Highly rated Hollywood films and mainstream animation, ranked by audience interest"
+          items={feeds.hollywoodSpotlight}
+          seeAllHref="/movies"
+        />
+      ) : null}
 
       <MediaCarousel
         indexLabel="04"
-        title={t.homeTrendingKDramaTitle}
-        subtitle={t.homeTrendingKDramaSubtitle}
-        items={feeds.sections.trendingKDrama}
-        seeAllHref={`/tv?originCountry=KR&releaseDateGte=${MIN_HOMEPAGE_MOVIE_DATE}&releaseDateLte=${feeds.todayIso}&sortBy=popularity.desc`}
-      />
-
-      <MediaCarousel
-        indexLabel="05"
         title="Trending Nollywood Movies"
         subtitle="Popular Nigerian films · ranked by recent YouTube views and likes"
         items={feeds.trendingNollywoodMovies}
@@ -657,7 +657,23 @@ export default async function HomePage() {
       />
 
       <MediaCarousel
+        indexLabel="05"
+        title={t.homeTrendingSeriesTitle}
+        subtitle={t.homeTrendingSeriesSubtitle}
+        items={feeds.sections.trendingSeries}
+        seeAllHref={`/tv?releaseDateGte=${MIN_HOMEPAGE_MOVIE_DATE}&releaseDateLte=${feeds.todayIso}&sortBy=popularity.desc`}
+      />
+
+      <MediaCarousel
         indexLabel="06"
+        title={t.homeTrendingKDramaTitle}
+        subtitle={t.homeTrendingKDramaSubtitle}
+        items={feeds.sections.trendingKDrama}
+        seeAllHref={`/tv?originCountry=KR&releaseDateGte=${MIN_HOMEPAGE_MOVIE_DATE}&releaseDateLte=${feeds.todayIso}&sortBy=popularity.desc`}
+      />
+
+      <MediaCarousel
+        indexLabel="07"
         title={t.homeTrendingTvShowsTitle}
         subtitle={t.homeTrendingTvShowsSubtitle}
         items={feeds.sections.trendingTvShows}

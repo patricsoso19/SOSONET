@@ -37,19 +37,22 @@ export async function BrowseCatalogPage({
     return Array.isArray(val) ? val[0] : val;
   };
 
-  const defaultSortBy: SortOption =
-    type === "movie" ? "popularity.desc" : "first_air_date.desc";
+  const defaultSortBy: SortOption = "popularity.desc";
 
   const todayIso = new Date().toISOString().slice(0, 10);
   const parsed = discoverQuerySchema.safeParse({
     type,
     page: pick("page") ?? 1,
     genre: pick("genre") || undefined,
-    year: pick("year") || (type === "movie" ? new Date().getFullYear() : undefined),
+    year:
+      pick("year") ||
+      (!pick("releaseDateGte") && !pick("releaseDateLte")
+        ? new Date().getFullYear()
+        : undefined),
     language: pick("language") || undefined,
     originCountry: pick("originCountry") || undefined,
     releaseDateGte: pick("releaseDateGte") || undefined,
-    releaseDateLte: pick("releaseDateLte") || (type === "movie" ? todayIso : undefined),
+    releaseDateLte: pick("releaseDateLte") || todayIso,
     voteCountGte: pick("voteCountGte") || undefined,
     minRating: pick("minRating") || undefined,
     sortBy: pick("sortBy") || defaultSortBy,
@@ -60,16 +63,65 @@ export async function BrowseCatalogPage({
     : { type, page: 1, sortBy: defaultSortBy };
   const sortBy: SortOption = filters.sortBy ?? defaultSortBy;
 
+  const discoverFilters = {
+    ...filters,
+    uiLanguage: tmdbLanguage,
+    voteCountGte:
+      sortBy === "vote_average.desc"
+        ? (filters.voteCountGte ?? 50)
+        : filters.voteCountGte,
+  };
   const [genresResult, catalogResult] = await Promise.allSettled([
     provider.getGenres(type, tmdbLanguage),
-    provider.discover({
-      ...filters,
-      uiLanguage: tmdbLanguage,
-      voteCountGte:
-        sortBy === "vote_average.desc"
-          ? (filters.voteCountGte ?? 50)
-          : filters.voteCountGte,
-    }),
+    (async () => {
+      const requestedPage = filters.page ?? 1;
+      const [firstPage, trendingPage] = await Promise.all([
+        provider.discover({ ...discoverFilters, page: requestedPage }),
+        provider.getTrending(type, "week", 1, tmdbLanguage).catch(() => null),
+      ]);
+      const secondPage =
+        firstPage.totalPages > requestedPage
+          ? await provider
+              .discover({
+                ...discoverFilters,
+                page: requestedPage + 1,
+              })
+              .catch(() => null)
+          : null;
+
+      const year = String(filters.year ?? new Date().getFullYear());
+      const trendingItems = (trendingPage?.results ?? []).filter((item) => {
+        if (!item.releaseDate || item.releaseDate.slice(0, 4) !== year || item.releaseDate > todayIso) return false;
+        if (filters.releaseDateGte && item.releaseDate < filters.releaseDateGte) return false;
+        if (filters.releaseDateLte && item.releaseDate > filters.releaseDateLte) return false;
+        if (filters.genre) {
+          const requestedGenres = filters.genre.split("|").map(Number).filter(Number.isFinite);
+          if (requestedGenres.length && !requestedGenres.some((id) => item.genreIds.includes(id))) return false;
+        }
+        if (filters.language && item.originalLanguage !== filters.language) return false;
+        if (filters.originCountry && !item.originCountry?.includes(filters.originCountry)) return false;
+        if (filters.minRating !== undefined && item.rating < filters.minRating) return false;
+        if (filters.voteCountGte !== undefined && item.voteCount < filters.voteCountGte) return false;
+        return true;
+      });
+      const merged = [
+        ...firstPage.results,
+        ...(secondPage?.results ?? []),
+        ...trendingItems,
+      ];
+      const seen = new Set<string>();
+      const results = merged.filter((item) => {
+        const key = `${item.mediaType}-${item.id}`;
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
+      return {
+        ...firstPage,
+        page: secondPage?.page ?? firstPage.page,
+        results,
+      };
+    })(),
   ]);
 
   if (genresResult.status === "rejected") {
@@ -119,7 +171,11 @@ export async function BrowseCatalogPage({
   const displayResults = isKDrama
     ? catalog.results.map((item) => ({ ...item, badgeLabel: item.badgeLabel ?? "K-Drama" }))
     : catalog.results;
-  const continuePreviousYears = type === "movie" && !pick("year");
+  const continuePreviousYears =
+    (type === "movie" || type === "tv") &&
+    !pick("year") &&
+    !pick("releaseDateGte") &&
+    !pick("releaseDateLte");
 
   const baseFilterKey = JSON.stringify({
     type,

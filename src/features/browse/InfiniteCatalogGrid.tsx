@@ -5,6 +5,7 @@ import { AlertCircle, Loader2, RefreshCw } from "lucide-react";
 import { MediaCard } from "@/components/media/MediaCard";
 import { useI18n } from "@/features/i18n/I18nContext";
 import type { MediaSummary, MediaType, PaginatedResult } from "@/lib/media-provider/types";
+import { rankYearlyCatalogItems } from "@/lib/catalog-ranking";
 
 export interface InfiniteDiscoverFilters {
   type: MediaType;
@@ -25,17 +26,6 @@ function getKey(item: MediaSummary): string {
   return item.href ?? `${item.mediaType}-${item.id}`;
 }
 
-function rankYearlyMovies(items: MediaSummary[]): MediaSummary[] {
-  return [...items].sort((a, b) => {
-    const yearA = Number(a.releaseDate?.slice(0, 4) ?? 0);
-    const yearB = Number(b.releaseDate?.slice(0, 4) ?? 0);
-    if (yearA !== yearB) return yearB - yearA;
-    const scoreA = a.rating * 100 + Math.log10(a.voteCount + 1) * 18 + Math.log10(a.popularity + 1) * 12;
-    const scoreB = b.rating * 100 + Math.log10(b.voteCount + 1) * 18 + Math.log10(b.popularity + 1) * 12;
-    return scoreB - scoreA;
-  });
-}
-
 export function InfiniteCatalogGrid({
   initialItems,
   initialPage,
@@ -49,7 +39,7 @@ export function InfiniteCatalogGrid({
 }) {
   const { t, locale } = useI18n();
   const [items, setItems] = useState<MediaSummary[]>(() =>
-    filters.continuePreviousYears ? rankYearlyMovies(initialItems) : initialItems,
+    filters.continuePreviousYears ? rankYearlyCatalogItems(initialItems, filters.type) : initialItems,
   );
   const [nextPage, setNextPage] = useState<number>(initialPage < totalPages ? initialPage + 1 : 1);
   const [activeYear, setActiveYear] = useState<number>(
@@ -89,7 +79,7 @@ export function InfiniteCatalogGrid({
       params.set("sortBy", filters.sortBy);
       params.set("lang", locale);
       if (filters.genre) params.set("genre", filters.genre);
-      if (filters.continuePreviousYears && filters.type === "movie") {
+      if (filters.continuePreviousYears) {
         params.set("year", String(activeYear));
       } else if (filters.year) {
         params.set("year", String(filters.year));
@@ -130,12 +120,12 @@ export function InfiniteCatalogGrid({
       if (additions.length > 0) {
         setItems((prev) => {
           const combined = [...prev, ...additions];
-          return filters.continuePreviousYears ? rankYearlyMovies(combined) : combined;
+          return filters.continuePreviousYears ? rankYearlyCatalogItems(combined, filters.type) : combined;
         });
       }
 
       const reachedEnd = data.page >= data.totalPages || data.results.length === 0;
-      if (reachedEnd && filters.continuePreviousYears && filters.type === "movie" && activeYear > 1900) {
+      if (reachedEnd && filters.continuePreviousYears && activeYear > 1900) {
         setActiveYear((year) => year - 1);
         setNextPage(1);
         setHasMore(true);
@@ -172,10 +162,10 @@ export function InfiniteCatalogGrid({
 
   return (
     <div className="space-y-8">
-      {filters.continuePreviousYears && filters.type === "movie"
+      {filters.continuePreviousYears
         ? Array.from(new Set(items.map((item) => item.releaseDate?.slice(0, 4) ?? "Unknown"))).map((year) => (
             <section key={year} className="space-y-3">
-              <h2 className="font-display text-xl font-bold text-text">{year} Movies</h2>
+              <h2 className="font-display text-xl font-bold text-text">{year} {filters.type === "movie" ? "Movies" : "Series"}</h2>
               <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-7">
                 {items.map((media, idx) => (media.releaseDate?.slice(0, 4) ?? "Unknown") === year
                   ? <MediaCard key={getKey(media)} media={media} priority={idx < 7} />

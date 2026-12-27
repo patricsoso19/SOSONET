@@ -5,6 +5,11 @@ import type {
   ReleaseAvailabilityInfo,
   VideoItem,
 } from "@/lib/media-provider/types";
+import {
+  isHollywoodProduction,
+  isIndianProduction,
+  isMainstreamAnimation,
+} from "@/lib/catalog-ranking";
 
 /**
  * TMDB genre IDs used for homepage curation and taxonomy isolation.
@@ -201,7 +206,13 @@ export function computeCurationScore(item: MediaSummary, options?: { isTrending?
   // 5. Verified trending signal boost (0–5 pts)
   if (options?.isTrending) score += 5;
 
-  // 6. Freshness inside 2026+ (0–2 pts)
+  // 6. Regional/editorial priority: favor Hollywood and mainstream animation,
+  // while keeping Indian titles in the catalogue without allowing them to dominate.
+  if (isIndianProduction(item)) score -= 22;
+  else if (isMainstreamAnimation(item)) score += 12;
+  else if (isHollywoodProduction(item)) score += 10;
+
+  // 7. Freshness inside 2026+ (0–2 pts)
   if (isValidIsoDate(item.releaseDate)) {
     const month = Number.parseInt(item.releaseDate.slice(5, 7), 10);
     if (Number.isFinite(month)) {
