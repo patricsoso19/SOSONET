@@ -531,13 +531,23 @@ export default async function HomePage() {
         seeAllHref={`/tv?originCountry=KR&releaseDateGte=${MIN_HOMEPAGE_MOVIE_DATE}&releaseDateLte=${feeds.todayIso}&sortBy=popularity.desc`}
       />
 
-      <MediaCarousel
-        indexLabel="05"
-        title="Trending Nollywood"
-        subtitle="Verified 2026 Nigerian film premieres · ranked by real YouTube views and engagement"
-        items={feeds.trendingNollywoodMovies}
-        seeAllHref={`/movies?originCountry=NG&releaseDateGte=${MIN_HOMEPAGE_MOVIE_DATE}&releaseDateLte=${feeds.todayIso}&sortBy=popularity.desc`}
-      />
+      {feeds.trendingNollywoodMovies.length > 0 ? (
+        <MediaCarousel
+          indexLabel="05"
+          title="Trending Nollywood"
+          subtitle="Verified 2026 Nigerian film premieres · ranked by real YouTube views and engagement"
+          items={feeds.trendingNollywoodMovies}
+          seeAllHref={`/movies?originCountry=NG&releaseDateGte=${MIN_HOMEPAGE_MOVIE_DATE}&releaseDateLte=${feeds.todayIso}&sortBy=popularity.desc`}
+        />
+      ) : (
+        <section className="space-y-2" aria-live="polite">
+          <div className="flex items-center gap-2.5">
+            <span className="shrink-0 rounded-md bg-accent/15 px-1.5 py-0.5 font-mono text-[11px] font-bold tracking-wider text-accent">05</span>
+            <h2 className="font-display text-lg font-bold uppercase tracking-tight text-text sm:text-xl">Trending Nollywood</h2>
+          </div>
+          <p className="text-sm text-text-muted">Verified 2026 Nollywood movies are temporarily unavailable. The feed will return when the movie sources recover.</p>
+        </section>
+      )}
 
       <MediaCarousel
         indexLabel="06"
