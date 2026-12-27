@@ -1,0 +1,140 @@
+import { describe, expect, it, vi } from "vitest";
+import type { MediaProvider, MovieDetail } from "@/lib/media-provider/types";
+import type { NollywoodYouTubeDetail } from "@/lib/nollywood/youtube-discovery";
+import { normalizeNollywoodYouTubeMovie } from "@/lib/nollywood/standard-detail";
+
+const youtubeDetail: NollywoodYouTubeDetail = {
+  videoId: "AAAAAAAAAAA",
+  channelTitle: "Internal discovery source only",
+  views: 1_000_000,
+  likes: 20_000,
+  comments: 500,
+  durationMinutes: 120,
+  watchUrl: "https://www.youtube.com/watch?v=AAAAAAAAAAA",
+  media: {
+    id: -123,
+    mediaType: "movie",
+    title: "MONICA",
+    originalTitle: "MONICA - Latest Nigerian Full Movie 2026",
+    overview: "This upload caption must never become the movie synopsis.",
+    posterPath: "https://i.ytimg.com/vi/AAAAAAAAAAA/hqdefault.jpg",
+    backdropPath: "https://i.ytimg.com/vi/AAAAAAAAAAA/hqdefault.jpg",
+    releaseDate: "2026-03-07",
+    rating: 0,
+    voteCount: 0,
+    popularity: 1_000_000,
+    originalLanguage: "und",
+    originCountry: ["NG"],
+    genreIds: [],
+    adult: false,
+    href: "/movie/yt-AAAAAAAAAAA",
+    badgeLabel: "Nollywood",
+  },
+};
+
+const tmdbMovie = {
+  id: 12345,
+  mediaType: "movie",
+  title: "Monica",
+  originalTitle: "Monica",
+  overview: "Verified TMDB movie synopsis.",
+  posterPath: "/monica-poster.jpg",
+  backdropPath: "/monica-backdrop.jpg",
+  releaseDate: "2026-03-07",
+  rating: 7.8,
+  voteCount: 120,
+  popularity: 80,
+  originalLanguage: "en",
+  originCountry: ["NG"],
+  genreIds: [18],
+  adult: false,
+  tagline: null,
+  runtime: 120,
+  status: "Released",
+  budget: 0,
+  revenue: 0,
+  homepage: null,
+  imdbId: null,
+  genres: [{ id: 18, name: "Drama" }],
+  productionCompanies: [],
+  productionCountries: ["Nigeria"],
+  collection: null,
+  videos: [{ id: "trailer", key: "BBBBBBBBBBB", name: "Official Trailer", site: "YouTube", type: "Trailer", official: true, publishedAt: "2026-02-01" }],
+  cast: [{ id: 1, name: "Verified Actor", role: "Actor", department: "Acting", profilePath: null }],
+  crew: [],
+  watchProviders: null,
+  recommendations: [],
+  similar: [],
+} satisfies MovieDetail;
+
+describe("Nollywood source normalization", () => {
+  it("uses the verified TMDB movie record and its poster, synopsis, cast and trailer metadata", async () => {
+    const provider = {
+      isConfigured: () => true,
+      searchByType: vi.fn().mockResolvedValue({
+        results: [{
+          id: 12345,
+          mediaType: "movie",
+          title: "Monica",
+          releaseDate: "2026-03-07",
+          originCountry: ["NG"],
+        }],
+      }),
+      getMovieDetail: vi.fn().mockResolvedValue(tmdbMovie),
+      discover: vi.fn(),
+    } as unknown as MediaProvider;
+
+    const result = await normalizeNollywoodYouTubeMovie(youtubeDetail, provider, "en-US");
+
+    expect(provider.searchByType).toHaveBeenCalledWith("movie", "MONICA", 1, "en-US");
+    expect(provider.getMovieDetail).toHaveBeenCalledWith(12345, undefined, "en-US");
+    expect(result).toBe(tmdbMovie);
+    expect(result.posterPath).toBe("/monica-poster.jpg");
+    expect(result.overview).toBe("Verified TMDB movie synopsis.");
+    expect(result.videos[0]?.key).toBe("BBBBBBBBBBB");
+  });
+
+  it("does not promote YouTube thumbnails, upload captions, full movie URLs or channel labels when TMDB has no match", async () => {
+    const provider = {
+      isConfigured: () => true,
+      searchByType: vi.fn().mockResolvedValue({ results: [] }),
+      getMovieDetail: vi.fn(),
+      discover: vi.fn().mockResolvedValue({ page: 1, totalPages: 1, totalResults: 0, results: [] }),
+    } as unknown as MediaProvider;
+
+    const result = await normalizeNollywoodYouTubeMovie(youtubeDetail, provider, "en-US");
+
+    expect(result.title).toBe("MONICA");
+    expect(result.releaseDate).toBe("2026-03-07");
+    expect(result.posterPath).toBeNull();
+    expect(result.backdropPath).toBeNull();
+    expect(result.overview).toBe("");
+    expect(result.videos).toEqual([]);
+    expect(result.cast).toEqual([]);
+    expect(result.crew).toEqual([]);
+    expect(result.watchProviders).toBeNull();
+    expect(result.id).toBe(-123);
+    expect(result).not.toHaveProperty("channelTitle");
+    expect(result).not.toHaveProperty("watchUrl");
+    expect(provider.getMovieDetail).not.toHaveBeenCalled();
+  });
+
+  it("rejects TMDB candidates outside 2026 or outside Nigeria", async () => {
+    const provider = {
+      isConfigured: () => true,
+      searchByType: vi.fn().mockResolvedValue({
+        results: [
+          { id: 8, mediaType: "movie", title: "Monica", releaseDate: "2025-12-01", originCountry: ["NG"] },
+          { id: 9, mediaType: "movie", title: "Monica", releaseDate: "2026-03-07", originCountry: ["US"] },
+        ],
+      }),
+      getMovieDetail: vi.fn(),
+      discover: vi.fn().mockResolvedValue({ page: 1, totalPages: 1, totalResults: 0, results: [] }),
+    } as unknown as MediaProvider;
+
+    const result = await normalizeNollywoodYouTubeMovie(youtubeDetail, provider, "en-US");
+
+    expect(result.posterPath).toBeNull();
+    expect(provider.getMovieDetail).not.toHaveBeenCalled();
+  });
+});
