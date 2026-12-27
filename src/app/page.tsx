@@ -44,54 +44,92 @@ function getDateIso(offsetDays = 0): string {
 
 interface YouTubeNollywoodSearchResponse {
   items?: Array<{
-    snippet?: {
-      title?: string;
-    };
+    id?: { videoId?: string };
+    snippet?: { title?: string };
   }>;
+}
+
+interface YouTubeNollywoodVideosResponse {
+  items?: Array<{
+    id?: string;
+    statistics?: { viewCount?: string; likeCount?: string };
+  }>;
+}
+
+interface YouTubeNollywoodSignal {
+  views: number;
+  likes: number;
 }
 
 async function getYouTubeNollywoodRanks(
   movies: MediaSummary[],
-): Promise<Map<number, number>> {
+): Promise<Map<number, YouTubeNollywoodSignal>> {
   const apiKey = process.env.YOUTUBE_API_KEY?.trim();
   if (!apiKey || movies.length === 0) return new Map();
 
-  const url = new URL("https://www.googleapis.com/youtube/v3/search");
-  url.searchParams.set("part", "snippet");
-  url.searchParams.set("type", "video");
-  url.searchParams.set("order", "viewCount");
-  url.searchParams.set("videoDuration", "long");
-  url.searchParams.set("maxResults", "50");
-  url.searchParams.set("publishedAfter", "2026-01-01T00:00:00Z");
-  url.searchParams.set("q", "Nollywood Nigerian 2026 full movie");
-  url.searchParams.set("key", apiKey);
+  const publishedAfter = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000).toISOString();
+  const searchUrl = new URL("https://www.googleapis.com/youtube/v3/search");
+  searchUrl.searchParams.set("part", "snippet");
+  searchUrl.searchParams.set("type", "video");
+  searchUrl.searchParams.set("order", "viewCount");
+  searchUrl.searchParams.set("videoDuration", "long");
+  searchUrl.searchParams.set("maxResults", "50");
+  searchUrl.searchParams.set("publishedAfter", publishedAfter);
+  searchUrl.searchParams.set("q", "Nollywood full movie");
+  searchUrl.searchParams.set("key", apiKey);
 
   try {
-    const response = await fetch(url.toString(), {
+    const searchResponse = await fetch(searchUrl.toString(), {
       next: { revalidate: 3600 },
       signal: AbortSignal.timeout(8_000),
     });
-    if (!response.ok) return new Map();
+    if (!searchResponse.ok) return new Map();
 
-    const data = (await response.json()) as YouTubeNollywoodSearchResponse;
-    const videoTitles = (data.items ?? [])
-      .map((item) => item.snippet?.title ?? "")
-      .filter(Boolean)
-      .map((title) =>
-        new Set(
-          title
-            .toLowerCase()
-            .replace(/[^a-z0-9]+/g, " ")
-            .split(/\s+/)
-            .filter(
-              (token) =>
-                token.length > 2 &&
-                !["nollywood", "nigerian", "nigeria", "movie", "movies", "film", "full", "official", "trailer", "2026", "2027"].includes(token),
-            ),
-        ),
-      );
+    const searchData = (await searchResponse.json()) as YouTubeNollywoodSearchResponse;
+    const videos = (searchData.items ?? [])
+      .map((item) => ({
+        id: item.id?.videoId ?? "",
+        title: item.snippet?.title ?? "",
+      }))
+      .filter((item) => item.id && item.title);
+    if (videos.length === 0) return new Map();
 
-    const ranks = new Map<number, number>();
+    const statsUrl = new URL("https://www.googleapis.com/youtube/v3/videos");
+    statsUrl.searchParams.set("part", "statistics");
+    statsUrl.searchParams.set("id", videos.map((video) => video.id).join(","));
+    statsUrl.searchParams.set("key", apiKey);
+    const statsResponse = await fetch(statsUrl.toString(), {
+      next: { revalidate: 3600 },
+      signal: AbortSignal.timeout(8_000),
+    });
+    if (!statsResponse.ok) return new Map();
+
+    const statsData = (await statsResponse.json()) as YouTubeNollywoodVideosResponse;
+    const signals = new Map(
+      (statsData.items ?? []).map((item) => [
+        item.id ?? "",
+        {
+          views: Number(item.statistics?.viewCount ?? 0),
+          likes: Number(item.statistics?.likeCount ?? 0),
+        },
+      ]),
+    );
+    const normalizedVideos = videos.map((video) => ({
+      tokens: new Set(
+        video.title
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, " ")
+          .split(/\s+/)
+          .filter(
+            (token) =>
+              token.length > 2 &&
+              !["nollywood", "nigerian", "nigeria", "movie", "movies", "film", "full", "official", "trailer"].includes(token),
+          ),
+      ),
+      signal: signals.get(video.id) ?? { views: 0, likes: 0 },
+    }));
+
+    const ranks = new Map<number, YouTubeNollywoodSignal>();
     for (const movie of movies) {
       const movieTokens = movie.title
         .toLowerCase()
@@ -100,12 +138,19 @@ async function getYouTubeNollywoodRanks(
         .filter((token) => token.length > 2);
       if (movieTokens.length === 0) continue;
 
-      const matchIndex = videoTitles.findIndex((videoTokens) => {
-        const overlap = movieTokens.filter((token) => videoTokens.has(token)).length;
-        return overlap >= Math.min(2, movieTokens.length) &&
-          overlap / movieTokens.length >= 0.6;
-      });
-      if (matchIndex >= 0) ranks.set(movie.id, matchIndex);
+      let bestMatch: YouTubeNollywoodSignal | null = null;
+      for (const video of normalizedVideos) {
+        const overlap = movieTokens.filter((token) => video.tokens.has(token)).length;
+        if (overlap < Math.min(2, movieTokens.length) || overlap / movieTokens.length < 0.6) continue;
+        if (
+          !bestMatch ||
+          video.signal.views > bestMatch.views ||
+          (video.signal.views === bestMatch.views && video.signal.likes > bestMatch.likes)
+        ) {
+          bestMatch = video.signal;
+        }
+      }
+      if (bestMatch) ranks.set(movie.id, bestMatch);
     }
     return ranks;
   } catch {
@@ -152,6 +197,7 @@ async function loadHomeFeeds(tmdbLanguage: string): Promise<HomeFeedsResult> {
     tvShowsPopP2,
     tvShowsTopRatedRes,
     nollywoodMoviesRes,
+    nollywoodMoviesP2Res,
   ] = await Promise.allSettled([
     listPublishedManagedTitles(),
     provider.getNowPlayingMovies(1, undefined, tmdbLanguage),
@@ -290,11 +336,17 @@ async function loadHomeFeeds(tmdbLanguage: string): Promise<HomeFeedsResult> {
     provider.discover({
       type: "movie",
       originCountry: "NG",
-      year: 2026,
-      releaseDateGte: "2026-01-01",
       releaseDateLte: todayIso,
       sortBy: "popularity.desc",
       page: 1,
+      uiLanguage: tmdbLanguage,
+    }),
+    provider.discover({
+      type: "movie",
+      originCountry: "NG",
+      releaseDateLte: todayIso,
+      sortBy: "popularity.desc",
+      page: 2,
       uiLanguage: tmdbLanguage,
     }),
   ]);
@@ -332,18 +384,29 @@ async function loadHomeFeeds(tmdbLanguage: string): Promise<HomeFeedsResult> {
   }
 
   const trendingMovieItems = unwrapResults(trendingMoviesRes);
-  const nollywoodCandidates = unwrapResults(nollywoodMoviesRes).filter(
-    (item) =>
+  const nollywoodCandidates = [
+    ...unwrapResults(nollywoodMoviesRes),
+    ...unwrapResults(nollywoodMoviesP2Res),
+  ].filter(
+    (item, index, all) =>
       item.mediaType === "movie" &&
-      item.releaseDate?.startsWith("2026-") &&
-      item.originCountry?.some((country) => country.toUpperCase() === "NG"),
+      Boolean(item.releaseDate && item.releaseDate <= todayIso) &&
+      item.originCountry?.some((country) => country.toUpperCase() === "NG") &&
+      all.findIndex((candidate) => candidate.id === item.id) === index,
   );
   const youtubeNollywoodRanks = await getYouTubeNollywoodRanks(nollywoodCandidates);
   const trendingNollywoodMovies = [...nollywoodCandidates]
     .sort((a, b) => {
-      const rankA = youtubeNollywoodRanks.get(a.id) ?? Number.MAX_SAFE_INTEGER;
-      const rankB = youtubeNollywoodRanks.get(b.id) ?? Number.MAX_SAFE_INTEGER;
-      if (rankA !== rankB) return rankA - rankB;
+      const signalA = youtubeNollywoodRanks.get(a.id);
+      const signalB = youtubeNollywoodRanks.get(b.id);
+      if ((signalA?.views ?? 0) !== (signalB?.views ?? 0)) {
+        return (signalB?.views ?? 0) - (signalA?.views ?? 0);
+      }
+      if ((signalA?.likes ?? 0) !== (signalB?.likes ?? 0)) {
+        return (signalB?.likes ?? 0) - (signalA?.likes ?? 0);
+      }
+      if (a.rating !== b.rating) return b.rating - a.rating;
+      if (a.voteCount !== b.voteCount) return b.voteCount - a.voteCount;
       return b.popularity - a.popularity;
     })
     .slice(0, 20);
@@ -588,9 +651,9 @@ export default async function HomePage() {
       <MediaCarousel
         indexLabel="05"
         title="Trending Nollywood Movies"
-        subtitle="2026 Nigerian releases · YouTube popularity signals"
+        subtitle="Popular Nigerian films · ranked by recent YouTube views and likes"
         items={feeds.trendingNollywoodMovies}
-        seeAllHref="/movies?originCountry=NG&year=2026&sortBy=popularity.desc"
+        seeAllHref={`/movies?originCountry=NG&releaseDateLte=${feeds.todayIso}&sortBy=popularity.desc`}
       />
 
       <MediaCarousel
