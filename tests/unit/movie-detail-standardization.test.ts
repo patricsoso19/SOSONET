@@ -5,15 +5,16 @@ import { describe, expect, it } from "vitest";
 const read = (path: string) => readFileSync(resolve(process.cwd(), path), "utf8");
 const mediaCard = read("src/components/media/MediaCard.tsx");
 const carousel = read("src/components/media/MediaCarousel.tsx");
+const cleanCardBranch = mediaCard.split("if (cleanPresentation) {")[1]?.split("\n  }\n\n  return (")[0] ?? "";
 const movieRoute = read("src/app/movie/[id]/page.tsx");
 const trailer = read("src/features/details/InlineTrailerSection.tsx");
 const actions = read("src/features/details/TitleActions.tsx");
 
 describe("universal movie presentation", () => {
   it("renders homepage and carousel cards with poster, title and release year only", () => {
-    expect(mediaCard).toContain("buildImageUrl(media.posterPath");
-    expect(mediaCard).toContain("{media.title}");
-    expect(mediaCard).toContain("formatYear(media.releaseDate)");
+    expect(cleanCardBranch).toContain("buildImageUrl(media.posterPath");
+    expect(cleanCardBranch).toContain("{media.title}");
+    expect(cleanCardBranch).toContain("formatYear(media.releaseDate)");
     for (const forbidden of [
       "RatingBadge",
       "LibraryActionButtons",
@@ -23,13 +24,15 @@ describe("universal movie presentation", () => {
       "badgeText",
       "isComingSoon",
     ]) {
-      expect(mediaCard).not.toContain(forbidden);
+      expect(cleanCardBranch).not.toContain(forbidden);
     }
-    expect(carousel).not.toContain("{subtitle}");
-    expect(carousel).not.toContain("text-text-muted sm:text-[13px]");
+    expect(carousel).toContain("cleanPresentation={cleanCards}");
+    expect(carousel).toContain("subtitle && !hideSubtitle");
   });
 
   it("routes YouTube-discovered movies through the standard TMDB-backed detail pipeline", () => {
+    expect(read("src/app/page.tsx").match(/cleanCards/g)?.length).toBe(6);
+    expect(read("src/app/page.tsx").match(/hideSubtitle/g)?.length).toBe(6);
     expect(movieRoute).toContain("resolveYouTubeMovieToStandardDetail");
     expect(movieRoute).toContain("provider.searchByType(\"movie\", video.media.title");
     expect(movieRoute).toContain("provider.getMovieDetail(match.id");
