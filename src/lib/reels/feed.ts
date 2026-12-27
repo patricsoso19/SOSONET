@@ -72,7 +72,7 @@ export async function getReelsFeed(
   }
 
   const videos = videosResult.value;
-  const engagement = engagementResult.status === "fulfilled"
+  const engagement: Awaited<ReturnType<typeof getReelEngagementSnapshot>> = engagementResult.status === "fulfilled"
     ? engagementResult.value
     : {
         likeCounts: {},
@@ -81,8 +81,8 @@ export async function getReelsFeed(
         saveCounts: {},
         commentCounts: {},
       };
-  const stats = statsResult.status === "fulfilled" ? statsResult.value : {};
-  const seenIds = seenResult.status === "fulfilled" ? seenResult.value : new Set<string>();
+  const stats: Awaited<ReturnType<typeof getReelStatsMap>> = statsResult.status === "fulfilled" ? statsResult.value : {};
+  const seenIds: Set<string> = seenResult.status === "fulfilled" ? seenResult.value : new Set<string>();
 
   if (engagementResult.status === "rejected") {
     console.error("[Reels feed] Optional engagement data unavailable.", {
