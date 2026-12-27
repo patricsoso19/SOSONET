@@ -28,7 +28,7 @@ function makeReel(id: string, videoId: string, title: string): ReelItem {
   return {
     id,
     sourceType: "youtube_shorts",
-    sourcePlatform: "youtube",
+    sourcePlatform: "youtube_shorts_api",
     videoUrl: null,
     embedUrl: `https://www.youtube-nocookie.com/embed/${videoId}`,
     thumbnailUrl: `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`,
