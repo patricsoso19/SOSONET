@@ -1,9 +1,9 @@
 import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
+import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 const homepageSource = readFileSync(
-  fileURLToPath(new URL("../../src/app/page.tsx", import.meta.url)),
+  resolve(process.cwd(), "src/app/page.tsx"),
   "utf8",
 );
 
