@@ -55,7 +55,7 @@ export function MediaCard({
         </Link>
 
         <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between p-2">
-          <RatingBadge rating={media.rating} />
+          {media.rating > 0 ? <RatingBadge rating={media.rating} /> : <span /> }
           {!isYouTubeVideo ? (
             <div className="pointer-events-auto opacity-100 sm:opacity-0 sm:transition-opacity sm:group-hover:opacity-100 sm:focus-within:opacity-100">
               <LibraryActionButtons media={media} compact />
