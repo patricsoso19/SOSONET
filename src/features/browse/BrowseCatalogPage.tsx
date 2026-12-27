@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 
 export async function generateBrowseMetadata(type: MediaType): Promise<Metadata> {
   return type === "movie"
-    ? { title: "Movies", description: "Browse and filter 2026+ releases, action, sci-fi, and top-rated movies." }
+    ? { title: "Movies", description: "Discover trending and highly rated released movies, grouped by release year from newest to oldest." }
     : { title: "TV Shows", description: "Browse and filter popular TV series, K-Dramas, and top-rated shows." };
 }
 
@@ -38,14 +38,14 @@ export async function BrowseCatalogPage({
   };
 
   const defaultSortBy: SortOption =
-    type === "movie" ? "primary_release_date.desc" : "first_air_date.desc";
+    type === "movie" ? "popularity.desc" : "first_air_date.desc";
 
   const todayIso = new Date().toISOString().slice(0, 10);
   const parsed = discoverQuerySchema.safeParse({
     type,
     page: pick("page") ?? 1,
     genre: pick("genre") || undefined,
-    year: pick("year") || undefined,
+    year: pick("year") || (type === "movie" ? new Date().getFullYear() : undefined),
     language: pick("language") || undefined,
     originCountry: pick("originCountry") || undefined,
     releaseDateGte: pick("releaseDateGte") || undefined,
@@ -66,7 +66,7 @@ export async function BrowseCatalogPage({
       ...filters,
       uiLanguage: tmdbLanguage,
       voteCountGte:
-        sortBy === "vote_average.desc" && filters.releaseDateGte
+        sortBy === "vote_average.desc"
           ? (filters.voteCountGte ?? 50)
           : filters.voteCountGte,
     }),
@@ -97,7 +97,9 @@ export async function BrowseCatalogPage({
       : undefined;
 
   let heading = type === "movie" ? t.exploreMoviesTitle : t.exploreTvTitle;
-  let subtitle = t.exploreSubtitle;
+  let subtitle = type === "movie"
+    ? "Trending and highly rated released movies, starting with 2026 and moving back year by year as you scroll."
+    : t.exploreSubtitle;
 
   if (isKDrama) {
     heading = activeGenreName ? `${t.kDramaBadge} · ${activeGenreName}` : t.homeTrendingKDramaTitle;
@@ -117,6 +119,7 @@ export async function BrowseCatalogPage({
   const displayResults = isKDrama
     ? catalog.results.map((item) => ({ ...item, badgeLabel: item.badgeLabel ?? "K-Drama" }))
     : catalog.results;
+  const continuePreviousYears = type === "movie" && !pick("year");
 
   const baseFilterKey = JSON.stringify({
     type,
@@ -154,7 +157,7 @@ export async function BrowseCatalogPage({
         activeMinRating={filters.minRating}
       />
 
-      {displayResults.length === 0 ? (
+      {displayResults.length === 0 && !continuePreviousYears ? (
         <EmptyState
           title={t.noMatchingTitlesTitle}
           description={t.noMatchingTitlesDesc}
@@ -174,12 +177,13 @@ export async function BrowseCatalogPage({
             releaseDateGte: filters.releaseDateGte,
             releaseDateLte: filters.releaseDateLte,
             voteCountGte:
-              sortBy === "vote_average.desc" && filters.releaseDateGte
+              sortBy === "vote_average.desc"
                 ? (filters.voteCountGte ?? 50)
                 : filters.voteCountGte,
             minRating: filters.minRating,
             sortBy,
             isKDrama,
+            continuePreviousYears,
           }}
         />
       )}
