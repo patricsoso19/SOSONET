@@ -448,25 +448,31 @@ export default async function MovieDetailPage({
             </div>
 
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-slate-100">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-black/45 px-3 py-1 font-semibold backdrop-blur-md">
-                <Star className="h-4 w-4 fill-amber-400 text-amber-400" />
-                {formatRating(movie.rating)}
-                <span className="text-xs font-normal text-slate-300">
-                  ({formatCompactNumber(movie.voteCount)})
+              {movie.voteCount > 0 && movie.rating > 0 ? (
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-black/45 px-3 py-1 font-semibold backdrop-blur-md">
+                  <Star className="h-4 w-4 fill-amber-400 text-amber-400" />
+                  {formatRating(movie.rating)}
+                  <span className="text-xs font-normal text-slate-300">
+                    ({formatCompactNumber(movie.voteCount)})
+                  </span>
                 </span>
-              </span>
+              ) : null}
               <span className="inline-flex items-center gap-1.5">
                 <Calendar className="h-4 w-4 text-slate-200" />
                 {formatYear(movie.releaseDate)}
               </span>
-              <span className="inline-flex items-center gap-1.5">
-                <Clock className="h-4 w-4 text-slate-200" />
-                {formatRuntime(movie.runtime)}
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <Globe className="h-4 w-4 text-slate-200" />
-                {getLanguageName(movie.originalLanguage)}
-              </span>
+              {movie.runtime && movie.runtime > 0 ? (
+                <span className="inline-flex items-center gap-1.5">
+                  <Clock className="h-4 w-4 text-slate-200" />
+                  {formatRuntime(movie.runtime)}
+                </span>
+              ) : null}
+              {movie.originalLanguage && movie.originalLanguage !== "und" ? (
+                <span className="inline-flex items-center gap-1.5">
+                  <Globe className="h-4 w-4 text-slate-200" />
+                  {getLanguageName(movie.originalLanguage)}
+                </span>
+              ) : null}
               {countries.length > 0 ? (
                 <span className="inline-flex items-center gap-1.5">
                   <MapPin className="h-4 w-4 text-slate-200" />
