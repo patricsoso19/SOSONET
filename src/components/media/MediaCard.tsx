@@ -74,7 +74,7 @@ export function MediaCard({
             preload={priority}
             unoptimized={!isTmdbImageUrl(posterUrl)}
             sizes="(max-width: 640px) 46vw, (max-width: 1024px) 22vw, (max-width: 1440px) 16vw, 14vw"
-            className={isYouTubeVideo ? "object-contain opacity-100" : "object-cover opacity-100 transition-transform duration-500 group-hover:scale-105"}
+            className={usesContainArtwork ? "object-contain opacity-100" : "object-cover opacity-100 transition-transform duration-500 group-hover:scale-105"}
           />
           <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-transparent opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
           <span
