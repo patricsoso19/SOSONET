@@ -126,7 +126,7 @@ function isVerified2026FullMovie(video: NollywoodCandidate): boolean {
   return (
     /^\\d{4}-\\d{2}-\\d{2}$/.test(publishedDate) &&
     publishedDate.startsWith(`${RELEASE_YEAR}-`) &&
-    video.channelId.length > 0 &&
+    TRUSTED_NOLLYWOOD_CHANNELS.some((channel) => channel.id === video.channelId) &&
     FULL_MOVIE_TITLE.test(video.title) &&
     !EXCLUDED_TITLE.test(video.title) &&
     video.durationMinutes >= 60 &&
