@@ -11,6 +11,7 @@ const TRUSTED_NOLLYWOOD_CHANNELS = [
   { id: "UCbvdwZvZgdl-pPyomEmaEfg", name: "Omoni Oboli TV" },
   { id: "UCLgjn9SPLG7BxyuFB_uNfXQ", name: "BIODUNSTEPHEN TV" },
   { id: "UCzKrLr1ZD1uds-7c7vaSjVA", name: "Uche Nancy TV" },
+  { id: "UCGRC6hm8mD8WqeY0auwrCrQ", name: "Uche Montana TV" },
 ] as const;
 
 interface YouTubeThumbnail { url?: string; }
@@ -122,7 +123,7 @@ function isVerified2026FullMovie(video: NollywoodCandidate): boolean {
     /^\d{4}-\d{2}-\d{2}$/.test(publishedDate) &&
     publishedDate.startsWith(RELEASE_YEAR + "-") &&
     TRUSTED_NOLLYWOOD_CHANNELS.some((channel) => channel.id === video.channelId) &&
-    FULL_MOVIE_TITLE.test(video.title) &&
+    MOVIE_TITLE.test(video.title) &&
     !EXCLUDED_TITLE.test(video.title) &&
     video.durationMinutes >= 60 &&
     video.views > 0 &&
@@ -173,7 +174,7 @@ async function discoverCandidates(apiKey: string): Promise<NollywoodCandidate[]>
       url.searchParams.set("part", "snippet");
       url.searchParams.set("type", "video");
       url.searchParams.set("channelId", channel.id);
-      url.searchParams.set("q", "2026 full movie");
+      url.searchParams.set("q", "2026 Nigerian movie");
       url.searchParams.set("publishedAfter", PUBLISHED_AFTER);
       url.searchParams.set("publishedBefore", PUBLISHED_BEFORE);
       url.searchParams.set("videoDuration", "long");
