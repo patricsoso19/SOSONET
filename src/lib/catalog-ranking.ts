@@ -86,11 +86,3 @@ export function rankYearlyCatalogItems(items: MediaSummary[], type: MediaType): 
   });
   return years.flatMap((year) => interleaveYear(byYear.get(year) ?? [], type));
 }
-
-/** Homepage shelf containing Hollywood productions and mainstream (non-anime) animation. */
-export function rankHollywoodAnimationSpotlight(items: MediaSummary[], limit = 14): MediaSummary[] {
-  const eligible = items.filter(
-    (item) => !isIndianProduction(item) && (isHollywoodProduction(item) || isMainstreamAnimation(item)),
-  );
-  return rankYearlyCatalogItems(eligible, "movie").slice(0, limit);
-}
