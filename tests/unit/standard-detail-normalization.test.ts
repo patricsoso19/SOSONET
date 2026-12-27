@@ -34,6 +34,7 @@ const source: NollywoodYouTubeDetail = {
 
 const emptyDetail: MovieDetail = {
   ...source.media,
+  mediaType: "movie",
   id: 42,
   overview: "Verified TMDB synopsis.",
   posterPath: "/verified-poster.jpg",
