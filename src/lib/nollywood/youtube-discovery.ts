@@ -108,7 +108,7 @@ function makeMedia(video: NollywoodCandidate): MediaSummary {
     rating: 0,
     voteCount: 0,
     popularity: video.views,
-    originalLanguage: "en",
+    originalLanguage: "und",
     originCountry: ["NG"],
     genreIds: [],
     adult: false,
