@@ -1,5 +1,6 @@
 import "server-only";
 
+import { unstable_cache } from "next/cache";
 import type { MediaSummary } from "@/lib/media-provider/types";
 
 const RELEASE_YEAR = "2026";
@@ -176,10 +177,13 @@ function makeMedia(video: NollywoodCandidate): MediaSummary {
     mediaType: "movie",
     title: cleanMovieTitle(video.title),
     originalTitle: video.title,
-    overview: video.description.trim(),
+    // Upload metadata is not a verified movie synopsis or theatrical release date.
+    overview: "",
     posterPath: video.thumbnail,
     backdropPath: video.thumbnail,
-    releaseDate: video.publishedAt.slice(0, 10),
+    artworkType: "landscape_thumbnail",
+    sourcePublishedAt: video.publishedAt,
+    releaseDate: null,
     // YouTube has no standard movie star rating; never infer one from likes.
     rating: 0,
     voteCount: 0,
@@ -338,6 +342,12 @@ async function discoverCandidates(apiKey: string): Promise<NollywoodCandidate[]>
   });
 }
 
+const getCachedNollywoodCandidates = unstable_cache(
+  async (apiKey: string) => discoverCandidates(apiKey),
+  ["sosonet-nollywood-candidates-v2"],
+  { revalidate: CACHE_SECONDS, tags: ["nollywood-catalog"] },
+);
+
 function toDetail(video: NollywoodCandidate): NollywoodYouTubeDetail {
   return {
     videoId: video.id,
@@ -360,7 +370,7 @@ export async function getTrendingNollywoodVideos(limit = 20): Promise<MediaSumma
     console.error("[Nollywood YouTube] Server-side YOUTUBE_API_KEY is unavailable; using verified 2026 snapshot.");
   } else {
     try {
-      const liveCandidates = await discoverCandidates(apiKey);
+      const liveCandidates = await getCachedNollywoodCandidates(apiKey);
       for (const candidate of liveCandidates) merged.set(candidate.id, candidate);
     } catch (error) {
       console.error("[Nollywood YouTube] Discovery failed; using verified 2026 snapshot and cached TMDB fallback.", error);
@@ -385,6 +395,13 @@ export async function getNollywoodYouTubeDetail(
   if (!apiKey) return fallback ? toDetail(fallback) : null;
 
   try {
+    // Resolve detail requests from the same cached, validated discovery catalog
+    // that generated homepage cards. This keeps IDs and artwork consistent
+    // across separate serverless function instances and API quota outages.
+    const discovered = await getCachedNollywoodCandidates(apiKey);
+    const catalogMatch = discovered.find((candidate) => candidate.id === videoId);
+    if (catalogMatch) return toDetail(catalogMatch);
+
     const url = new URL("https://www.googleapis.com/youtube/v3/videos");
     url.searchParams.set("part", "snippet,statistics,contentDetails");
     url.searchParams.set("id", videoId);
