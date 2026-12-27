@@ -58,6 +58,22 @@ describe("homepage clean presentation", () => {
     expect(screen.queryByText("9.4")).not.toBeInTheDocument();
   });
 
+  it("uses contain rendering for landscape Nollywood source artwork without changing TV poster behavior", () => {
+    const nollywood: MediaSummary = {
+      ...media,
+      id: -123,
+      title: "OKOSISI",
+      posterPath: "https://i.ytimg.com/vi/CKkuFOL0LSk/hqdefault.jpg",
+      href: "/movie/yt-CKkuFOL0LSk",
+    };
+    const { unmount } = renderWithI18n(<MediaCard media={nollywood} cleanPresentation />);
+    expect(screen.getByRole("img", { name: "OKOSISI" })).toHaveClass("object-contain");
+    unmount();
+
+    renderWithI18n(<MediaCard media={media} cleanPresentation />);
+    expect(screen.getByRole("img", { name: "The Return of Love" })).toHaveClass("object-cover");
+  });
+
   it("hides carousel subtitles while preserving the section heading and cards", () => {
     renderWithI18n(
       <MediaCarousel
