@@ -1,41 +1,83 @@
-import type { MovieDetail, MediaProvider } from "@/lib/media-provider/types";
+import type { MediaSummary, MovieDetail, MediaProvider } from "@/lib/media-provider/types";
 import type { NollywoodYouTubeDetail } from "@/lib/nollywood/youtube-discovery";
+
+function normalizeTitle(value: string): string {
+  return value.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]/g, "");
+}
+
+/** Return only an exact-title, matching-year Nigerian TMDB record. */
+export async function findVerifiedNollywoodTmdbMatch(
+  media: MediaSummary,
+  provider: MediaProvider,
+  language: string,
+): Promise<MediaSummary | null> {
+  if (!provider.isConfigured()) return null;
+  const expectedYear = media.originalTitle.match(/\b(20\d{2})\b/)?.[1];
+  if (!expectedYear) return null;
+
+  try {
+    const search = await provider.searchByType("movie", media.title, 1, language);
+    const wanted = normalizeTitle(media.title);
+    return search.results.find((item): item is MediaSummary => {
+      if (item.mediaType !== "movie" || !item.releaseDate?.startsWith(expectedYear)) return false;
+      if (!item.originCountry?.some((country) => country.toUpperCase() === "NG")) return false;
+      const candidate = normalizeTitle(item.title);
+      return Boolean(candidate && wanted && candidate === wanted);
+    }) ?? null;
+  } catch (error) {
+    console.error("[Nollywood metadata] Exact TMDB match lookup failed.", error);
+    return null;
+  }
+}
+
+/**
+ * Enrich homepage summaries with verified portrait artwork and TMDB metadata.
+ * The source thumbnail remains the honest fallback when TMDB has no exact match.
+ */
+export async function enrichNollywoodYouTubeSummary(
+  media: MediaSummary,
+  provider: MediaProvider,
+  language: string,
+): Promise<MediaSummary> {
+  const match = await findVerifiedNollywoodTmdbMatch(media, provider, language);
+  if (!match) return media;
+
+  return {
+    ...media,
+    posterPath: match.posterPath ?? media.posterPath,
+    backdropPath: match.backdropPath ?? media.backdropPath ?? match.posterPath,
+    artworkType: match.posterPath ? "portrait_poster" : "landscape_thumbnail",
+    releaseDate: match.releaseDate,
+    overview: match.overview?.trim() ?? "",
+    originCountry: match.originCountry?.length ? match.originCountry : ["NG"],
+  };
+}
 
 /**
  * Normalize a verified YouTube-discovered Nollywood title into the same
  * MovieDetail contract consumed by the standard SosoNet movie page.
- *
- * YouTube upload captions and source URLs are never promoted to movie metadata.
- * A trusted source thumbnail is retained as an artwork fallback when TMDB has
- * no exact movie match, so homepage and detail pages stay image-consistent.
+ * Upload descriptions are never promoted to movie synopsis metadata.
  */
 export async function normalizeNollywoodYouTubeMovie(
   video: NollywoodYouTubeDetail,
   provider: MediaProvider,
   language: string,
 ): Promise<MovieDetail> {
-  if (provider.isConfigured()) {
+  const match = await findVerifiedNollywoodTmdbMatch(video.media, provider, language);
+  if (match) {
     try {
-      const search = await provider.searchByType("movie", video.media.title, 1, language);
-      const normalizeTitle = (value: string) =>
-        value.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]/g, "");
-      const wanted = normalizeTitle(video.media.title);
-      const expectedYear = video.media.originalTitle.match(/\b(20\d{2})\b/)?.[1];
-
-      const match = search.results.find((item) => {
-        if (item.mediaType !== "movie" || !expectedYear || !item.releaseDate?.startsWith(expectedYear)) return false;
-        if (!item.originCountry?.some((country) => country.toUpperCase() === "NG")) return false;
-        const candidate = normalizeTitle(item.title);
-        return Boolean(candidate && wanted && (
-          candidate === wanted
-        ));
-      });
-
-      if (match && match.mediaType === "movie") {
-        return await provider.getMovieDetail(match.id, undefined, language);
-      }
+      const detail = await provider.getMovieDetail(match.id, undefined, language);
+      return {
+        ...detail,
+        posterPath: detail.posterPath ?? video.media.posterPath,
+        backdropPath: detail.backdropPath ?? video.media.backdropPath ?? detail.posterPath,
+        artworkType: detail.posterPath ? "portrait_poster" : "landscape_thumbnail",
+        sourcePublishedAt: video.media.sourcePublishedAt,
+        originCountry: detail.originCountry?.length ? detail.originCountry : ["NG"],
+        productionCountries: detail.productionCountries.length ? detail.productionCountries : ["Nigeria"],
+      };
     } catch (error) {
-      console.error("[Movie details] TMDB metadata lookup for discovered Nollywood title failed.", error);
+      console.error("[Movie details] TMDB detail lookup for discovered Nollywood title failed.", error);
     }
   }
 
@@ -51,15 +93,16 @@ export async function normalizeNollywoodYouTubeMovie(
       }).catch(() => ({ page: 1, totalPages: 1, totalResults: 0, results: [] }))
     : { page: 1, totalPages: 1, totalResults: 0, results: [] };
 
-  // Without a verified TMDB record, retain the trusted channel thumbnail as
-  // artwork only. It is rendered with object-contain on poster surfaces.
-  // Never promote upload captions to the official synopsis or full movie to trailer.
+  // Without a verified TMDB record, retain the landscape source thumbnail as
+  // artwork only; show no synopsis or release year inferred from upload metadata.
   return {
     ...video.media,
     mediaType: "movie",
     overview: "",
     posterPath: video.media.posterPath,
     backdropPath: video.media.backdropPath ?? video.media.posterPath,
+    releaseDate: null,
+    artworkType: "landscape_thumbnail",
     rating: 0,
     voteCount: 0,
     popularity: 0,
