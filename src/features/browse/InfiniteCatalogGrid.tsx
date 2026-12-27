@@ -17,7 +17,7 @@ export interface InfiniteDiscoverFilters {
   voteCountGte?: number;
   minRating?: number;
   sortBy: string;
-  isKDrama?: boolean;
+  isKDrama?: boolean;\n  continuePreviousYears?: boolean;
 }
 
 function getKey(item: MediaSummary): string {
@@ -37,7 +37,7 @@ export function InfiniteCatalogGrid({
 }) {
   const { t, locale } = useI18n();
   const [items, setItems] = useState<MediaSummary[]>(initialItems);
-  const [nextPage, setNextPage] = useState<number>(initialPage + 1);
+  const [nextPage, setNextPage] = useState<number>(initialPage + 1);\n  const [activeYear, setActiveYear] = useState<number>(filters.year ?? new Date().getFullYear());
   const [hasMore, setHasMore] = useState<boolean>(initialPage < totalPages);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -70,7 +70,7 @@ export function InfiniteCatalogGrid({
       params.set("sortBy", filters.sortBy);
       params.set("lang", locale);
       if (filters.genre) params.set("genre", filters.genre);
-      if (filters.year) params.set("year", String(filters.year));
+      if (filters.continuePreviousYears && filters.type === "movie") {\n        params.set("year", String(activeYear));\n      } else if (filters.year) {\n        params.set("year", String(filters.year));\n      }
       if (filters.language) params.set("language", filters.language);
       if (filters.originCountry) params.set("originCountry", filters.originCountry);
       if (filters.releaseDateGte) params.set("releaseDateGte", filters.releaseDateGte);
@@ -119,7 +119,7 @@ export function InfiniteCatalogGrid({
       inFlightRef.current = false;
       setLoading(false);
     }
-  }, [filters, hasMore, locale, nextPage, t.searchLoadMoreError]);
+  }, [activeYear, filters, hasMore, locale, nextPage, t.searchLoadMoreError]);
 
   useEffect(() => {
     const sentinel = sentinelRef.current;
