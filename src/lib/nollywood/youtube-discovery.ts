@@ -181,7 +181,7 @@ async function discoverCandidates(apiKey: string): Promise<NollywoodCandidate[]>
       url.searchParams.set("maxResults", "50");
       url.searchParams.set("key", apiKey);
 
-      const result = await youtubeRequest<YouTubeResponse>(url);
+      const result = await youtubeRequest<YouTubeSearchResponse>(url);
       return (result.items ?? []).flatMap((item) => {
         const id = item.id?.videoId ?? "";
         const snippet = item.snippet;
@@ -227,7 +227,7 @@ async function discoverCandidates(apiKey: string): Promise<NollywoodCandidate[]>
     url.searchParams.set("id", batch.map((item) => item.id).join(","));
     url.searchParams.set("key", apiKey);
     try {
-      const result = await youtubeRequest<YouTubeResponse>(url);
+      const result = await youtubeRequest<YouTubeVideoResponse>(url);
       videos.push(...(result.items ?? []));
     } catch (error) {
       console.error("[Nollywood YouTube] Video metadata batch failed.", error);
@@ -294,7 +294,7 @@ export async function getNollywoodYouTubeDetail(
     url.searchParams.set("part", "snippet,statistics,contentDetails");
     url.searchParams.set("id", videoId);
     url.searchParams.set("key", apiKey);
-    const response = await youtubeRequest<YouTubeResponse>(url);
+    const response = await youtubeRequest<YouTubeVideoResponse>(url);
     const item = response.items?.[0];
     if (!item?.id || !item.snippet) return null;
     const trusted = TRUSTED_NOLLYWOOD_CHANNELS.find(
