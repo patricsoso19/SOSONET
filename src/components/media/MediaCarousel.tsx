@@ -9,7 +9,6 @@ import { MediaCard } from "./MediaCard";
 
 export function MediaCarousel({
   title,
-  subtitle,
   indexLabel,
   items,
   seeAllHref,
