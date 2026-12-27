@@ -37,7 +37,7 @@ describe("universal movie presentation", () => {
     expect(movieRoute).toContain("normalizeNollywoodYouTubeMovie");
     expect(movieRoute).not.toContain("YouTubeNollywoodMovieDetail");
     expect(movieRoute).toContain("provider.searchByType(\"movie\", video.media.title");
-    expect(movieRoute).toContain("provider.getMovieDetail(match.id");
+    expect(read("src/lib/nollywood/standard-detail.ts")).toContain("provider.getMovieDetail(match.id");
     expect(movieRoute).not.toContain("YouTubeNollywoodMovieDetail");
     expect(movieRoute).not.toContain("Watch Now on YouTube");
     expect(movieRoute).not.toContain("video.channelTitle");
@@ -65,7 +65,7 @@ describe("universal movie presentation", () => {
 
   it("applies clean cards and hidden subtitles to every homepage carousel", () => {
     const homepage = read("src/app/page.tsx");
-    const carouselCalls = [...homepage.matchAll(/<MediaCarousel([\\s\\S]*?)\\/>/g)];
+    const carouselCalls = [...homepage.matchAll(/<MediaCarousel([\s\S]*?)\/>/g)];
     expect(carouselCalls).toHaveLength(6);
     for (const [, props] of carouselCalls) {
       expect(props).toContain("cleanCards");
@@ -84,7 +84,7 @@ describe("universal movie presentation", () => {
 
   it("does not use a full YouTube movie as its trailer or as a direct download", () => {
     expect(read("src/lib/nollywood/standard-detail.ts")).toContain("videos: []");
-    expect(movieRoute).toContain("watchProviders: null");
+    expect(read("src/lib/nollywood/standard-detail.ts")).toContain("watchProviders: null");
     expect(movieRoute).toContain("watchNowUrl={override?.watchNowUrl ?? null}");
     expect(movieRoute).toContain("downloadUrl={override?.downloadUrl ?? null}");
   });
