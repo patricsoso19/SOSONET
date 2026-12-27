@@ -1,5 +1,5 @@
 import Image from "next/image";
-import { CalendarDays, Clock3, Eye, ThumbsUp, Youtube } from "lucide-react";
+import { CalendarDays, Clock3, Eye, ThumbsUp, Play } from "lucide-react";
 import { ScrollToTopOnMount } from "@/components/layout/ScrollToTopOnMount";
 import { formatCompactNumber, formatDate, formatRuntime } from "@/lib/format";
 import type { NollywoodYouTubeDetail } from "@/lib/nollywood/youtube-discovery";
@@ -78,7 +78,7 @@ export function YouTubeNollywoodMovieDetail({
               rel="noopener noreferrer"
               className="inline-flex h-11 w-fit items-center gap-2 rounded-xl bg-accent px-5 text-sm font-semibold text-accent-contrast shadow-sm transition-colors hover:bg-accent-hover"
             >
-              <Youtube className="h-5 w-5" />
+              <Play className="h-5 w-5 fill-current" />
               Watch Now on YouTube
             </a>
           </div>
