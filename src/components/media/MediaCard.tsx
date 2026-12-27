@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Play } from "lucide-react";
 import { useI18n } from "@/features/i18n/I18nContext";
 import type { MediaSummary } from "@/lib/media-provider/types";
-import { buildImageUrl, formatYear, isTmdbImageUrl } from "@/lib/format";
+import { buildImageUrl, formatCompactNumber, formatYear, isTmdbImageUrl } from "@/lib/format";
 import { RatingBadge } from "./RatingBadge";
 import { LibraryActionButtons } from "./LibraryActionButtons";
 
@@ -83,6 +83,12 @@ export function MediaCard({
         </h3>
         <p className="flex items-center gap-1.5 text-xs text-text-muted">
           <span>{formatYear(media.releaseDate)}</span>
+          {isYouTubeVideo ? (
+            <>
+              <span aria-hidden="true">•</span>
+              <span>{formatCompactNumber(media.popularity)} views</span>
+            </>
+          ) : null}
           {media.isComingSoon ? (
             <>
               <span aria-hidden="true">•</span>
