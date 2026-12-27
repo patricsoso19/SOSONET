@@ -19,7 +19,8 @@ export function MediaCard({
   const { t } = useI18n();
   const posterUrl = buildImageUrl(media.posterPath, "w500") ?? "/images/poster-fallback.svg";
   const href = media.href ?? `/${media.mediaType}/${media.id}`;
-  const isExternalYouTubeVideo = href.startsWith("https://www.youtube.com/watch?v=");\n  const isYouTubeVideo = isExternalYouTubeVideo || href.startsWith("/movie/yt-");
+  const isExternalYouTubeVideo = href.startsWith("https://www.youtube.com/watch?v=");
+  const isYouTubeVideo = isExternalYouTubeVideo || href.startsWith("/movie/yt-");
   const badgeText =
     media.badgeLabel === "K-Drama"
       ? t.kDramaBadge
