@@ -1,0 +1,75 @@
+import { render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ refresh: vi.fn() }),
+}));
+vi.mock("next/link", () => ({
+  default: ({ href, children, ...props }: React.AnchorHTMLAttributes<HTMLAnchorElement> & { href: string }) => (
+    <a href={href} {...props}>{children}</a>
+  ),
+}));
+vi.mock("next/image", () => ({
+  default: (props: React.ImgHTMLAttributes<HTMLImageElement>) => <img {...props} />,
+}));
+
+import { I18nProvider } from "@/features/i18n/I18nContext";
+import { MediaCard } from "@/components/media/MediaCard";
+import { MediaCarousel } from "@/components/media/MediaCarousel";
+import type { MediaSummary } from "@/lib/media-provider/types";
+
+const media: MediaSummary = {
+  id: 77,
+  mediaType: "movie",
+  title: "The Return of Love",
+  originalTitle: "The Return of Love",
+  overview: "This synopsis must not appear on a homepage card.",
+  posterPath: "/poster.jpg",
+  backdropPath: "/backdrop.jpg",
+  releaseDate: "2026-06-12",
+  rating: 9.4,
+  voteCount: 1200,
+  popularity: 2_500_000,
+  originalLanguage: "en",
+  originCountry: ["NG"],
+  genreIds: [18],
+  adult: false,
+  badgeLabel: "Nollywood",
+  isComingSoon: true,
+};
+
+function renderWithI18n(ui: React.ReactNode) {
+  return render(<I18nProvider initialLocale="en">{ui}</I18nProvider>);
+}
+
+describe("homepage clean presentation", () => {
+  it("renders only poster, title, and release year in clean movie-card mode", () => {
+    renderWithI18n(<MediaCard media={media} cleanPresentation />);
+
+    expect(screen.getByRole("img", { name: "The Return of Love" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "The Return of Love" })).toBeInTheDocument();
+    expect(screen.getByText("2026")).toBeInTheDocument();
+    expect(screen.queryByText(/views/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Nollywood/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Coming Soon/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/This synopsis must not appear/)).not.toBeInTheDocument();
+    expect(screen.queryByText("9.4")).not.toBeInTheDocument();
+  });
+
+  it("hides carousel subtitles while preserving the section heading and cards", () => {
+    renderWithI18n(
+      <MediaCarousel
+        title="Trending Nollywood"
+        subtitle="Internal source and promotional context must stay hidden."
+        hideSubtitle
+        cleanCards
+        items={[media]}
+      />,
+    );
+
+    expect(screen.getByRole("heading", { name: "Trending Nollywood" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "The Return of Love" })).toBeInTheDocument();
+    expect(screen.queryByText(/Internal source and promotional context/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/views/i)).not.toBeInTheDocument();
+  });
+});
