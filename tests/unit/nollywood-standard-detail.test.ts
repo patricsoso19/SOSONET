@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { MediaProvider, MovieDetail } from "@/lib/media-provider/types";
 import type { NollywoodYouTubeDetail } from "@/lib/nollywood/youtube-discovery";
-import { normalizeNollywoodYouTubeMovie } from "@/lib/nollywood/standard-detail";
+import { enrichNollywoodYouTubeSummary, normalizeNollywoodYouTubeMovie } from "@/lib/nollywood/standard-detail";
 
 const youtubeDetail: NollywoodYouTubeDetail = {
   videoId: "AAAAAAAAAAA",
@@ -90,10 +90,41 @@ describe("Nollywood source normalization", () => {
 
     expect(provider.searchByType).toHaveBeenCalledWith("movie", "MONICA", 1, "en-US");
     expect(provider.getMovieDetail).toHaveBeenCalledWith(12345, undefined, "en-US");
-    expect(result).toBe(tmdbMovie);
+    expect(result).toMatchObject(tmdbMovie);
+    expect(result.artworkType).toBe("portrait_poster");
+    expect(result.sourcePublishedAt).toBe("2026-03-07T00:00:00Z");
     expect(result.posterPath).toBe("/monica-poster.jpg");
     expect(result.overview).toBe("Verified TMDB movie synopsis.");
     expect(result.videos[0]?.key).toBe("BBBBBBBBBBB");
+  });
+
+  it("enriches homepage cards with a verified portrait poster and genuine TMDB synopsis", async () => {
+    const provider = {
+      isConfigured: () => true,
+      searchByType: vi.fn().mockResolvedValue({
+        results: [{
+          id: 12345,
+          mediaType: "movie",
+          title: "Monica",
+          releaseDate: "2026-03-07",
+          originCountry: ["NG"],
+          posterPath: "/monica-poster.jpg",
+          backdropPath: "/monica-backdrop.jpg",
+          overview: "Verified TMDB movie synopsis.",
+        }],
+      }),
+      getMovieDetail: vi.fn(),
+      discover: vi.fn(),
+    } as unknown as MediaProvider;
+
+    const result = await enrichNollywoodYouTubeSummary(youtubeDetail.media, provider, "en-US");
+
+    expect(result.posterPath).toBe("/monica-poster.jpg");
+    expect(result.backdropPath).toBe("/monica-backdrop.jpg");
+    expect(result.artworkType).toBe("portrait_poster");
+    expect(result.releaseDate).toBe("2026-03-07");
+    expect(result.sourcePublishedAt).toBe("2026-03-07T00:00:00Z");
+    expect(result.overview).toBe("Verified TMDB movie synopsis.");
   });
 
   it("preserves trusted artwork but does not promote upload captions, full movie URLs or channel labels when TMDB has no match", async () => {
