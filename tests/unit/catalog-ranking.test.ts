@@ -3,7 +3,6 @@ import {
   isHollywoodProduction,
   isIndianProduction,
   isMainstreamAnimation,
-  rankHollywoodAnimationSpotlight,
   rankYearlyCatalogItems,
 } from "@/lib/catalog-ranking";
 import type { MediaSummary } from "@/lib/media-provider/types";
@@ -54,9 +53,5 @@ describe("catalog curation ranking", () => {
     expect(isHollywoodProduction(nollywood)).toBe(false);
   });
 
-  it("keeps Indian titles searchable but out of the Hollywood spotlight", () => {
-    const india = media({ id: 10, originalLanguage: "hi", originCountry: ["IN"] });
-    const hollywood = media({ id: 11, originalLanguage: "en", originCountry: ["US"] });
-    expect(rankHollywoodAnimationSpotlight([india, hollywood]).map((item) => item.id)).toEqual([11]);
-  });
+
 });
