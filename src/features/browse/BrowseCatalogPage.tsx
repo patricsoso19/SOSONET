@@ -37,19 +37,18 @@ export async function BrowseCatalogPage({
     return Array.isArray(val) ? val[0] : val;
   };
 
-  const defaultSortBy: SortOption =
-    type === "movie" ? "popularity.desc" : "first_air_date.desc";
+  const defaultSortBy: SortOption = "popularity.desc";
 
   const todayIso = new Date().toISOString().slice(0, 10);
   const parsed = discoverQuerySchema.safeParse({
     type,
     page: pick("page") ?? 1,
     genre: pick("genre") || undefined,
-    year: pick("year") || (type === "movie" ? new Date().getFullYear() : undefined),
+    year: pick("year") || new Date().getFullYear(),
     language: pick("language") || undefined,
     originCountry: pick("originCountry") || undefined,
     releaseDateGte: pick("releaseDateGte") || undefined,
-    releaseDateLte: pick("releaseDateLte") || (type === "movie" ? todayIso : undefined),
+    releaseDateLte: pick("releaseDateLte") || todayIso,
     voteCountGte: pick("voteCountGte") || undefined,
     minRating: pick("minRating") || undefined,
     sortBy: pick("sortBy") || defaultSortBy,
@@ -60,16 +59,34 @@ export async function BrowseCatalogPage({
     : { type, page: 1, sortBy: defaultSortBy };
   const sortBy: SortOption = filters.sortBy ?? defaultSortBy;
 
+  const discoverFilters = {
+    ...filters,
+    uiLanguage: tmdbLanguage,
+    voteCountGte:
+      sortBy === "vote_average.desc"
+        ? (filters.voteCountGte ?? 50)
+        : filters.voteCountGte,
+  };
   const [genresResult, catalogResult] = await Promise.allSettled([
     provider.getGenres(type, tmdbLanguage),
-    provider.discover({
-      ...filters,
-      uiLanguage: tmdbLanguage,
-      voteCountGte:
-        sortBy === "vote_average.desc"
-          ? (filters.voteCountGte ?? 50)
-          : filters.voteCountGte,
-    }),
+    (async () => {
+      const firstPage = await provider.discover({ ...discoverFilters, page: filters.page ?? 1 });
+      if (firstPage.totalPages <= (filters.page ?? 1)) return firstPage;
+      try {
+        const secondPage = await provider.discover({
+          ...discoverFilters,
+          page: (filters.page ?? 1) + 1,
+        });
+        return {
+          ...firstPage,
+          page: secondPage.page,
+          results: [...firstPage.results, ...secondPage.results],
+        };
+      } catch {
+        // Keep the first page available if the optional prefetch fails.
+        return firstPage;
+      }
+    })(),
   ]);
 
   if (genresResult.status === "rejected") {
@@ -119,7 +136,7 @@ export async function BrowseCatalogPage({
   const displayResults = isKDrama
     ? catalog.results.map((item) => ({ ...item, badgeLabel: item.badgeLabel ?? "K-Drama" }))
     : catalog.results;
-  const continuePreviousYears = type === "movie" && !pick("year");
+  const continuePreviousYears = (type === "movie" || type === "tv") && !pick("year");
 
   const baseFilterKey = JSON.stringify({
     type,
