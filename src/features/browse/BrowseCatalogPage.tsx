@@ -117,6 +117,7 @@ export async function BrowseCatalogPage({
   const displayResults = isKDrama
     ? catalog.results.map((item) => ({ ...item, badgeLabel: item.badgeLabel ?? "K-Drama" }))
     : catalog.results;
+  const continuePreviousYears = type === "movie" && !pick("year");
 
   const baseFilterKey = JSON.stringify({
     type,
@@ -154,7 +155,7 @@ export async function BrowseCatalogPage({
         activeMinRating={filters.minRating}
       />
 
-      {displayResults.length === 0 ? (
+      {displayResults.length === 0 && !continuePreviousYears ? (
         <EmptyState
           title={t.noMatchingTitlesTitle}
           description={t.noMatchingTitlesDesc}
@@ -180,7 +181,7 @@ export async function BrowseCatalogPage({
             minRating: filters.minRating,
             sortBy,
             isKDrama,
-            continuePreviousYears: type === "movie" && !pick("year"),
+            continuePreviousYears,
           }}
         />
       )}
