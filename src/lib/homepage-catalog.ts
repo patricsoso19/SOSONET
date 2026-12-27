@@ -25,6 +25,7 @@ export const COMING_SOON_WINDOW_DAYS = 60;
 export const HIGHLY_ANTICIPATED_POPULARITY = 150;
 
 const DISALLOWED_TRAILER_TITLE_PATTERNS = [
+  /\b(full movie|full film|complete movie|full length movie|watch the full movie)\b/i,
   /\breview\b/i,
   /\breaction\b/i,
   /\bbreakdown\b/i,
