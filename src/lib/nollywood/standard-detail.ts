@@ -20,7 +20,7 @@ export async function normalizeNollywoodYouTubeMovie(
       const normalizeTitle = (value: string) =>
         value.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]/g, "");
       const wanted = normalizeTitle(video.media.title);
-      const expectedYear = video.media.originalTitle.match(/\\b(20\\d{2})\\b/)?.[1];
+      const expectedYear = video.media.originalTitle.match(/\b(20\d{2})\b/)?.[1];
 
       const match = search.results.find((item) => {
         if (item.mediaType !== "movie" || !expectedYear || !item.releaseDate?.startsWith(expectedYear)) return false;
