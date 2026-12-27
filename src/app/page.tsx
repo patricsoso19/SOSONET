@@ -5,6 +5,7 @@ import { listPublishedManagedTitles } from "@/lib/catalog/store";
 import { managedTitleToSummary } from "@/lib/catalog/types";
 import { extractYouTubeKey, MIN_HOMEPAGE_MOVIE_DATE } from "@/lib/format";
 import { getTrendingNollywoodVideos } from "@/lib/nollywood/youtube-discovery";
+import { enrichNollywoodYouTubeSummary } from "@/lib/nollywood/standard-detail";
 import {
   addDaysToIso,
   classifyHomepageSections,
@@ -281,7 +282,12 @@ async function loadHomeFeeds(tmdbLanguage: string): Promise<HomeFeedsResult> {
       item.originCountry?.some((country) => country.toUpperCase() === "NG") &&
       all.findIndex((candidate) => candidate.id === item.id) === index,
   );
-  const youtubeNollywoodMovies = await getTrendingNollywoodVideos(20);
+  const youtubeNollywoodSources = await getTrendingNollywoodVideos(20);
+  const youtubeNollywoodMovies = await Promise.all(
+    youtubeNollywoodSources.map((media) =>
+      enrichNollywoodYouTubeSummary(media, provider, tmdbLanguage),
+    ),
+  );
   const trendingNollywoodMovies =
     youtubeNollywoodMovies.length > 0
       ? youtubeNollywoodMovies
