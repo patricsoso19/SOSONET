@@ -82,7 +82,7 @@ async function getYouTubeNollywoodRanks(
           title
             .toLowerCase()
             .replace(/[^a-z0-9]+/g, " ")
-            .split(/\\s+/)
+            .split(/\s+/)
             .filter(
               (token) =>
                 token.length > 2 &&
@@ -96,7 +96,7 @@ async function getYouTubeNollywoodRanks(
       const movieTokens = movie.title
         .toLowerCase()
         .replace(/[^a-z0-9]+/g, " ")
-        .split(/\\s+/)
+        .split(/\s+/)
         .filter((token) => token.length > 2);
       if (movieTokens.length === 0) continue;
 
