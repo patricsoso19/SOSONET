@@ -55,7 +55,8 @@ describe("universal movie presentation", () => {
 
   it("shows an explicit unavailable state instead of an empty or broken trailer player", () => {
     expect(trailer).toContain("trailerUnavailableTitle");
-    expect(trailer).toContain("trailerUnavailableDesc");
+    expect(trailer).not.toContain("trailerUnavailableDesc");
+    expect(trailer).toContain("t.trailerUnavailableTitle");
     expect(trailer).toContain("{hasTrailer ? (");
     expect(actions).toContain("watchNowUrl: string | null");
     expect(actions).toContain("downloadUrl: string | null");

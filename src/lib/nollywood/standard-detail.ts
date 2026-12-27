@@ -25,9 +25,7 @@ export async function normalizeNollywoodYouTubeMovie(
         if (!item.originCountry?.some((country) => country.toUpperCase() === "NG")) return false;
         const candidate = normalizeTitle(item.title);
         return Boolean(candidate && wanted && (
-          candidate === wanted ||
-          candidate.startsWith(wanted) ||
-          wanted.startsWith(candidate)
+          candidate === wanted
         ));
       });
 
