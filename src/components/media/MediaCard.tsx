@@ -23,7 +23,7 @@ export function MediaCard({
   const href = media.href ?? `/${media.mediaType}/${media.id}`;
   const isExternalYouTubeVideo = href.startsWith("https://www.youtube.com/watch?v=");
   const isYouTubeVideo = isExternalYouTubeVideo || href.startsWith("/movie/yt-");
-  const usesContainArtwork = media.artworkType === "landscape_thumbnail" || isYouTubeVideo;
+  const usesContainArtwork = media.artworkType ? media.artworkType === "landscape_thumbnail" : isYouTubeVideo;
   const badgeText =
     media.badgeLabel === "K-Drama"
       ? t.kDramaBadge
