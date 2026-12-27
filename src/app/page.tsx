@@ -255,6 +255,7 @@ async function loadHomeFeeds(tmdbLanguage: string): Promise<HomeFeedsResult> {
     provider.discover({
       type: "movie",
       originCountry: "NG",
+      releaseDateGte: MIN_HOMEPAGE_MOVIE_DATE,
       releaseDateLte: todayIso,
       sortBy: "popularity.desc",
       page: 1,
@@ -263,6 +264,7 @@ async function loadHomeFeeds(tmdbLanguage: string): Promise<HomeFeedsResult> {
     provider.discover({
       type: "movie",
       originCountry: "NG",
+      releaseDateGte: MIN_HOMEPAGE_MOVIE_DATE,
       releaseDateLte: todayIso,
       sortBy: "popularity.desc",
       page: 2,
@@ -531,10 +533,10 @@ export default async function HomePage() {
 
       <MediaCarousel
         indexLabel="05"
-        title="Trending Nollywood Movies"
-        subtitle="Nollywood full movies · ranked by real YouTube views, likes and engagement"
+        title="Trending Nollywood"
+        subtitle="Verified 2026 Nigerian film premieres · ranked by real YouTube views and engagement"
         items={feeds.trendingNollywoodMovies}
-        seeAllHref="https://www.youtube.com/results?search_query=Nollywood+full+movies"
+        seeAllHref={`/movies?originCountry=NG&releaseDateGte=${MIN_HOMEPAGE_MOVIE_DATE}&releaseDateLte=${feeds.todayIso}&sortBy=popularity.desc`}
       />
 
       <MediaCarousel
