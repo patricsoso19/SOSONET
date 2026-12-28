@@ -91,6 +91,14 @@ describe("Nollywood metadata audit", () => {
     expect(audit.missingReleaseYear).toBe(0);
   });
 
+  it("flags a production-country result that does not verify Nigerian identity", () => {
+    const audit = auditNollywoodMetadata([
+      record({ id: 3, originCountry: ["US"], productionCountries: ["United States"] }),
+    ]);
+    expect(audit.wrongProductionCountry).toBe(1);
+    expect(audit.recordsRequiringReview[0]?.missingFields).toContain("verifyNigerianProductionIdentity");
+  });
+
   it("reports duplicate stable identifiers", () => {
     const audit = auditNollywoodMetadata([record(), record({ title: "Duplicate row" })]);
     expect(audit).toMatchObject({ totalMovies: 2, uniqueMovies: 1, duplicateRecords: 1 });
