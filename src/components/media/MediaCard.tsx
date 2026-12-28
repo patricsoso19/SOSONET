@@ -38,6 +38,17 @@ export function MediaCard({
           href={href}
           className={`relative block aspect-[2/3] w-full overflow-hidden rounded-xl border border-border ${isYouTubeVideo ? "bg-[#090c12]" : "bg-surface-elevated"} shadow-sm transition-all duration-300 group-hover:-translate-y-0.5 group-hover:border-accent/60 group-hover:shadow-xl focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-accent`}
         >
+          {usesContainArtwork ? (
+            <Image
+              src={posterUrl}
+              alt=""
+              aria-hidden="true"
+              fill
+              unoptimized={!isTmdbImageUrl(posterUrl)}
+              sizes="(max-width: 640px) 46vw, 220px"
+              className="scale-110 object-cover opacity-45 blur-xl"
+            />
+          ) : null}
           <Image
             src={posterUrl}
             alt={media.title}
@@ -45,7 +56,7 @@ export function MediaCard({
             preload={priority}
             unoptimized={!isTmdbImageUrl(posterUrl)}
             sizes="(max-width: 640px) 46vw, (max-width: 1024px) 22vw, (max-width: 1440px) 16vw, 14vw"
-            className={usesContainArtwork ? "object-contain opacity-100" : "object-cover opacity-100 transition-transform duration-500 group-hover:scale-105"}
+            className={usesContainArtwork ? "relative z-[1] object-contain opacity-100 drop-shadow-[0_8px_18px_rgba(0,0,0,0.55)]" : "object-cover opacity-100 transition-transform duration-500 group-hover:scale-105"}
           />
         </Link>
         <Link href={href} className="mt-2 space-y-0.5">
