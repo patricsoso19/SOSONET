@@ -46,7 +46,8 @@ export async function createSupabaseSignedDownload(input: { objectKey: string; f
   const payload = await response.json() as { signedURL?: string; signedUrl?: string };
   const signed = payload.signedURL ?? payload.signedUrl;
   if (!signed) throw new Error("SUPABASE_SIGNED_DOWNLOAD_URL_MISSING");
-  return new URL(signed, config.url + "/").toString();
+  const signedPath = signed.startsWith("/object/") ? "/storage/v1" + signed : signed;
+  return new URL(signedPath, config.url + "/").toString();
 }
 /** Return only a catalog-linked asset that the database has already marked as verified and downloadable. */
 export async function findDownloadableMediaAssetId(catalogKey: string): Promise<string | null> {
