@@ -73,7 +73,7 @@ export function MediaCard({
 
   return (
     <article className="group flex h-full flex-col">
-      <div className={`relative aspect-[2/3] w-full overflow-hidden rounded-xl border border-border ${isYouTubeVideo ? "bg-[#090c12]" : "bg-surface-elevated"} shadow-sm transition-all duration-300 group-hover:-translate-y-0.5 group-hover:border-accent/60 group-hover:shadow-xl`}>
+      <div className="relative aspect-[2/3] w-full overflow-hidden rounded-xl border border-border bg-surface-elevated shadow-sm transition-all duration-300 group-hover:-translate-y-0.5 group-hover:border-accent/60 group-hover:shadow-xl">
         <Link
           href={href}
           target={isExternalYouTubeVideo ? "_blank" : undefined}
@@ -118,17 +118,19 @@ export function MediaCard({
           ) : null}
         </div>
 
-        <div className="pointer-events-none absolute bottom-2 start-2 end-2 flex flex-wrap items-center gap-1">
-          {media.isComingSoon ? (
-            <span className="rounded-md bg-amber-500 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#090c12] shadow-sm">
-              {t.comingSoon}
-            </span>
-          ) : (
-            <span className="rounded-md bg-black/75 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-slate-100 backdrop-blur-sm">
-              {badgeText}
-            </span>
-          )}
-        </div>
+        {!isNollywoodMovie ? (
+          <div className="pointer-events-none absolute bottom-2 start-2 end-2 flex flex-wrap items-center gap-1">
+            {media.isComingSoon ? (
+              <span className="rounded-md bg-amber-500 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#090c12] shadow-sm">
+                {t.comingSoon}
+              </span>
+            ) : (
+              <span className="rounded-md bg-black/75 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-slate-100 backdrop-blur-sm">
+                {badgeText}
+              </span>
+            )}
+          </div>
+        ) : null}
       </div>
 
       <Link href={href} target={isYouTubeVideo ? "_blank" : undefined} rel={isYouTubeVideo ? "noopener noreferrer" : undefined} className="mt-2 space-y-0.5">
