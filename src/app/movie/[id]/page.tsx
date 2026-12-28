@@ -357,7 +357,7 @@ export default async function MovieDetailPage({
             quality={90}
             unoptimized={!isTmdbImageUrl(backdropUrl)}
             sizes="(max-width: 1600px) 100vw, 1600px"
-            className={`object-cover object-center opacity-100 ${youtubeVideo ? "scale-[1.18]" : ""}`}
+            className={`object-cover object-center opacity-100 ${youtubeVideo ? "scale-[1.28]" : ""}`}
           />
         ) : null}
         <div
@@ -370,7 +370,7 @@ export default async function MovieDetailPage({
         />
 
         <div className="relative flex flex-col gap-6 p-5 sm:flex-row sm:gap-8 sm:p-8 lg:p-10">
-          <div className={`relative mx-auto ${isNollywoodDetail ? "aspect-video w-full max-w-[420px] shrink-0" : "aspect-[2/3] w-44 shrink-0 sm:w-56 lg:w-64"} overflow-hidden rounded-xl border border-white/20 shadow-2xl sm:mx-0`}>
+          <div className={`relative mx-auto ${isNollywoodDetail ? "aspect-video w-full max-w-[420px] shrink-0 border-0" : "aspect-[2/3] w-44 shrink-0 border border-white/20 sm:w-56 lg:w-64"} overflow-hidden rounded-xl shadow-2xl sm:mx-0`}>
             <PosterArtwork
               src={posterUrl}
               alt={movie.title}
