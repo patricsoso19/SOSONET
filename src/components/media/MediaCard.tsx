@@ -145,7 +145,7 @@ export function MediaCard({
               <span>{formatCompactNumber(media.popularity)} views</span>
             </>
           ) : null}
-          {media.isComingSoon ? (
+          {media.isComingSoon && !isNollywoodMovie ? (
             <>
               <span aria-hidden="true">•</span>
               <span className="truncate text-[11px] font-medium text-accent">{badgeText}</span>
