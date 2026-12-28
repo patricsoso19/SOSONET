@@ -153,7 +153,7 @@ export default async function MovieDetailPage({
                 preload
                 unoptimized={!isTmdbImageUrl(posterUrl)}
                 sizes="(max-width: 640px) 176px, (max-width: 1024px) 224px, 256px"
-                className={youtubeVideo ? "object-contain opacity-100" : "object-cover opacity-100"}
+                className="object-cover opacity-100"
               />
             </div>
 
@@ -199,11 +199,9 @@ export default async function MovieDetailPage({
                 </div>
               ) : null}
 
-              {entry.overview ? (
-                <p className="max-w-3xl text-sm leading-relaxed text-slate-100/95 sm:text-[15px]">
-                  {entry.overview}
-                </p>
-              ) : null}
+              <p className="max-w-3xl text-sm leading-relaxed text-slate-100/95 sm:text-[15px]">
+                {entry.overview?.trim() || "Story details for this title are not available yet."}
+              </p>
 
               <div className="flex flex-wrap items-center gap-2.5 pt-1">
                 {hasTrailer ? (
@@ -241,22 +239,24 @@ export default async function MovieDetailPage({
         <section className="rounded-2xl border border-border bg-surface p-5 sm:p-6">
           <h2 className="mb-4 font-display text-lg font-bold text-text">{t.movieInformation}</h2>
           <dl className="grid grid-cols-2 gap-4 text-sm sm:grid-cols-3">
-            <div>
-              <dt className="text-xs uppercase tracking-wider text-text-muted">{t.releaseDateLabel}</dt>
-              <dd className="mt-1 font-medium text-text">
-                {formatDate(entry.releaseDate ?? `${entry.releaseYear}-01-01`)}
-              </dd>
-            </div>
+            {entry.releaseDate ? (
+              <div>
+                <dt className="text-xs uppercase tracking-wider text-text-muted">{t.releaseDateLabel}</dt>
+                <dd className="mt-1 font-medium text-text">{formatDate(entry.releaseDate)}</dd>
+              </div>
+            ) : null}
             <div>
               <dt className="text-xs uppercase tracking-wider text-text-muted">{t.statusLabel}</dt>
               <dd className="mt-1 font-medium text-text">
                 {entry.availabilityStatus === "coming_soon" ? t.comingSoon : t.statusReleased}
               </dd>
             </div>
-            <div>
-              <dt className="text-xs uppercase tracking-wider text-text-muted">{t.countryLabel}</dt>
-              <dd className="mt-1 font-medium text-text">{entry.productionCountry ?? "—"}</dd>
-            </div>
+            {entry.productionCountry ? (
+              <div>
+                <dt className="text-xs uppercase tracking-wider text-text-muted">{t.countryLabel}</dt>
+                <dd className="mt-1 font-medium text-text">{entry.productionCountry}</dd>
+              </div>
+            ) : null}
           </dl>
         </section>
       </div>
@@ -299,10 +299,9 @@ export default async function MovieDetailPage({
   const backdropUrl = buildImageUrl(override?.backdropUrl ?? movie.backdropPath ?? (youtubeVideo ? movie.posterPath : null), "original");
   const posterUrl =
     buildImageUrl(override?.posterUrl ?? movie.posterPath, "w500") ?? "/images/poster-fallback.svg";
-  const overview =
-    movie.overview ||
-    override?.overview ||
-    (youtubeVideo ? "A verified movie synopsis is not currently available." : "");
+  // Nollywood source thumbnails must never change the shared portrait movie-detail poster frame.
+  const isLandscapePoster = !youtubeVideo && !override?.posterUrl && movie.artworkType === "landscape_thumbnail";
+  const overview = movie.overview?.trim() || override?.overview?.trim() || "";
   const trailer = pickPrimaryOfficialTrailer(movie.videos, override?.trailerUrl);
   const hasTrailer = Boolean(trailer.youtubeKey || trailer.directVideoUrl);
   const countries =
@@ -360,15 +359,26 @@ export default async function MovieDetailPage({
         />
 
         <div className="relative flex flex-col gap-6 p-5 sm:flex-row sm:gap-8 sm:p-8 lg:p-10">
-          <div className="relative mx-auto aspect-[2/3] w-44 shrink-0 overflow-hidden rounded-xl border border-white/20 shadow-2xl sm:mx-0 sm:w-56 lg:w-64">
+          <div className={`relative mx-auto shrink-0 overflow-hidden rounded-xl border border-white/20 bg-[#090c12] shadow-2xl sm:mx-0 ${isLandscapePoster ? "aspect-video w-full max-w-[560px] sm:w-[360px] lg:w-[440px]" : "aspect-[2/3] w-44 sm:w-56 lg:w-64"}`}>
+            {isLandscapePoster ? (
+              <Image
+                src={posterUrl}
+                alt=""
+                aria-hidden="true"
+                fill
+                unoptimized={!isTmdbImageUrl(posterUrl)}
+                sizes="(max-width: 640px) 100vw, 440px"
+                className="scale-110 object-cover opacity-45 blur-xl"
+              />
+            ) : null}
             <Image
               src={posterUrl}
               alt={movie.title}
               fill
               preload
               unoptimized={!isTmdbImageUrl(posterUrl)}
-              sizes="(max-width: 640px) 176px, (max-width: 1024px) 224px, 256px"
-                            className={youtubeVideo ? "object-contain opacity-100" : "object-cover opacity-100"}
+              sizes={isLandscapePoster ? "(max-width: 640px) 100vw, 440px" : "(max-width: 640px) 176px, (max-width: 1024px) 224px, 256px"}
+              className={isLandscapePoster ? "relative z-[1] object-contain opacity-100 drop-shadow-[0_10px_24px_rgba(0,0,0,0.6)]" : "object-cover opacity-100"}
             />
           </div>
 
@@ -387,15 +397,18 @@ export default async function MovieDetailPage({
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-black/45 px-3 py-1 font-semibold backdrop-blur-md">
                   <Star className="h-4 w-4 fill-amber-400 text-amber-400" />
                   {formatRating(movie.rating)}
+                  <span className="text-[10px] font-bold uppercase tracking-wide text-amber-300">TMDB</span>
                   <span className="text-xs font-normal text-slate-300">
-                    ({formatCompactNumber(movie.voteCount)})
+                    ({formatCompactNumber(movie.voteCount)} votes)
                   </span>
                 </span>
               ) : null}
-              <span className="inline-flex items-center gap-1.5">
-                <Calendar className="h-4 w-4 text-slate-200" />
-                {formatYear(movie.releaseDate)}
-              </span>
+              {formatYear(movie.releaseDate) ? (
+                <span className="inline-flex items-center gap-1.5">
+                  <Calendar className="h-4 w-4 text-slate-200" />
+                  {formatYear(movie.releaseDate)}
+                </span>
+              ) : null}
               {movie.runtime && movie.runtime > 0 ? (
                 <span className="inline-flex items-center gap-1.5">
                   <Clock className="h-4 w-4 text-slate-200" />
@@ -426,11 +439,9 @@ export default async function MovieDetailPage({
               ))}
             </div>
 
-            {overview ? (
-              <p className="max-w-3xl text-sm leading-relaxed text-slate-100/95 sm:text-[15px]">
-                {overview}
-              </p>
-            ) : null}
+            <p className="max-w-3xl text-sm leading-relaxed text-slate-100/95 sm:text-[15px]">
+              {overview || (movie.metadataEnrichmentStatus === "needs_synopsis" ? "Synopsis awaiting verified movie metadata. We will show the story details once the correct film record is confirmed." : "Story details for this title are not available yet.")}
+            </p>
 
             <div className="flex flex-wrap items-center gap-2.5 pt-1">
               {hasTrailer ? (
@@ -468,32 +479,40 @@ export default async function MovieDetailPage({
       <section className="rounded-2xl border border-border bg-surface p-5 sm:p-6">
         <h2 className="mb-4 font-display text-lg font-bold text-text">{t.movieInformation}</h2>
         <dl className="grid grid-cols-2 gap-4 text-sm sm:grid-cols-3 lg:grid-cols-6">
-          <div>
-            <dt className="text-xs uppercase tracking-wider text-text-muted">{t.releaseDateLabel}</dt>
-            <dd className="mt-1 font-medium text-text">{formatDate(movie.releaseDate)}</dd>
-          </div>
+          {movie.releaseDate ? (
+            <div>
+              <dt className="text-xs uppercase tracking-wider text-text-muted">{t.releaseDateLabel}</dt>
+              <dd className="mt-1 font-medium text-text">{formatDate(movie.releaseDate)}</dd>
+            </div>
+          ) : null}
           <div>
             <dt className="text-xs uppercase tracking-wider text-text-muted">{t.statusLabel}</dt>
             <dd className="mt-1 font-medium text-text">{movie.status}</dd>
           </div>
-          <div>
-            <dt className="text-xs uppercase tracking-wider text-text-muted">{t.languageLabel}</dt>
-            <dd className="mt-1 font-medium text-text">{getLanguageName(movie.originalLanguage)}</dd>
-          </div>
-          <div>
-            <dt className="text-xs uppercase tracking-wider text-text-muted">{t.countryLabel}</dt>
-            <dd className="mt-1 font-medium text-text">
-              {countries.length > 0 ? countries.join(", ") : "—"}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-xs uppercase tracking-wider text-text-muted">{t.budgetLabel}</dt>
-            <dd className="mt-1 font-medium text-text">{formatCurrency(movie.budget)}</dd>
-          </div>
-          <div>
-            <dt className="text-xs uppercase tracking-wider text-text-muted">{t.revenueLabel}</dt>
-            <dd className="mt-1 font-medium text-text">{formatCurrency(movie.revenue)}</dd>
-          </div>
+          {movie.originalLanguage && movie.originalLanguage !== "und" ? (
+            <div>
+              <dt className="text-xs uppercase tracking-wider text-text-muted">{t.languageLabel}</dt>
+              <dd className="mt-1 font-medium text-text">{getLanguageName(movie.originalLanguage)}</dd>
+            </div>
+          ) : null}
+          {countries.length > 0 ? (
+            <div>
+              <dt className="text-xs uppercase tracking-wider text-text-muted">{t.countryLabel}</dt>
+              <dd className="mt-1 font-medium text-text">{countries.join(", ")}</dd>
+            </div>
+          ) : null}
+          {movie.budget > 0 ? (
+            <div>
+              <dt className="text-xs uppercase tracking-wider text-text-muted">{t.budgetLabel}</dt>
+              <dd className="mt-1 font-medium text-text">{formatCurrency(movie.budget)}</dd>
+            </div>
+          ) : null}
+          {movie.revenue > 0 ? (
+            <div>
+              <dt className="text-xs uppercase tracking-wider text-text-muted">{t.revenueLabel}</dt>
+              <dd className="mt-1 font-medium text-text">{formatCurrency(movie.revenue)}</dd>
+            </div>
+          ) : null}
         </dl>
 
         {movie.crew.length > 0 ? (

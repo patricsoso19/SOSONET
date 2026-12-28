@@ -16,10 +16,12 @@ const source: NollywoodYouTubeDetail = {
     mediaType: "movie",
     title: "Monica",
     originalTitle: "MONICA - ACTOR NAMES - Latest 2026 Nigerian Movie",
-    overview: "YouTube upload caption and promotional text.",
+    overview: "",
+    artworkType: "landscape_thumbnail",
+    sourcePublishedAt: "2026-03-07T00:00:00Z",
     posterPath: "https://i.ytimg.com/vi/AAAAAAAAAAA/hqdefault.jpg",
     backdropPath: "https://i.ytimg.com/vi/AAAAAAAAAAA/hqdefault.jpg",
-    releaseDate: "2026-03-07",
+    releaseDate: null,
     rating: 0,
     voteCount: 0,
     popularity: 2_500_000,
@@ -107,7 +109,9 @@ describe("universal Nollywood movie normalization", () => {
     const result = await normalizeNollywoodYouTubeMovie(source, provider, "en");
 
     expect(result.title).toBe("Monica");
-    expect(result.releaseDate).toBe("2026-03-07");
+    expect(result.releaseDate).toBeNull();
+    expect(result.sourcePublishedAt).toBe("2026-03-07T00:00:00Z");
+    expect(result.artworkType).toBe("landscape_thumbnail");
     expect(result.posterPath).toBe(source.media.posterPath);
     expect(result.backdropPath).toBe(source.media.backdropPath);
     expect(result.overview).toBe("");

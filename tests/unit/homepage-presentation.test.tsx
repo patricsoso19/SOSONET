@@ -10,6 +10,7 @@ vi.mock("next/link", () => ({
     <a href={href} {...props}>{children}</a>
   ),
 }));
+vi.mock("@/components/media/LibraryActionButtons", () => ({ LibraryActionButtons: () => null }));
 vi.mock("next/image", () => ({
   default: (props: React.ImgHTMLAttributes<HTMLImageElement>) => React.createElement("img", { ...props, alt: props.alt ?? "" }),
 }));
@@ -58,20 +59,40 @@ describe("homepage clean presentation", () => {
     expect(screen.queryByText("9.4")).not.toBeInTheDocument();
   });
 
-  it("uses contain rendering for landscape Nollywood source artwork without changing TV poster behavior", () => {
+  it("always crops Nollywood source artwork into the shared portrait poster frame", () => {
     const nollywood: MediaSummary = {
       ...media,
       id: -123,
       title: "OKOSISI",
       posterPath: "https://i.ytimg.com/vi/CKkuFOL0LSk/hqdefault.jpg",
+      artworkType: "landscape_thumbnail",
       href: "/movie/yt-CKkuFOL0LSk",
     };
     const { unmount } = renderWithI18n(<MediaCard media={nollywood} cleanPresentation />);
-    expect(screen.getByRole("img", { name: "OKOSISI" })).toHaveClass("object-contain");
+    expect(screen.getByRole("img", { name: "OKOSISI" })).toHaveClass("object-cover");
     unmount();
 
     renderWithI18n(<MediaCard media={media} cleanPresentation />);
     expect(screen.getByRole("img", { name: "The Return of Love" })).toHaveClass("object-cover");
+  });
+
+  it("keeps missing release years clean and forces Nollywood portrait treatment in standard cards", () => {
+    const missingYear: MediaSummary = { ...media, releaseDate: null };
+    const { rerender, container } = renderWithI18n(<MediaCard media={missingYear} />);
+    expect(screen.getByRole("heading", { name: media.title })).toBeInTheDocument();
+    expect(screen.queryByText("TBA")).not.toBeInTheDocument();
+
+    const landscape: MediaSummary = {
+      ...media,
+      title: "Landscape Source",
+      posterPath: "https://i.ytimg.com/vi/CKkuFOL0LSk/hqdefault.jpg",
+      artworkType: "landscape_thumbnail",
+      href: "/movie/yt-CKkuFOL0LSk",
+    };
+    rerender(<I18nProvider initialLocale="en"><MediaCard media={landscape} /></I18nProvider>);
+    expect(screen.getByRole("img", { name: "Landscape Source" })).toHaveClass("object-cover");
+    expect(container.querySelector("img[aria-hidden='true']")).toBeNull();
+    expect(screen.queryByText(/views/i)).not.toBeInTheDocument();
   });
 
   it("hides carousel subtitles while preserving the section heading and cards", () => {

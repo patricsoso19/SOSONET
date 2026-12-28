@@ -23,6 +23,14 @@ export interface MediaSummary {
   overview: string;
   posterPath: string | null;
   backdropPath: string | null;
+  /** Describes non-poster artwork so UI never labels a landscape thumbnail as a portrait poster. */
+  artworkType?: "portrait_poster" | "landscape_thumbnail";
+  /** Original upload publication date; never treat it as a film's release date. */
+  sourcePublishedAt?: string | null;
+  /** Marks whether this title has a source-verified, movie-specific synopsis. */
+  metadataEnrichmentStatus?: "verified" | "needs_synopsis";
+  /** Canonical source for a verified non-TMDB synopsis, when applicable. */
+  synopsisSourceUrl?: string;
   releaseDate: string | null;
   rating: number;
   voteCount: number;

@@ -18,8 +18,13 @@ export default function GlobalError({
       </div>
       <h1 className="font-display text-2xl font-bold text-text">Something went wrong</h1>
       <p className="mt-2 max-w-md text-sm text-text-muted">
-        {error.message || "We encountered an unexpected issue loading this view."}
+        We could not complete this page request. The server has recorded the failure for investigation.
       </p>
+      {error.digest ? (
+        <p className="mt-3 rounded-lg border border-border bg-surface px-3 py-2 font-mono text-xs text-text-muted">
+          Reference: {error.digest}
+        </p>
+      ) : null}
       <div className="mt-6 flex items-center gap-3">
         <Button onClick={reset} variant="primary">
           <RotateCcw className="h-4 w-4" />

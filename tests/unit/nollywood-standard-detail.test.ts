@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { MediaProvider, MovieDetail } from "@/lib/media-provider/types";
 import type { NollywoodYouTubeDetail } from "@/lib/nollywood/youtube-discovery";
-import { normalizeNollywoodYouTubeMovie } from "@/lib/nollywood/standard-detail";
+import { enrichNollywoodYouTubeSummary, normalizeNollywoodYouTubeMovie } from "@/lib/nollywood/standard-detail";
 
 const youtubeDetail: NollywoodYouTubeDetail = {
   videoId: "AAAAAAAAAAA",
@@ -16,10 +16,12 @@ const youtubeDetail: NollywoodYouTubeDetail = {
     mediaType: "movie",
     title: "MONICA",
     originalTitle: "MONICA - Latest Nigerian Full Movie 2026",
-    overview: "This upload caption must never become the movie synopsis.",
+    overview: "",
+    artworkType: "landscape_thumbnail",
+    sourcePublishedAt: "2026-03-07T00:00:00Z",
     posterPath: "https://i.ytimg.com/vi/AAAAAAAAAAA/hqdefault.jpg",
     backdropPath: "https://i.ytimg.com/vi/AAAAAAAAAAA/hqdefault.jpg",
-    releaseDate: "2026-03-07",
+    releaseDate: null,
     rating: 0,
     voteCount: 0,
     popularity: 1_000_000,
@@ -88,10 +90,43 @@ describe("Nollywood source normalization", () => {
 
     expect(provider.searchByType).toHaveBeenCalledWith("movie", "MONICA", 1, "en-US");
     expect(provider.getMovieDetail).toHaveBeenCalledWith(12345, undefined, "en-US");
-    expect(result).toBe(tmdbMovie);
+    expect(result).toMatchObject(tmdbMovie);
+    expect(result.artworkType).toBe("portrait_poster");
+    expect(result.sourcePublishedAt).toBe("2026-03-07T00:00:00Z");
     expect(result.posterPath).toBe("/monica-poster.jpg");
     expect(result.overview).toBe("Verified TMDB movie synopsis.");
+    expect(result.metadataEnrichmentStatus).toBe("verified");
     expect(result.videos[0]?.key).toBe("BBBBBBBBBBB");
+  });
+
+  it("enriches homepage cards with a verified portrait poster and genuine TMDB synopsis", async () => {
+    const provider = {
+      isConfigured: () => true,
+      searchByType: vi.fn().mockResolvedValue({
+        results: [{
+          id: 12345,
+          mediaType: "movie",
+          title: "Monica",
+          releaseDate: "2026-03-07",
+          originCountry: ["NG"],
+          posterPath: "/monica-poster.jpg",
+          backdropPath: "/monica-backdrop.jpg",
+          overview: "Verified TMDB movie synopsis.",
+        }],
+      }),
+      getMovieDetail: vi.fn(),
+      discover: vi.fn(),
+    } as unknown as MediaProvider;
+
+    const result = await enrichNollywoodYouTubeSummary(youtubeDetail.media, provider, "en-US");
+
+    expect(result.posterPath).toBe("/monica-poster.jpg");
+    expect(result.backdropPath).toBe("/monica-backdrop.jpg");
+    expect(result.artworkType).toBe("portrait_poster");
+    expect(result.releaseDate).toBe("2026-03-07");
+    expect(result.sourcePublishedAt).toBe("2026-03-07T00:00:00Z");
+    expect(result.overview).toBe("Verified TMDB movie synopsis.");
+    expect(result.metadataEnrichmentStatus).toBe("verified");
   });
 
   it("preserves trusted artwork but does not promote upload captions, full movie URLs or channel labels when TMDB has no match", async () => {
@@ -105,10 +140,13 @@ describe("Nollywood source normalization", () => {
     const result = await normalizeNollywoodYouTubeMovie(youtubeDetail, provider, "en-US");
 
     expect(result.title).toBe("MONICA");
-    expect(result.releaseDate).toBe("2026-03-07");
+    expect(result.releaseDate).toBeNull();
+    expect(result.sourcePublishedAt).toBe("2026-03-07T00:00:00Z");
+    expect(result.artworkType).toBe("landscape_thumbnail");
     expect(result.posterPath).toBe(youtubeDetail.media.posterPath);
     expect(result.backdropPath).toBe(youtubeDetail.media.backdropPath);
     expect(result.overview).toBe("");
+    expect(result.metadataEnrichmentStatus).toBe("needs_synopsis");
     expect(result.videos).toEqual([]);
     expect(result.cast).toEqual([]);
     expect(result.crew).toEqual([]);
@@ -117,6 +155,32 @@ describe("Nollywood source normalization", () => {
     expect(result).not.toHaveProperty("channelTitle");
     expect(result).not.toHaveProperty("watchUrl");
     expect(provider.getMovieDetail).not.toHaveBeenCalled();
+  });
+
+
+  it("retains an independently verified catalog synopsis when TMDB has no exact match", async () => {
+    const provider = {
+      isConfigured: () => true,
+      searchByType: vi.fn().mockResolvedValue({ results: [] }),
+      getMovieDetail: vi.fn(),
+      discover: vi.fn().mockResolvedValue({ page: 1, totalPages: 1, totalResults: 0, results: [] }),
+    } as unknown as MediaProvider;
+    const verifiedMedia = {
+      ...youtubeDetail.media,
+      overview: "A firstborn daughter fights to reclaim her future after years of family sacrifice.",
+      synopsisSourceUrl: "https://trusted.example.com/monica",
+      metadataEnrichmentStatus: "verified" as const,
+    };
+
+    const result = await normalizeNollywoodYouTubeMovie(
+      { ...youtubeDetail, media: verifiedMedia },
+      provider,
+      "en-US",
+    );
+
+    expect(result.overview).toBe(verifiedMedia.overview);
+    expect(result.metadataEnrichmentStatus).toBe("verified");
+    expect(result.synopsisSourceUrl).toBe(verifiedMedia.synopsisSourceUrl);
   });
 
   it("rejects TMDB candidates outside 2026 or outside Nigeria", async () => {

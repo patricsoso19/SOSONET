@@ -36,7 +36,7 @@ describe("universal movie presentation", () => {
     expect(read("src/app/page.tsx").match(/hideSubtitle/g)?.length).toBe(6);
     expect(movieRoute).toContain("normalizeNollywoodYouTubeMovie");
     expect(movieRoute).not.toContain("YouTubeNollywoodMovieDetail");
-    expect(read("src/lib/nollywood/standard-detail.ts")).toContain("provider.searchByType(\"movie\", video.media.title");
+    expect(read("src/lib/nollywood/standard-detail.ts")).toContain("provider.searchByType(\"movie\", media.title");
     expect(read("src/lib/nollywood/standard-detail.ts")).toContain("provider.getMovieDetail(match.id");
     expect(movieRoute).not.toContain("YouTubeNollywoodMovieDetail");
     expect(movieRoute).not.toContain("Watch Now on YouTube");
