@@ -705,7 +705,7 @@ export async function getNollywoodYouTubeDetail(
     // Resolve detail requests from the same cached, validated discovery catalog
     // that generated homepage cards. This keeps IDs and artwork consistent
     // across separate serverless function instances and API quota outages.
-    const discovered = await getCachedNollywoodCandidates(apiKey);
+    const discovered = await getNollywoodDiscoverySnapshot(apiKey);
     const catalogMatch = discovered.catalogRecords.find((candidate) => candidate.id === videoId);
     if (catalogMatch) {
       const mergedMatch = fallback?.synopsis
