@@ -577,7 +577,7 @@ export async function getNollywoodDiscoveryAudit() {
       missingVideoDetails: [],
       failedVideoBatches: 0,
       persistence: {
-        persisted: false,
+        persisted: stored.length > 0,
         durableStorageConfigured: storage.durableInServerless,
         storageBackend: storage.backend,
       },
