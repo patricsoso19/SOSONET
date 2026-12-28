@@ -8,11 +8,12 @@
 - `NEXT_PUBLIC_DEFAULT_REGION` (default: `US`)
 - `NEXT_PUBLIC_DEFAULT_LANGUAGE` (default: `en-US`)
 
-### Authentication & Persistent Storage (Required for permanent production data)
-- `AUTH_SECRET` — strong random secret (32+ characters)
-- `DATABASE_URL` — PostgreSQL / Supabase / Neon connection string (apply `docs/database/schema.sql`)
+### Authentication & Durable Serverless Storage
+- `AUTH_SECRET` — strong random secret (32+ characters).
+- `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` — required by the current server-only Supabase PostgREST adapter for durable Reels and Nollywood catalog documents; apply `docs/database/schema.sql`.
+- `DATABASE_URL` is not used by the current Reels/Nollywood REST storage adapter.
 
-> Note: Without `DATABASE_URL`, local development uses JSON files in `./data`. On Netlify serverless functions, local filesystem writes are **ephemeral** and must not be relied on for permanent production accounts, likes, comments, or saved Reels.
+> Note: Without the Supabase variables, the application falls back to local JSON where supported. On Netlify serverless functions, local filesystem writes are **ephemeral** and must not be relied on for durable catalog or user data.
 
 ### SosoNet AI Assistant (Optional — falls back to honest catalog assistant mode if unset)
 - `GEMINI_API_KEY` (and optional `GEMINI_MODEL=gemini-2.5-flash`)
