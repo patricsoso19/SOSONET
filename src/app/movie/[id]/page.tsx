@@ -477,8 +477,9 @@ export default async function MovieDetailPage({
       <TitleActions
         title={movie.title}
         mediaType="movie"
-        watchNowUrl={override?.watchNowUrl ?? null}
+        watchNowUrl={override?.watchNowUrl ?? movie.watchProviders?.link ?? null}
         downloadUrl={override?.downloadUrl ?? null}
+        youtubeVideoId={youtubeVideo?.videoId ?? null}
       />
 
       {/* 4. Full Movie Information & Crew */}
