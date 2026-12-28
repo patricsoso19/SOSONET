@@ -52,6 +52,10 @@ test("Nollywood homepage cards keep a portrait frame and clean metadata at deskt
     expect((bounds?.height ?? 0) / (bounds?.width ?? 1)).toBeLessThan(1.6);
     const foregroundArtwork = poster.locator("img").last();
     await expect(foregroundArtwork).toHaveCSS("object-fit", "contain");
+    const horizontalOverflow = await page.evaluate(() =>
+      document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(horizontalOverflow).toBeLessThanOrEqual(1);
     await expect(article.getByText(/Nollywood|views|Coming Soon/i)).toHaveCount(0);
     await page.screenshot({
       path: `test-results/nollywood-home-${viewport.name}.png`,
@@ -84,5 +88,25 @@ test("Nollywood homepage cards keep a portrait frame and clean metadata at deskt
       path: `test-results/nollywood-detail-${viewport.name}.png`,
       fullPage: true,
     });
+  }
+});
+
+test("OKOSISI uses synopsis-supported genres and a complete portrait poster", async ({ page }) => {
+  await page.goto("/movie/yt-CKkuFOL0LSk");
+  await expect(page.getByRole("heading", { name: "OKOSISI", level: 1 })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Drama" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Family" })).toBeVisible();
+
+  const poster = page.locator("section").first().locator('img[alt="OKOSISI"]').last();
+  await expect(poster).toHaveCSS("object-fit", "contain");
+
+  for (const width of [320, 375, 390, 430, 768, 1024, 1280, 1440, 1920, 2560]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(page.getByRole("link", { name: "Drama" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Family" })).toBeVisible();
+    const horizontalOverflow = await page.evaluate(() =>
+      document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(horizontalOverflow).toBeLessThanOrEqual(1);
   }
 });
