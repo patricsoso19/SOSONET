@@ -9,6 +9,7 @@ import {
   type ManagedTitleInput,
 } from "./types";
 import type { MediaType } from "@/lib/media-provider/types";
+import { OPEN_MOVIE_DOWNLOADS } from "./open-movie-downloads";
 
 function getCatalogFilePath(): string {
   const baseDir = process.env.SOSONET_DATA_DIR?.trim() || path.join(process.cwd(), "data");
@@ -49,13 +50,17 @@ export async function listManagedTitles(): Promise<ManagedTitle[]> {
 }
 
 export async function listPublishedManagedTitles(): Promise<ManagedTitle[]> {
-  const all = await listManagedTitles();
-  return all.filter((entry) => entry.availabilityStatus !== "draft");
+  const managed = await listManagedTitles();
+  const managedIds = new Set(managed.map((entry) => entry.id));
+  const seeded = OPEN_MOVIE_DOWNLOADS.filter((entry) => !managedIds.has(entry.id));
+  return [...managed, ...seeded]
+    .filter((entry) => entry.availabilityStatus !== "draft")
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 }
 
 export async function getManagedTitleById(id: string): Promise<ManagedTitle | null> {
   const file = await readCatalogFile();
-  return file.titles.find((entry) => entry.id === id) ?? null;
+  return file.titles.find((entry) => entry.id === id) ?? OPEN_MOVIE_DOWNLOADS.find((entry) => entry.id === id) ?? null;
 }
 
 export async function findOverrideByTmdb(

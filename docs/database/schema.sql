@@ -275,9 +275,9 @@ CREATE TABLE IF NOT EXISTS reel_comments (
 CREATE INDEX IF NOT EXISTS idx_reel_comments_reel ON reel_comments(reel_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_reel_comments_user ON reel_comments(user_id);
 
--- 5. Durable JSON documents for the current Reels jobs and engagement repositories.
--- These documents preserve the existing application data shape while moving it off
--- ephemeral Netlify function storage. Access only through server-side service-role calls.
+-- 5. Durable JSON documents for Reels jobs/engagement and the Nollywood source/enriched catalog.
+-- These documents preserve application data shapes while moving them off ephemeral
+-- Netlify function storage. Access only through server-side service-role calls.
 CREATE TABLE IF NOT EXISTS reel_storage_documents (
   document_key TEXT PRIMARY KEY CHECK (char_length(document_key) BETWEEN 1 AND 80),
   document_value JSONB NOT NULL,

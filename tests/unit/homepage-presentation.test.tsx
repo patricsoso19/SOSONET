@@ -46,12 +46,13 @@ function renderWithI18n(ui: React.ReactNode) {
 }
 
 describe("homepage clean presentation", () => {
-  it("renders only poster, title, and release year in clean movie-card mode", () => {
+  it("renders poster, title, release year, and verified country in clean Nollywood card mode", () => {
     renderWithI18n(<MediaCard media={media} cleanPresentation />);
 
     expect(screen.getByRole("img", { name: "The Return of Love" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "The Return of Love" })).toBeInTheDocument();
     expect(screen.getByText("2026")).toBeInTheDocument();
+    expect(screen.getByText("Nigeria")).toBeInTheDocument();
     expect(screen.queryByText(/views/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Nollywood/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Coming Soon/i)).not.toBeInTheDocument();
@@ -59,7 +60,15 @@ describe("homepage clean presentation", () => {
     expect(screen.queryByText("9.4")).not.toBeInTheDocument();
   });
 
-  it("always crops Nollywood source artwork into the shared portrait poster frame", () => {
+
+  it("uses the separately verified release year when no full release date is available", () => {
+    const yearOnly: MediaSummary = { ...media, releaseDate: null, releaseYear: "2026" };
+    renderWithI18n(<MediaCard media={yearOnly} cleanPresentation />);
+    expect(screen.getByRole("heading", { name: media.title })).toBeInTheDocument();
+    expect(screen.getByText("2026")).toBeInTheDocument();
+  });
+
+  it("fills the shared portrait card frame with cropped Nollywood artwork", () => {
     const nollywood: MediaSummary = {
       ...media,
       id: -123,
@@ -73,7 +82,7 @@ describe("homepage clean presentation", () => {
     unmount();
 
     renderWithI18n(<MediaCard media={media} cleanPresentation />);
-    expect(screen.getByRole("img", { name: "The Return of Love" })).toHaveClass("object-cover");
+    expect(screen.getByRole("img", { name: "The Return of Love" })).toHaveClass("object-contain");
   });
 
   it("keeps missing release years clean and forces Nollywood portrait treatment in standard cards", () => {
@@ -93,6 +102,8 @@ describe("homepage clean presentation", () => {
     expect(screen.getByRole("img", { name: "Landscape Source" })).toHaveClass("object-cover");
     expect(container.querySelector("img[aria-hidden='true']")).toBeNull();
     expect(screen.queryByText(/views/i)).not.toBeInTheDocument();
+    expect(screen.queryByText("Nollywood")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Coming Soon/i)).not.toBeInTheDocument();
   });
 
   it("hides carousel subtitles while preserving the section heading and cards", () => {
