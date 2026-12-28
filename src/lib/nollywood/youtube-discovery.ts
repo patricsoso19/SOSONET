@@ -442,7 +442,7 @@ async function discoverCandidates(apiKey: string): Promise<NollywoodDiscoveryRes
       likes: Number(item.statistics?.likeCount ?? 0),
       comments: Number(item.statistics?.commentCount ?? 0),
     };
-    return isVerified2026FullMovie(candidate) ? [candidate] : [];
+    return isEligible2026FullLengthUpload(candidate) ? [candidate] : [];
   });
 
   return { candidates: validated, sources, failedVideoBatches };
@@ -529,7 +529,7 @@ export async function getTrendingNollywoodVideos(limit = 20): Promise<MediaSumma
 
   const now = Date.now();
   return [...merged.values()]
-    .filter(isVerified2026FullMovie)
+    .filter(isEligible2026FullLengthUpload)
     .sort((a, b) => rankScore(b, now) - rankScore(a, now) || b.views - a.views)
     .slice(0, Math.max(0, limit))
     .map(makeMedia);
@@ -591,7 +591,7 @@ export async function getNollywoodYouTubeDetail(
       likes: Number(item.statistics?.likeCount ?? 0),
       comments: Number(item.statistics?.commentCount ?? 0),
     };
-    if (!isVerified2026FullMovie(candidate)) return fallback ? toDetail(fallback) : null;
+    if (!isEligible2026FullLengthUpload(candidate)) return fallback ? toDetail(fallback) : null;
     const mergedCandidate = fallback?.synopsis
       ? {
           ...candidate,
