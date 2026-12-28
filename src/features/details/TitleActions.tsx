@@ -9,13 +9,13 @@ export function TitleActions({
   title,
   mediaType,
   watchNowUrl,
-  downloadUrl,
+  mediaAssetId = null,
   youtubeVideoId = null,
 }: {
   title: string;
   mediaType: "movie" | "tv";
   watchNowUrl: string | null;
-  downloadUrl: string | null;
+  mediaAssetId?: string | null;
   youtubeVideoId?: string | null;
 }) {
   const { t } = useI18n();
@@ -43,7 +43,9 @@ export function TitleActions({
   const safeWatch = watchNowUrl && isSafeMovieActionUrl(watchNowUrl) ? watchNowUrl : null;
   const safeYouTubeId = youtubeVideoId && /^[A-Za-z0-9_-]{11}$/.test(youtubeVideoId) ? youtubeVideoId : null;
   const hasEmbeddedPlayer = Boolean(safeYouTubeId);
-  const safeDownload = downloadUrl && isSafeMovieActionUrl(downloadUrl) ? downloadUrl : null;
+  const safeDownload = mediaAssetId && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(mediaAssetId)
+    ? `/api/media/${mediaAssetId}/download`
+    : null;
   const downloadLabel = mediaType === "movie" ? t.downloadMovie : t.downloadSeries;
 
   return (
@@ -89,7 +91,6 @@ export function TitleActions({
           {safeDownload ? (
             <a
               href={safeDownload}
-              download
               rel="noopener noreferrer"
               className="inline-flex h-12 items-center gap-2 rounded-xl border border-accent/60 bg-accent/10 px-6 text-sm font-bold uppercase tracking-wide text-accent transition-colors hover:bg-accent hover:text-accent-contrast"
             >
