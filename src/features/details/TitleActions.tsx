@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CheckCircle2, Clock, Download, PlayCircle } from "lucide-react";
+import { Clock, Download, PlayCircle } from "lucide-react";
 import { useI18n } from "@/features/i18n/I18nContext";
 import { isSafeMovieActionUrl } from "@/lib/security";
 
@@ -19,7 +19,6 @@ export function TitleActions({
   youtubeVideoId?: string | null;
 }) {
   const { t } = useI18n();
-  const [downloadNotice, setDownloadNotice] = useState(false);
   const [highlighted, setHighlighted] = useState(false);
 
   useEffect(() => {
@@ -92,10 +91,6 @@ export function TitleActions({
               href={safeDownload}
               download
               rel="noopener noreferrer"
-              onClick={() => {
-                setDownloadNotice(true);
-                window.setTimeout(() => setDownloadNotice(false), 6_000);
-              }}
               className="inline-flex h-12 items-center gap-2 rounded-xl border border-accent/60 bg-accent/10 px-6 text-sm font-bold uppercase tracking-wide text-accent transition-colors hover:bg-accent hover:text-accent-contrast"
             >
               <Download className="h-5 w-5" aria-hidden="true" />
@@ -133,15 +128,6 @@ export function TitleActions({
         </div>
       ) : null}
 
-      {downloadNotice ? (
-        <div
-          role="status"
-          className="mt-4 inline-flex items-center gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 text-xs font-medium text-emerald-500"
-        >
-          <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>{t.downloadStarting}</span>
-        </div>
-      ) : null}
     </section>
   );
 }
