@@ -356,7 +356,7 @@ function mergeCandidate(existing: NollywoodCandidate | undefined, incoming: Noll
 async function getNollywoodDiscoverySnapshot(apiKey: string): Promise<CachedNollywoodDiscovery> {
   // Keep the network scan inside Next's cache, but perform Supabase no-store reads/writes
   // outside unstable_cache as required by the Next.js data-cache contract.
-  const discovered = await getNollywoodDiscoverySnapshot(apiKey);
+  const discovered = await getCachedNollywoodCandidates(apiKey);
   const storage = getReelsStorageStatus();
   const previousDocument = await readPersistedNollywoodCatalogDocument();
   const records = new Map<string, NollywoodCandidate>();
