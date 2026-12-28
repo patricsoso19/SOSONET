@@ -151,7 +151,7 @@ describe("verified Nollywood YouTube discovery", () => {
     });
     expect(liveResult?.posterPath).toContain("AAAAAAAAAAA");
     expect(liveResult).not.toHaveProperty("originCountry");
-    expect(results.every((item) => item.releaseDate === null && item.releaseYear == null)).toBe(true);
+    expect(results.every((item) => item.releaseDate == null || Boolean(item.releaseDateSourceUrl && item.releaseYear === item.releaseDate.slice(0, 4)))).toBe(true);
     expect(results.some((item) => item.href === "/movie/yt-BBBBBBBBBBB")).toBe(true);
     expect(fetchMock).toHaveBeenCalled();
   });
@@ -204,7 +204,7 @@ describe("verified Nollywood YouTube discovery", () => {
     const results = await getTrendingNollywoodVideos(20);
     expect(results).toHaveLength(10);
     expect(new Set(results.map((item) => item.href)).size).toBe(results.length);
-    expect(results.every((item) => item.releaseDate === null && item.sourcePublishedAt?.startsWith("2026-"))).toBe(true);
+    expect(results.every((item) => item.sourcePublishedAt?.startsWith("2026-") && (item.releaseDate == null || Boolean(item.releaseDateSourceUrl && item.releaseYear === item.releaseDate.slice(0, 4))))).toBe(true);
     expect(results.every((item) => item.href?.startsWith("/movie/yt-"))).toBe(true);
     expect(results.every((item) => item.artworkType === "landscape_thumbnail")).toBe(true);
     expect(results.every((item) => item.posterPath?.startsWith("https://i.ytimg.com/"))).toBe(true);
@@ -223,7 +223,7 @@ describe("verified Nollywood YouTube discovery", () => {
     const detail = await getNollywoodYouTubeDetail("CKkuFOL0LSk");
     expect(detail).toMatchObject({
       videoId: "CKkuFOL0LSk",
-      media: { title: "OKOSISI", releaseDate: null, sourcePublishedAt: "2026-12-12", artworkType: "landscape_thumbnail", metadataEnrichmentStatus: "verified", synopsisSourceUrl: "https://www.nollywood.com/movies/okosisi-2026" },
+      media: { title: "OKOSISI", releaseDate: "2026-12-12", releaseYear: "2026", releaseDateSourceUrl: "https://www.nollywood.com/movies/okosisi-2026", sourcePublishedAt: "2026-12-12", artworkType: "landscape_thumbnail", metadataEnrichmentStatus: "verified", synopsisSourceUrl: "https://www.nollywood.com/movies/okosisi-2026" },
       channelTitle: "Uche Montana TV",
       watchUrl: "https://www.youtube.com/watch?v=CKkuFOL0LSk",
     });
