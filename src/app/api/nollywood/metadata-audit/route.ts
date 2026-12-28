@@ -47,7 +47,7 @@ function getFieldSources(detail: MovieDetail, tmdbMatched: boolean): Record<stri
     title: tmdbMatched ? "TMDB exact-title Nigerian identity match" : "Trusted-channel upload title; identity unverified",
     releaseYear: detail.releaseDate ? "TMDB release date" : null,
     poster: detail.artworkType === "portrait_poster" ? "TMDB poster" : null,
-    backdrop: tmdbMatched && detail.backdropPath ? "TMDB backdrop" : null,
+    backdrop: tmdbMatched && detail.backdropPath?.startsWith("/") ? "TMDB backdrop" : null,
     synopsis: detail.synopsisSourceUrl ?? (tmdbMatched && detail.overview ? "TMDB movie overview" : null),
     runtime: detail.runtime && detail.runtime > 0 ? "TMDB full movie runtime" : null,
     genres: detail.genres.length ? "TMDB movie genres" : null,
