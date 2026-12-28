@@ -239,22 +239,24 @@ export default async function MovieDetailPage({
         <section className="rounded-2xl border border-border bg-surface p-5 sm:p-6">
           <h2 className="mb-4 font-display text-lg font-bold text-text">{t.movieInformation}</h2>
           <dl className="grid grid-cols-2 gap-4 text-sm sm:grid-cols-3">
-            <div>
-              <dt className="text-xs uppercase tracking-wider text-text-muted">{t.releaseDateLabel}</dt>
-              <dd className="mt-1 font-medium text-text">
-                {formatDate(entry.releaseDate ?? `${entry.releaseYear}-01-01`)}
-              </dd>
-            </div>
+            {entry.releaseDate ? (
+              <div>
+                <dt className="text-xs uppercase tracking-wider text-text-muted">{t.releaseDateLabel}</dt>
+                <dd className="mt-1 font-medium text-text">{formatDate(entry.releaseDate)}</dd>
+              </div>
+            ) : null}
             <div>
               <dt className="text-xs uppercase tracking-wider text-text-muted">{t.statusLabel}</dt>
               <dd className="mt-1 font-medium text-text">
                 {entry.availabilityStatus === "coming_soon" ? t.comingSoon : t.statusReleased}
               </dd>
             </div>
-            <div>
-              <dt className="text-xs uppercase tracking-wider text-text-muted">{t.countryLabel}</dt>
-              <dd className="mt-1 font-medium text-text">{entry.productionCountry ?? "—"}</dd>
-            </div>
+            {entry.productionCountry ? (
+              <div>
+                <dt className="text-xs uppercase tracking-wider text-text-muted">{t.countryLabel}</dt>
+                <dd className="mt-1 font-medium text-text">{entry.productionCountry}</dd>
+              </div>
+            ) : null}
           </dl>
         </section>
       </div>
@@ -374,7 +376,7 @@ export default async function MovieDetailPage({
               fill
               preload
               unoptimized={!isTmdbImageUrl(posterUrl)}
-              sizes="(max-width: 640px) 176px, (max-width: 1024px) 224px, 256px"
+              sizes={isLandscapePoster ? "(max-width: 640px) 100vw, 440px" : "(max-width: 640px) 176px, (max-width: 1024px) 224px, 256px"}
               className={isLandscapePoster ? "relative z-[1] object-contain opacity-100 drop-shadow-[0_10px_24px_rgba(0,0,0,0.6)]" : "object-cover opacity-100"}
             />
           </div>
@@ -483,24 +485,30 @@ export default async function MovieDetailPage({
             <dt className="text-xs uppercase tracking-wider text-text-muted">{t.statusLabel}</dt>
             <dd className="mt-1 font-medium text-text">{movie.status}</dd>
           </div>
-          <div>
-            <dt className="text-xs uppercase tracking-wider text-text-muted">{t.languageLabel}</dt>
-            <dd className="mt-1 font-medium text-text">{getLanguageName(movie.originalLanguage)}</dd>
-          </div>
+          {movie.originalLanguage && movie.originalLanguage !== "und" ? (
+            <div>
+              <dt className="text-xs uppercase tracking-wider text-text-muted">{t.languageLabel}</dt>
+              <dd className="mt-1 font-medium text-text">{getLanguageName(movie.originalLanguage)}</dd>
+            </div>
+          ) : null}
           <div>
             <dt className="text-xs uppercase tracking-wider text-text-muted">{t.countryLabel}</dt>
             <dd className="mt-1 font-medium text-text">
               {countries.length > 0 ? countries.join(", ") : "—"}
             </dd>
           </div>
-          <div>
-            <dt className="text-xs uppercase tracking-wider text-text-muted">{t.budgetLabel}</dt>
-            <dd className="mt-1 font-medium text-text">{formatCurrency(movie.budget)}</dd>
-          </div>
-          <div>
-            <dt className="text-xs uppercase tracking-wider text-text-muted">{t.revenueLabel}</dt>
-            <dd className="mt-1 font-medium text-text">{formatCurrency(movie.revenue)}</dd>
-          </div>
+          {movie.budget > 0 ? (
+            <div>
+              <dt className="text-xs uppercase tracking-wider text-text-muted">{t.budgetLabel}</dt>
+              <dd className="mt-1 font-medium text-text">{formatCurrency(movie.budget)}</dd>
+            </div>
+          ) : null}
+          {movie.revenue > 0 ? (
+            <div>
+              <dt className="text-xs uppercase tracking-wider text-text-muted">{t.revenueLabel}</dt>
+              <dd className="mt-1 font-medium text-text">{formatCurrency(movie.revenue)}</dd>
+            </div>
+          ) : null}
         </dl>
 
         {movie.crew.length > 0 ? (
