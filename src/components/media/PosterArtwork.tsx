@@ -14,6 +14,7 @@ export function PosterArtwork({
   priority = false,
   sizes,
   className = "",
+  fit = "contain",
 }: {
   src: string;
   alt: string;
@@ -21,12 +22,13 @@ export function PosterArtwork({
   priority?: boolean;
   sizes: string;
   className?: string;
+  fit?: "contain" | "cover";
 }) {
   const unoptimized = !isTmdbImageUrl(src);
 
   return (
     <div className={`relative h-full w-full overflow-hidden bg-surface-elevated ${className}`}>
-      {isLandscape ? (
+      {isLandscape && fit === "contain" ? (
         <>
           <Image
             src={src}
@@ -47,9 +49,7 @@ export function PosterArtwork({
         preload={priority}
         unoptimized={unoptimized}
         sizes={sizes}
-        className={isLandscape
-          ? "relative z-[1] object-contain drop-shadow-[0_8px_18px_rgba(0,0,0,0.45)]"
-          : "object-contain"}
+        className={`${fit === "cover" ? "object-cover" : "object-contain"} ${isLandscape && fit === "contain" ? "relative z-[1] drop-shadow-[0_8px_18px_rgba(0,0,0,0.45)]" : ""}`}
       />
     </div>
   );
