@@ -5,7 +5,7 @@ function normalizeTitle(value: string): string {
   return value.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]/g, "");
 }
 
-/** Return only an exact-title, matching-year Nigerian TMDB record. */
+/** Return one exact-title Nigerian TMDB record; require year equality only when a verified film year exists. */
 export async function findVerifiedNollywoodTmdbMatch(
   media: MediaSummary,
   provider: MediaProvider,
