@@ -8,11 +8,13 @@ import {
   getNollywoodYouTubeDetail,
 } from "@/lib/nollywood/youtube-discovery";
 import { normalizeNollywoodYouTubeMovie } from "@/lib/nollywood/standard-detail";
+import { getReelsStorageStatus, writeReelsDocument } from "@/lib/reels/storage-adapter";
 import {
-  getReelsStorageStatus,
-  readReelsDocument,
-  writeReelsDocument,
-} from "@/lib/reels/storage-adapter";
+  mergeVerifiedMovieDetail,
+  readPersistedNollywoodDetails,
+  type PersistedNollywoodDetail,
+  type PersistedNollywoodDetailsDocument,
+} from "@/lib/nollywood/persisted-details";
 
 export const dynamic = "force-dynamic";
 
@@ -37,49 +39,6 @@ function unresolvedDetail(record: MediaSummary): MovieDetail {
     watchProviders: null,
     recommendations: [],
     similar: [],
-  };
-}
-
-interface PersistedNollywoodDetail {
-  videoId: string;
-  detail: MovieDetail;
-  lastAuditedAt: string;
-  identityConfidence: "high" | "unverified";
-  fieldSources: Record<string, string | null>;
-}
-
-interface PersistedNollywoodDetailsDocument {
-  version: 1;
-  updatedAt: string;
-  records: PersistedNollywoodDetail[];
-}
-
-function mergeVerifiedMovieDetail(existing: MovieDetail | undefined, incoming: MovieDetail): MovieDetail {
-  if (!existing) return incoming;
-  return {
-    ...existing,
-    ...incoming,
-    releaseDate: incoming.releaseDate ?? existing.releaseDate,
-    releaseYear: incoming.releaseYear ?? existing.releaseYear ?? null,
-    runtime: incoming.runtime && incoming.runtime > 0 ? incoming.runtime : existing.runtime,
-    overview: incoming.overview?.trim() ? incoming.overview : existing.overview,
-    posterPath: incoming.artworkType === "portrait_poster" && incoming.posterPath
-      ? incoming.posterPath
-      : existing.posterPath ?? incoming.posterPath,
-    backdropPath: incoming.backdropPath ?? existing.backdropPath,
-    artworkType: incoming.artworkType === "portrait_poster" ? incoming.artworkType : existing.artworkType ?? incoming.artworkType,
-    originCountry: incoming.originCountry?.length ? incoming.originCountry : existing.originCountry,
-    genres: incoming.genres.length ? incoming.genres : existing.genres,
-    productionCompanies: incoming.productionCompanies.length ? incoming.productionCompanies : existing.productionCompanies,
-    productionCountries: incoming.productionCountries.length ? incoming.productionCountries : existing.productionCountries,
-    videos: incoming.videos.length ? incoming.videos : existing.videos,
-    cast: incoming.cast.length ? incoming.cast : existing.cast,
-    crew: incoming.crew.length ? incoming.crew : existing.crew,
-    metadataEnrichmentStatus: incoming.metadataEnrichmentStatus === "verified"
-      ? "verified"
-      : existing.metadataEnrichmentStatus,
-    synopsisSourceUrl: incoming.synopsisSourceUrl ?? existing.synopsisSourceUrl,
-    sourcePublishedAt: incoming.sourcePublishedAt ?? existing.sourcePublishedAt,
   };
 }
 
@@ -108,15 +67,11 @@ export async function GET() {
     getNollywoodDiscoveryAudit(),
   ]);
 
-  const persisted = new Map<string, PersistedNollywoodDetail>();
-  try {
-    const document = await readReelsDocument<PersistedNollywoodDetailsDocument>("nollywood-enriched-details-v1");
-    for (const item of document?.records ?? []) {
-      if (item?.videoId && item.detail) persisted.set(item.videoId, item);
-    }
-  } catch (error) {
-    console.error("[Nollywood audit] Could not load previously enriched detail records.", error);
-  }
+  const persisted = new Map<string, PersistedNollywoodDetail>(
+    (await readPersistedNollywoodDetails())
+      .filter((item) => item.videoId && item.detail)
+      .map((item) => [item.videoId, item]),
+  );
 
   const failedDetailLookups: Array<{ videoId: string; id: number; title: string; reason: string }> = [];
   let tmdbMatchedRecords = 0;
