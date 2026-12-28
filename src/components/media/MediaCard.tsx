@@ -38,7 +38,7 @@ export function MediaCard({
       <article className="group flex h-full flex-col">
         <Link
           href={href}
-          className={`relative block aspect-[2/3] w-full overflow-hidden rounded-xl border border-border bg-surface-elevated shadow-sm transition-all duration-300 group-hover:-translate-y-0.5 group-hover:border-accent/60 group-hover:shadow-xl focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-accent`}
+          className={`relative block aspect-[2/3] w-full overflow-hidden rounded-xl ${isNollywoodMovie ? "border-0 bg-transparent" : "border border-border bg-surface-elevated"} shadow-sm transition-all duration-300 group-hover:-translate-y-0.5 group-hover:border-accent/60 group-hover:shadow-xl focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-accent`}
         >
           <PosterArtwork
             src={posterUrl}
@@ -54,7 +54,7 @@ export function MediaCard({
           <h3 className="line-clamp-1 text-[13px] font-semibold leading-snug text-text transition-colors group-hover:text-accent sm:text-sm">
             {media.title}
           </h3>
-          <p className="flex items-center gap-1.5 text-xs text-text-muted"><span>{formatYear(media.releaseDate) || media.releaseYear || ""}</span>{isNollywoodMovie && media.originCountry?.[0] ? <><span aria-hidden="true">•</span><span>{getCountryName(media.originCountry[0])}</span></> : null}</p>
+          <p className="flex items-center gap-1.5 text-xs text-text-muted"><span>{formatYear(media.releaseDate) || media.releaseYear || ""}</span>{isNollywoodMovie ? <><span aria-hidden="true">•</span><span>{getCountryName(media.originCountry?.[0] || "NG") || "Nigeria"}</span></> : null}</p>
         </Link>
       </article>
     );
@@ -62,7 +62,7 @@ export function MediaCard({
 
   return (
     <article className="group flex h-full flex-col">
-      <div className="relative aspect-[2/3] w-full overflow-hidden rounded-xl border border-border bg-surface-elevated shadow-sm transition-all duration-300 group-hover:-translate-y-0.5 group-hover:border-accent/60 group-hover:shadow-xl">
+      <div className={`relative aspect-[2/3] w-full overflow-hidden rounded-xl ${isNollywoodMovie ? "border-0 bg-transparent" : "border border-border bg-surface-elevated"} shadow-sm transition-all duration-300 group-hover:-translate-y-0.5 group-hover:border-accent/60 group-hover:shadow-xl`}>
         <Link
           href={href}
           target={isExternalYouTubeVideo ? "_blank" : undefined}
