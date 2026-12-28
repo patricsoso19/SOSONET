@@ -43,6 +43,7 @@ export function TitleActions({
   const safeWatch = watchNowUrl && isSafeMovieActionUrl(watchNowUrl) ? watchNowUrl : null;
   const safeYouTubeId = youtubeVideoId && /^[A-Za-z0-9_-]{11}$/.test(youtubeVideoId) ? youtubeVideoId : null;
   const hasEmbeddedPlayer = Boolean(safeYouTubeId);
+  const hasVerifiedFullMovie = Boolean(mediaAssetId && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(mediaAssetId));
   const safeDownload = mediaAssetId && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(mediaAssetId)
     ? `/api/media/${mediaAssetId}/download`
     : null;
@@ -68,11 +69,11 @@ export function TitleActions({
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          {safeWatch || hasEmbeddedPlayer ? (
+          {safeWatch || hasEmbeddedPlayer || hasVerifiedFullMovie ? (
             <a
-              href={hasEmbeddedPlayer ? "#sosonet-full-movie-player" : safeWatch!}
-              target={hasEmbeddedPlayer ? undefined : "_blank"}
-              rel={hasEmbeddedPlayer ? undefined : "noopener noreferrer"}
+              href={hasVerifiedFullMovie || hasEmbeddedPlayer ? "#sosonet-full-movie-player" : safeWatch!}
+              target={hasVerifiedFullMovie || hasEmbeddedPlayer ? undefined : "_blank"}
+              rel={hasVerifiedFullMovie || hasEmbeddedPlayer ? undefined : "noopener noreferrer"}
               className="inline-flex h-12 items-center gap-2 rounded-xl bg-accent px-6 text-sm font-bold uppercase tracking-wide text-accent-contrast shadow-md transition-colors hover:bg-accent-hover"
             >
               <PlayCircle className="h-5 w-5" aria-hidden="true" />
@@ -109,7 +110,18 @@ export function TitleActions({
         </div>
       </div>
 
-      {safeYouTubeId ? (
+      {hasVerifiedFullMovie ? (
+        <div id="sosonet-full-movie-player" className="mt-6 overflow-hidden rounded-2xl border border-border bg-black">
+          <video
+            controls
+            playsInline
+            preload="metadata"
+            src={`/api/media/${mediaAssetId}/stream`}
+            className="aspect-video w-full bg-black"
+            aria-label={`Watch full movie ${title}`}
+          />
+        </div>
+      ) : safeYouTubeId ? (
         <div id="sosonet-full-movie-player" className="mt-6 scroll-mt-24 overflow-hidden rounded-2xl border border-border bg-black">
           <div className="flex items-center justify-between gap-3 px-4 py-3 text-sm text-white">
             <span className="font-semibold">{title}</span>
