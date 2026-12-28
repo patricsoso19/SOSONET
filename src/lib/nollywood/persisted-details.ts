@@ -36,9 +36,16 @@ export async function getPersistedNollywoodMovieDetail(videoId: string): Promise
 /** Preserve existing verified fields when a later provider refresh is weaker or unavailable. */
 export function mergeVerifiedMovieDetail(existing: MovieDetail | undefined, incoming: MovieDetail): MovieDetail {
   if (!existing) return incoming;
+  const incomingHasVerifiedTmdbIdentity = incoming.id > 0;
+  const incomingBackdropIsVerified = Boolean(
+    incoming.backdropPath && !incoming.backdropPath.includes("i.ytimg.com"),
+  );
   return {
     ...existing,
     ...incoming,
+    id: incomingHasVerifiedTmdbIdentity ? incoming.id : existing.id,
+    title: incomingHasVerifiedTmdbIdentity ? incoming.title : existing.title,
+    originalTitle: incomingHasVerifiedTmdbIdentity ? incoming.originalTitle : existing.originalTitle,
     releaseDate: incoming.releaseDate ?? existing.releaseDate,
     releaseYear: incoming.releaseYear ?? existing.releaseYear ?? null,
     runtime: incoming.runtime && incoming.runtime > 0 ? incoming.runtime : existing.runtime,
@@ -46,15 +53,27 @@ export function mergeVerifiedMovieDetail(existing: MovieDetail | undefined, inco
     posterPath: incoming.artworkType === "portrait_poster" && incoming.posterPath
       ? incoming.posterPath
       : existing.posterPath ?? incoming.posterPath,
-    backdropPath: incoming.backdropPath ?? existing.backdropPath,
+    backdropPath: incomingBackdropIsVerified ? incoming.backdropPath : existing.backdropPath ?? incoming.backdropPath,
     artworkType: incoming.artworkType === "portrait_poster" ? incoming.artworkType : existing.artworkType ?? incoming.artworkType,
     originCountry: incoming.originCountry?.length ? incoming.originCountry : existing.originCountry,
+    genreIds: incoming.genreIds.length ? incoming.genreIds : existing.genreIds,
     genres: incoming.genres.length ? incoming.genres : existing.genres,
     productionCompanies: incoming.productionCompanies.length ? incoming.productionCompanies : existing.productionCompanies,
     productionCountries: incoming.productionCountries.length ? incoming.productionCountries : existing.productionCountries,
     videos: incoming.videos.length ? incoming.videos : existing.videos,
     cast: incoming.cast.length ? incoming.cast : existing.cast,
     crew: incoming.crew.length ? incoming.crew : existing.crew,
+    rating: incomingHasVerifiedTmdbIdentity ? incoming.rating : existing.rating,
+    voteCount: incomingHasVerifiedTmdbIdentity ? incoming.voteCount : existing.voteCount,
+    popularity: incomingHasVerifiedTmdbIdentity ? incoming.popularity : existing.popularity,
+    originalLanguage: incomingHasVerifiedTmdbIdentity ? incoming.originalLanguage : existing.originalLanguage,
+    tagline: incoming.tagline ?? existing.tagline,
+    status: incomingHasVerifiedTmdbIdentity ? incoming.status : existing.status,
+    budget: incoming.budget > 0 ? incoming.budget : existing.budget,
+    revenue: incoming.revenue > 0 ? incoming.revenue : existing.revenue,
+    homepage: incoming.homepage ?? existing.homepage,
+    imdbId: incoming.imdbId ?? existing.imdbId,
+    collection: incoming.collection ?? existing.collection,
     metadataEnrichmentStatus: incoming.metadataEnrichmentStatus === "verified"
       ? "verified"
       : existing.metadataEnrichmentStatus,
