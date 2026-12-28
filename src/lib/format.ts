@@ -22,7 +22,7 @@ export function formatYear(dateString: string | null | undefined): string {
 }
 
 export function formatDate(dateString: string | null | undefined, locale = "en-US"): string {
-  if (!dateString) return "TBA";
+  if (!dateString) return "";
   const parsed = new Date(`${dateString}T00:00:00Z`);
   if (Number.isNaN(parsed.getTime())) return "";
   return new Intl.DateTimeFormat(locale, {
