@@ -123,7 +123,7 @@ export async function normalizeNollywoodYouTubeMovie(
         releaseYearSourceUrl: detail.releaseDate
           ? "https://www.themoviedb.org/movie/" + detail.id
           : video.media.releaseYearSourceUrl,
-        runtime: detail.runtime ?? video.media.runtime ?? Math.round(video.durationMinutes),
+        runtime: detail.runtime ?? video.media.runtime ?? null,
         runtimeSourceUrl: detail.runtime
           ? "https://www.themoviedb.org/movie/" + detail.id
           : video.media.runtimeSourceUrl,
