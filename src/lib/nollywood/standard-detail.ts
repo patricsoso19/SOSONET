@@ -157,7 +157,6 @@ export async function normalizeNollywoodYouTubeMovie(
     genreIds: [],
     adult: false,
     tagline: null,
-    runtime: null,
     status: "Unknown",
     budget: 0,
     revenue: 0,
