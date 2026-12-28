@@ -406,7 +406,7 @@ export default async function MovieDetailPage({
               {formatYear(movie.releaseDate) ? (
                 <span className="inline-flex items-center gap-1.5">
                   <Calendar className="h-4 w-4 text-slate-200" />
-                  {formatYear(movie.releaseDate)}
+                  {formatYear(movie.releaseDate) || movie.releaseYear || ""}
                 </span>
               ) : null}
               {movie.runtime && movie.runtime > 0 ? (
