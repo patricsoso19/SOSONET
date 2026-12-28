@@ -19,7 +19,7 @@ This feature is intentionally fail-closed. A source result is a candidate, not p
 - The migration has not been applied to the live Supabase database.
 - No provider/storage credentials have been configured or tested.
 - No movie has been newly downloaded or stored by this feature.
-- No build, test suite, production deployment, or real download has been executed in this environment.
+- GitHub Actions CI passed lint, typecheck, unit tests, production build, and browser E2E on the continuation branch. No live Supabase media download or actual movie playback has been executed.
 
 ## Required external setup before download delivery or ingestion
 
