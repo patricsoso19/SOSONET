@@ -37,6 +37,8 @@ export interface MediaSummary {
   releaseYearSourceUrl?: string | null;
   /** Source for a verified full-length movie runtime, never a trailer duration. */
   runtimeSourceUrl?: string | null;
+  /** Runtime in minutes when verified from a full-length movie source. */
+  runtime?: number | null;
   releaseDate: string | null;
   /** Independently verified year when a full ISO release date is unavailable. */
   releaseYear?: string | null;
