@@ -38,7 +38,7 @@ export function MediaCard({
       <article className="group flex h-full flex-col">
         <Link
           href={href}
-          className={`relative block aspect-[2/3] w-full overflow-hidden rounded-xl border border-border ${isYouTubeVideo ? "bg-[#090c12]" : "bg-surface-elevated"} shadow-sm transition-all duration-300 group-hover:-translate-y-0.5 group-hover:border-accent/60 group-hover:shadow-xl focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-accent`}
+          className={`relative block aspect-[2/3] w-full overflow-hidden rounded-xl border border-border bg-surface-elevated shadow-sm transition-all duration-300 group-hover:-translate-y-0.5 group-hover:border-accent/60 group-hover:shadow-xl focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-accent`}
         >
           {usesContainArtwork ? (
             <Image
