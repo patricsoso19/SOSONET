@@ -59,6 +59,14 @@ describe("homepage clean presentation", () => {
     expect(screen.queryByText("9.4")).not.toBeInTheDocument();
   });
 
+
+  it("uses the separately verified release year when no full release date is available", () => {
+    const yearOnly: MediaSummary = { ...media, releaseDate: null, releaseYear: "2026" };
+    renderWithI18n(<MediaCard media={yearOnly} cleanPresentation />);
+    expect(screen.getByRole("heading", { name: media.title })).toBeInTheDocument();
+    expect(screen.getByText("2026")).toBeInTheDocument();
+  });
+
   it("always crops Nollywood source artwork into the shared portrait poster frame", () => {
     const nollywood: MediaSummary = {
       ...media,
