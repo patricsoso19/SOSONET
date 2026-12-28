@@ -49,9 +49,11 @@ const detail = (overrides: Partial<MovieDetail> = {}): MovieDetail => ({
 
 describe("persisted Nollywood detail merging", () => {
   it("does not downgrade verified movie fields when a later refresh is incomplete", () => {
-    const existing = detail();
+    const existing = detail({ id: 12345, title: "Verified Monica", originalTitle: "Verified Monica" });
     const weakerRefresh = detail({
       id: -11,
+      title: "MONICA - Full Movie",
+      originalTitle: "MONICA - Full Movie",
       overview: "",
       posterPath: "https://i.ytimg.com/vi/AAAAAAAAAAA/hqdefault.jpg",
       backdropPath: null,
@@ -71,6 +73,9 @@ describe("persisted Nollywood detail merging", () => {
     const merged = mergeVerifiedMovieDetail(existing, weakerRefresh);
 
     expect(merged).toMatchObject({
+      id: existing.id,
+      title: existing.title,
+      originalTitle: existing.originalTitle,
       overview: existing.overview,
       posterPath: existing.posterPath,
       backdropPath: existing.backdropPath,
