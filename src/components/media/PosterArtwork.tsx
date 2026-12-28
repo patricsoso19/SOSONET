@@ -50,7 +50,7 @@ export function PosterArtwork({
         preload={priority}
         unoptimized={unoptimized}
         sizes={sizes}
-        className={`${fit === "cover" ? `object-cover object-center ${coverZoom ? "scale-[1.12]" : ""}` : "object-contain"} ${isLandscape && fit === "contain" ? "relative z-[1] drop-shadow-[0_8px_18px_rgba(0,0,0,0.45)]" : ""}`}
+        className={`${fit === "cover" ? `object-cover object-center ${coverZoom ? "scale-[1.32]" : ""}` : "object-contain"} ${isLandscape && fit === "contain" ? "relative z-[1] drop-shadow-[0_8px_18px_rgba(0,0,0,0.45)]" : ""}`}
       />
     </div>
   );
