@@ -151,14 +151,11 @@ export default async function MovieDetailPage({
 
           <div className="relative flex flex-col gap-6 p-5 sm:flex-row sm:gap-8 sm:p-8 lg:p-10">
             <div className="relative mx-auto aspect-[2/3] w-44 shrink-0 overflow-hidden rounded-xl border border-white/20 bg-[#090c12] shadow-2xl sm:mx-0 sm:w-56 lg:w-64">
-              <Image
+              <PosterArtwork
                 src={posterUrl}
                 alt={entry.title}
-                fill
-                preload
-                unoptimized={!isTmdbImageUrl(posterUrl)}
+                priority
                 sizes="(max-width: 640px) 176px, (max-width: 1024px) 224px, 256px"
-                className="object-cover opacity-100"
               />
             </div>
 
