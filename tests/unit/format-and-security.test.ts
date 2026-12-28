@@ -31,6 +31,7 @@ describe("format utilities", () => {
   it("formats dates, years, ratings, currency, and language labels", () => {
     expect(formatYear("1999-03-31")).toBe("1999");
     expect(formatYear(null)).toBe("");
+    expect(formatYear("TBA")).toBe("");
     expect(formatDate("2024-05-01")).toBe("May 1, 2024");
     expect(formatDate(null)).toBe("");
     expect(formatRating(8.24)).toBe("8.2");
