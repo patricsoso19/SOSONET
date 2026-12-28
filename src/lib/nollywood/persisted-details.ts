@@ -40,6 +40,15 @@ export function mergeVerifiedMovieDetail(existing: MovieDetail | undefined, inco
   const incomingBackdropIsVerified = Boolean(
     incoming.backdropPath && !incoming.backdropPath.includes("i.ytimg.com"),
   );
+  const hasVerifiedRuntime = (detail: MovieDetail) =>
+    Boolean(
+      detail.runtime &&
+      detail.runtime > 0 &&
+      detail.runtimeSourceUrl &&
+      !/youtube\\.com\\/watch|youtu\\.be\\//i.test(detail.runtimeSourceUrl),
+    );
+  const incomingHasVerifiedRuntime = hasVerifiedRuntime(incoming);
+  const existingHasVerifiedRuntime = hasVerifiedRuntime(existing);
   return {
     ...existing,
     ...incoming,
@@ -58,12 +67,16 @@ export function mergeVerifiedMovieDetail(existing: MovieDetail | undefined, inco
     releaseYearSourceUrl: incomingHasVerifiedTmdbIdentity
       ? incoming.releaseYearSourceUrl ?? existing.releaseYearSourceUrl
       : existing.releaseYearSourceUrl ?? incoming.releaseYearSourceUrl,
-    runtime: incomingHasVerifiedTmdbIdentity && incoming.runtime && incoming.runtime > 0
+    runtime: incomingHasVerifiedRuntime
       ? incoming.runtime
-      : existing.runtime ?? incoming.runtime,
-    runtimeSourceUrl: incomingHasVerifiedTmdbIdentity
-      ? incoming.runtimeSourceUrl ?? existing.runtimeSourceUrl
-      : existing.runtimeSourceUrl ?? incoming.runtimeSourceUrl,
+      : existingHasVerifiedRuntime
+        ? existing.runtime
+        : null,
+    runtimeSourceUrl: incomingHasVerifiedRuntime
+      ? incoming.runtimeSourceUrl
+      : existingHasVerifiedRuntime
+        ? existing.runtimeSourceUrl
+        : null,
     overview: incoming.overview?.trim() ? incoming.overview : existing.overview,
     posterPath: incoming.artworkType === "portrait_poster" && incoming.posterPath
       ? incoming.posterPath
