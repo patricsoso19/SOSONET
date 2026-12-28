@@ -20,6 +20,7 @@ export interface NollywoodMetadataAudit {
   missingRuntime: number;
   missingGenres: number;
   missingProductionCountry: number;
+  wrongProductionCountry: number;
   missingCast: number;
   missingDirector: number;
   missingProductionCompany: number;
@@ -39,11 +40,15 @@ export function auditNollywoodMetadata(records: MovieDetail[]): NollywoodMetadat
   const missingFields = (record: MovieDetail) => {
     const missing: string[] = [];
     if (!hasPortraitPoster(record)) missing.push("portraitPoster");
-    if (!record.backdropPath?.trim()) missing.push("backdrop");
+    if (!record.backdropPath?.startsWith("/")) missing.push("verifiedBackdrop");
     if (!(record.releaseDate || record.releaseYear)) missing.push("verifiedReleaseYear");
     if (!(record.runtime && record.runtime > 0)) missing.push("fullMovieRuntime");
     if (!record.genres.length) missing.push("genres");
     if (!record.productionCountries.length) missing.push("productionCountry");
+    else if (
+      !record.originCountry?.some((country) => country.toUpperCase() === "NG") &&
+      !record.productionCountries.some((country) => /nigeria/i.test(country))
+    ) missing.push("verifyNigerianProductionIdentity");
     if (!record.cast.length) missing.push("cast");
     if (!record.crew.some((person) => /director/i.test(person.role))) missing.push("director");
     if (!record.productionCompanies.length) missing.push("productionCompany");
@@ -69,11 +74,16 @@ export function auditNollywoodMetadata(records: MovieDetail[]): NollywoodMetadat
     verifiedDescriptions,
     awaitingSynopsisEnrichment: movies.length - verifiedDescriptions,
     missingArtwork: movies.filter((record) => !record.posterPath?.trim()).length,
-    missingBackdrop: movies.filter((record) => !record.backdropPath?.trim()).length,
+    missingBackdrop: movies.filter((record) => !record.backdropPath?.startsWith("/")).length,
     missingReleaseYear: movies.filter((record) => !(record.releaseDate || record.releaseYear)).length,
     missingRuntime: movies.filter((record) => !(record.runtime && record.runtime > 0)).length,
     missingGenres: movies.filter((record) => !record.genres.length).length,
     missingProductionCountry: movies.filter((record) => !record.productionCountries.length).length,
+    wrongProductionCountry: movies.filter((record) =>
+      Boolean(record.productionCountries.length) &&
+      !record.originCountry?.some((country) => country.toUpperCase() === "NG") &&
+      !record.productionCountries.some((country) => /nigeria/i.test(country)),
+    ).length,
     missingCast: movies.filter((record) => !record.cast.length).length,
     missingDirector: movies.filter((record) => !record.crew.some((person) => /director/i.test(person.role))).length,
     missingProductionCompany: movies.filter((record) => !record.productionCompanies.length).length,
