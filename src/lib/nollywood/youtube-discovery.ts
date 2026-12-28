@@ -291,12 +291,16 @@ interface NollywoodSourceAudit {
   pagesFetched: number;
   exhausted: boolean;
   failedPages: number;
+  searchResultsReturned: number;
 }
 
 interface NollywoodDiscoveryResult {
   candidates: NollywoodCandidate[];
   sources: NollywoodSourceAudit[];
   failedVideoBatches: number;
+  rawSearchResultCount: number;
+  uniqueSearchCandidateCount: number;
+  missingVideoDetails: string[];
 }
 
 async function discoverCandidates(apiKey: string): Promise<NollywoodDiscoveryResult> {
@@ -376,6 +380,7 @@ async function discoverCandidates(apiKey: string): Promise<NollywoodDiscoveryRes
           pagesFetched,
           exhausted,
           failedPages,
+          searchResultsReturned: items.length,
         } satisfies NollywoodSourceAudit,
       };
     }),
@@ -385,7 +390,10 @@ async function discoverCandidates(apiKey: string): Promise<NollywoodDiscoveryRes
   const searchItems = channelResults.flatMap((result) => result.items);
   const candidates = [...new Map(searchItems.map((item) => [item.id, item])).values()];
   if (candidates.length === 0) {
-    return { candidates: [], sources, failedVideoBatches: 0 };
+    return {
+      candidates: [], sources, failedVideoBatches: 0,
+      rawSearchResultCount: searchItems.length, uniqueSearchCandidateCount: 0, missingVideoDetails: [],
+    };
   }
 
   const videos: YouTubeVideoItem[] = [];
@@ -409,6 +417,8 @@ async function discoverCandidates(apiKey: string): Promise<NollywoodDiscoveryRes
     }
   }
 
+  const returnedVideoIds = new Set(videos.map((item) => item.id).filter((id): id is string => Boolean(id)));
+  const missingVideoDetails = candidates.filter((candidate) => !returnedVideoIds.has(candidate.id)).map((candidate) => candidate.id);
   const byId = new Map(candidates.map((item) => [item.id, item]));
   const validated = videos.flatMap((item) => {
     const id = item.id ?? "";
@@ -435,7 +445,14 @@ async function discoverCandidates(apiKey: string): Promise<NollywoodDiscoveryRes
     return isEligibleFullLengthNollywoodUpload(candidate) ? [candidate] : [];
   });
 
-  return { candidates: validated, sources, failedVideoBatches };
+  return {
+    candidates: validated,
+    sources,
+    failedVideoBatches,
+    rawSearchResultCount: searchItems.length,
+    uniqueSearchCandidateCount: candidates.length,
+    missingVideoDetails,
+  };
 }
 
 /** Provider pagination and quota state for the actual configured source set. */
@@ -454,6 +471,7 @@ export async function getNollywoodDiscoveryAudit() {
         pagesFetched: 0,
         exhausted: false,
         failedPages: 1,
+        searchResultsReturned: 0,
       })),
     };
   }
