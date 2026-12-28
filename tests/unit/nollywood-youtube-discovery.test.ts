@@ -255,6 +255,16 @@ describe("verified Nollywood YouTube discovery", () => {
     )).toBe(true);
   });
 
+  it("reports live discovery as blocked rather than complete when the YouTube API key is absent", async () => {
+    vi.stubEnv("YOUTUBE_API_KEY", "");
+    const audit = await getNollywoodDiscoveryAudit();
+
+    expect(audit.configured).toBe(false);
+    expect(audit.sources).toHaveLength(4);
+    expect(audit.sources.every((source) => source.exhausted === false && source.failedPages === 1)).toBe(true);
+    expect(audit.rawSearchResultCount).toBe(0);
+  });
+
   it("rejects malformed video IDs before calling YouTube", async () => {
     vi.stubEnv("YOUTUBE_API_KEY", "test-server-key");
     const fetchMock = vi.fn();
