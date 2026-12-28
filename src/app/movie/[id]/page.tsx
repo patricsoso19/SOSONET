@@ -477,10 +477,12 @@ export default async function MovieDetailPage({
       <section className="rounded-2xl border border-border bg-surface p-5 sm:p-6">
         <h2 className="mb-4 font-display text-lg font-bold text-text">{t.movieInformation}</h2>
         <dl className="grid grid-cols-2 gap-4 text-sm sm:grid-cols-3 lg:grid-cols-6">
-          <div>
-            <dt className="text-xs uppercase tracking-wider text-text-muted">{t.releaseDateLabel}</dt>
-            <dd className="mt-1 font-medium text-text">{formatDate(movie.releaseDate)}</dd>
-          </div>
+          {movie.releaseDate ? (
+            <div>
+              <dt className="text-xs uppercase tracking-wider text-text-muted">{t.releaseDateLabel}</dt>
+              <dd className="mt-1 font-medium text-text">{formatDate(movie.releaseDate)}</dd>
+            </div>
+          ) : null}
           <div>
             <dt className="text-xs uppercase tracking-wider text-text-muted">{t.statusLabel}</dt>
             <dd className="mt-1 font-medium text-text">{movie.status}</dd>
@@ -491,12 +493,12 @@ export default async function MovieDetailPage({
               <dd className="mt-1 font-medium text-text">{getLanguageName(movie.originalLanguage)}</dd>
             </div>
           ) : null}
-          <div>
-            <dt className="text-xs uppercase tracking-wider text-text-muted">{t.countryLabel}</dt>
-            <dd className="mt-1 font-medium text-text">
-              {countries.length > 0 ? countries.join(", ") : "—"}
-            </dd>
-          </div>
+          {countries.length > 0 ? (
+            <div>
+              <dt className="text-xs uppercase tracking-wider text-text-muted">{t.countryLabel}</dt>
+              <dd className="mt-1 font-medium text-text">{countries.join(", ")}</dd>
+            </div>
+          ) : null}
           {movie.budget > 0 ? (
             <div>
               <dt className="text-xs uppercase tracking-wider text-text-muted">{t.budgetLabel}</dt>
