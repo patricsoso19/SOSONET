@@ -24,7 +24,8 @@ export async function GET(_request: NextRequest, context: { params: Promise<{ as
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(assetId)) {
     return NextResponse.json({ error: "Invalid media asset ID." }, { status: 400 });
   }
-  if (!getSupabaseMediaStorageConfig()) {
+  const storageConfig = getSupabaseMediaStorageConfig();
+  if (!storageConfig) {
     return NextResponse.json({ error: "SosoNet media storage is not configured.", code: "MEDIA_STORAGE_NOT_CONFIGURED" }, { status: 503 });
   }
   try {
@@ -53,7 +54,7 @@ export async function GET(_request: NextRequest, context: { params: Promise<{ as
     const rightsValid = ["verified_download", "public_domain_verified"].includes(String(license.rights_status)) &&
       license.permits_download === true && license.permits_hosting === true && license.permits_redistribution === true &&
       Boolean(license.evidence_url) && Boolean(license.reviewed_at) && (expiry === null || (Number.isFinite(expiry) && expiry > Date.now()));
-    const fileValid = storage.status === "verified" && storage.storage_provider === "supabase" &&
+    const fileValid = storage.status === "verified" && storage.storage_provider === "supabase" && storage.bucket_name === storageConfig.bucket && String(storage.content_type ?? "").toLowerCase().startsWith("video/") && Number(storage.file_size_bytes) === Number(verification.file_size_bytes) && String(storage.checksum_sha256 ?? "").toLowerCase() === String(verification.checksum_sha256 ?? "").toLowerCase() &&
       verification.integrity_status === "passed" && verification.classification === asset.classification &&
       verification.has_video === true && Number(verification.file_size_bytes) > 0 && Number(verification.duration_seconds) > 0 &&
       /^[a-f0-9]{64}$/i.test(String(verification.checksum_sha256 ?? ""));
