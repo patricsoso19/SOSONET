@@ -2,6 +2,11 @@ import "server-only";
 
 import { unstable_cache } from "next/cache";
 import type { MediaSummary } from "@/lib/media-provider/types";
+import {
+  getReelsStorageStatus,
+  readReelsDocument,
+  writeReelsDocument,
+} from "@/lib/reels/storage-adapter";
 
 const CACHE_SECONDS = 21_600;
 
@@ -303,6 +308,87 @@ interface NollywoodDiscoveryResult {
   missingVideoDetails: string[];
 }
 
+interface NollywoodCatalogDocument {
+  version: 1;
+  updatedAt: string;
+  records: NollywoodCandidate[];
+  sourceAudit: NollywoodSourceAudit[];
+}
+
+interface CachedNollywoodDiscovery extends NollywoodDiscoveryResult {
+  catalogRecords: NollywoodCandidate[];
+  persistence: {
+    persisted: boolean;
+    durableStorageConfigured: boolean;
+    storageBackend: string;
+  };
+}
+
+async function readPersistedNollywoodCandidates(): Promise<NollywoodCandidate[]> {
+  try {
+    const document = await readReelsDocument<NollywoodCatalogDocument>("nollywood-catalog-v1");
+    return Array.isArray(document?.records)
+      ? document.records.filter((record) =>
+          Boolean(record && typeof record.id === "string" && typeof record.title === "string"),
+        )
+      : [];
+  } catch (error) {
+    console.error("[Nollywood catalog] Could not read the durable catalog document.", error);
+    return [];
+  }
+}
+
+function mergeCandidate(existing: NollywoodCandidate | undefined, incoming: NollywoodCandidate): NollywoodCandidate {
+  if (!existing) return incoming;
+  return {
+    ...existing,
+    ...incoming,
+    releaseYear: incoming.releaseYear ?? existing.releaseYear ?? null,
+    synopsis: incoming.synopsis?.trim() ? incoming.synopsis : existing.synopsis,
+    synopsisSourceUrl: incoming.synopsisSourceUrl ?? existing.synopsisSourceUrl,
+  };
+}
+
+async function discoverAndPersistNollywoodCatalog(apiKey: string): Promise<CachedNollywoodDiscovery> {
+  const discovered = await discoverCandidates(apiKey);
+  const storage = getReelsStorageStatus();
+  const stored = await readPersistedNollywoodCandidates();
+  const records = new Map<string, NollywoodCandidate>();
+
+  for (const candidate of stored) records.set(candidate.id, candidate);
+  for (const candidate of CURATED_2026_UPLOAD_CANDIDATES) {
+    records.set(candidate.id, mergeCandidate(records.get(candidate.id), candidate));
+  }
+  for (const candidate of discovered.candidates) {
+    records.set(candidate.id, mergeCandidate(records.get(candidate.id), candidate));
+  }
+
+  const catalogRecords = [...records.values()];
+  let persisted = false;
+  if (storage.durableInServerless) {
+    try {
+      persisted = await writeReelsDocument<NollywoodCatalogDocument>("nollywood-catalog-v1", {
+        version: 1,
+        updatedAt: new Date().toISOString(),
+        records: catalogRecords,
+        sourceAudit: discovered.sources,
+      });
+    } catch (error) {
+      console.error("[Nollywood catalog] Durable catalog write failed; live discovery remains available.", error);
+    }
+  }
+
+  return {
+    ...discovered,
+    catalogRecords,
+    persistence: {
+      persisted,
+      durableStorageConfigured: storage.durableInServerless,
+      storageBackend: storage.backend,
+    },
+  };
+}
+
 async function discoverCandidates(apiKey: string): Promise<NollywoodDiscoveryResult> {
   // Follow every provider continuation token. If quota or a transient error stops
   // a channel, report it explicitly instead of silently treating a partial page as complete.
@@ -490,8 +576,8 @@ export async function getNollywoodDiscoveryAudit() {
 }
 
 const getCachedNollywoodCandidates = unstable_cache(
-  async (apiKey: string) => discoverCandidates(apiKey),
-  ["sosonet-nollywood-candidates-v3"],
+  async (apiKey: string) => discoverAndPersistNollywoodCatalog(apiKey),
+  ["sosonet-nollywood-candidates-v4"],
   { revalidate: CACHE_SECONDS, tags: ["nollywood-catalog"] },
 );
 
