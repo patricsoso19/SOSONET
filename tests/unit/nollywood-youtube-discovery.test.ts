@@ -206,8 +206,7 @@ describe("verified Nollywood YouTube discovery", () => {
     expect(results.every((item) => item.href?.startsWith("/movie/yt-"))).toBe(true);
     expect(results.every((item) => item.artworkType === "landscape_thumbnail")).toBe(true);
     expect(results.every((item) => item.posterPath?.startsWith("https://i.ytimg.com/"))).toBe(true);
-    expect(liveResult?.overview).toBe("");
-    expect(results.filter((item) => item.synopsisSourceUrl).every((item) => Boolean(item.overview.trim()))).toBe(true);
+    expect(results.every((item) => item.metadataEnrichmentStatus === "verified" && Boolean(item.synopsisSourceUrl) && item.overview.trim().length > 100)).toBe(true);
     expect(results.every((item) => item.rating === 0)).toBe(true);
   });
 
