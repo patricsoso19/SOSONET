@@ -101,6 +101,8 @@ describe("homepage clean presentation", () => {
     expect(screen.getByRole("img", { name: "Landscape Source" })).toHaveClass("object-cover");
     expect(container.querySelector("img[aria-hidden='true']")).toBeNull();
     expect(screen.queryByText(/views/i)).not.toBeInTheDocument();
+    expect(screen.queryByText("Nollywood")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Coming Soon/i)).not.toBeInTheDocument();
   });
 
   it("hides carousel subtitles while preserving the section heading and cards", () => {
