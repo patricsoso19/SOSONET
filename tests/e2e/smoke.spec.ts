@@ -51,7 +51,7 @@ test("Nollywood homepage cards keep a portrait frame and clean metadata at deskt
     expect((bounds?.height ?? 0) / (bounds?.width ?? 1)).toBeGreaterThan(1.4);
     expect((bounds?.height ?? 0) / (bounds?.width ?? 1)).toBeLessThan(1.6);
     const foregroundArtwork = poster.locator("img").last();
-    await expect(foregroundArtwork).toHaveCSS("object-fit", "contain");
+    await expect(foregroundArtwork).toHaveCSS("object-fit", "cover");
     const horizontalOverflow = await page.evaluate(() =>
       document.documentElement.scrollWidth - document.documentElement.clientWidth,
     );
