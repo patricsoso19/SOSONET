@@ -45,7 +45,8 @@ export function mergeVerifiedMovieDetail(existing: MovieDetail | undefined, inco
       detail.runtime &&
       detail.runtime > 0 &&
       detail.runtimeSourceUrl &&
-      !/youtube\\.com\\/watch|youtu\\.be\\//i.test(detail.runtimeSourceUrl),
+      !detail.runtimeSourceUrl.includes("youtube.com/watch") &&
+      !detail.runtimeSourceUrl.includes("youtu.be/"),
     );
   const incomingHasVerifiedRuntime = hasVerifiedRuntime(incoming);
   const existingHasVerifiedRuntime = hasVerifiedRuntime(existing);
