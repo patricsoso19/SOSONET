@@ -32,9 +32,16 @@ test("Nollywood homepage cards keep a portrait frame and clean metadata at deskt
   await expect(article.locator("h3").first()).toBeVisible();
 
   for (const viewport of [
-    { name: "desktop", width: 1440, height: 1000 },
-    { name: "tablet", width: 768, height: 1024 },
-    { name: "mobile", width: 390, height: 844 },
+    { name: "mobile-320", width: 320, height: 740 },
+    { name: "mobile-375", width: 375, height: 812 },
+    { name: "mobile-390", width: 390, height: 844 },
+    { name: "mobile-430", width: 430, height: 932 },
+    { name: "tablet-768", width: 768, height: 1024 },
+    { name: "tablet-1024", width: 1024, height: 1366 },
+    { name: "laptop-1280", width: 1280, height: 800 },
+    { name: "desktop-1440", width: 1440, height: 1000 },
+    { name: "large-1920", width: 1920, height: 1080 },
+    { name: "tv-2560", width: 2560, height: 1440 },
   ]) {
     await page.setViewportSize({ width: viewport.width, height: viewport.height });
     await expect(article).toBeVisible();
@@ -43,6 +50,8 @@ test("Nollywood homepage cards keep a portrait frame and clean metadata at deskt
     expect(bounds).not.toBeNull();
     expect((bounds?.height ?? 0) / (bounds?.width ?? 1)).toBeGreaterThan(1.4);
     expect((bounds?.height ?? 0) / (bounds?.width ?? 1)).toBeLessThan(1.6);
+    const foregroundArtwork = poster.locator("img").last();
+    await expect(foregroundArtwork).toHaveCSS("object-fit", "contain");
     await expect(article.getByText(/Nollywood|views|Coming Soon/i)).toHaveCount(0);
     await page.screenshot({
       path: `test-results/nollywood-home-${viewport.name}.png`,
@@ -56,12 +65,21 @@ test("Nollywood homepage cards keep a portrait frame and clean metadata at deskt
   await expect(page.getByRole("heading", { name: /Movie Information/i })).toBeVisible();
 
   for (const viewport of [
-    { name: "desktop", width: 1440, height: 1000 },
-    { name: "tablet", width: 768, height: 1024 },
-    { name: "mobile", width: 390, height: 844 },
+    { name: "mobile-320", width: 320, height: 740 },
+    { name: "mobile-375", width: 375, height: 812 },
+    { name: "mobile-390", width: 390, height: 844 },
+    { name: "mobile-430", width: 430, height: 932 },
+    { name: "tablet-768", width: 768, height: 1024 },
+    { name: "tablet-1024", width: 1024, height: 1366 },
+    { name: "laptop-1280", width: 1280, height: 800 },
+    { name: "desktop-1440", width: 1440, height: 1000 },
+    { name: "large-1920", width: 1920, height: 1080 },
+    { name: "tv-2560", width: 2560, height: 1440 },
   ]) {
     await page.setViewportSize({ width: viewport.width, height: viewport.height });
     await expect(page.getByRole("heading", { name: movieTitle, level: 1 })).toBeVisible();
+    const detailPoster = page.locator("section").first().locator(`img[alt="${movieTitle}"]`).last();
+    await expect(detailPoster).toHaveCSS("object-fit", "contain");
     await page.screenshot({
       path: `test-results/nollywood-detail-${viewport.name}.png`,
       fullPage: true,
