@@ -27,7 +27,7 @@ export async function findVerifiedNollywoodTmdbMatch(
       return !expectedYear || Boolean(item.releaseDate?.startsWith(expectedYear));
     });
     // Without a verified year, reject ambiguous same-title remakes instead of guessing.
-    return exactNigerianMatches.length === 1 ? exactNigerianMatches[0] : null;
+    return exactNigerianMatches.length === 1 ? exactNigerianMatches[0] ?? null : null;
   } catch (error) {
     console.error("[Nollywood metadata] Exact TMDB match lookup failed.", error);
     return null;
