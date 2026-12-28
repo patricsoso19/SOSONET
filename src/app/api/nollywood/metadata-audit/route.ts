@@ -1,4 +1,6 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
+import { isAdminRequestAuthenticated } from "@/lib/catalog/auth";
+import { checkRateLimit, getClientIdentifier } from "@/lib/security";
 import { getMediaProvider } from "@/lib/media-provider";
 import type { MovieDetail, MediaSummary } from "@/lib/media-provider/types";
 import { auditNollywoodMetadata } from "@/lib/nollywood/metadata-audit";
@@ -59,7 +61,15 @@ function getFieldSources(detail: MovieDetail, tmdbMatched: boolean): Record<stri
   };
 }
 
-export async function GET() {
+export async function GET(request: NextRequest) {
+  if (!isAdminRequestAuthenticated(request)) {
+    return NextResponse.json({ error: "Admin authentication required." }, { status: 401 });
+  }
+  const limit = checkRateLimit("nollywood-audit:" + getClientIdentifier(request.headers), 2, 60_000);
+  if (!limit.allowed) {
+    return NextResponse.json({ error: "Nollywood audit rate limit reached." }, { status: 429 });
+  }
+
   const provider = getMediaProvider();
   const storage = getReelsStorageStatus();
   const [discovered, discovery] = await Promise.all([
