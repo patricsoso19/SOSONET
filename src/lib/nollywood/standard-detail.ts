@@ -150,29 +150,36 @@ export async function normalizeNollywoodYouTubeMovie(
       }).catch(() => ({ page: 1, totalPages: 1, totalResults: 0, results: [] }))
     : { page: 1, totalPages: 1, totalResults: 0, results: [] };
 
+  // If exact-title identity was verified but the detail endpoint failed, still
+  // use the trusted TMDB summary fields (especially its genuine portrait poster).
+  const matchedTmdbUrl = match ? "https://www.themoviedb.org/movie/" + match.id : null;
+  const resolvedGenreIds = match?.genreIds?.length ? match.genreIds : video.media.genreIds;
+  const resolvedOverview =
+    match?.overview?.trim() ||
+    (video.media.synopsisSourceUrl ? video.media.overview?.trim() ?? "" : "");
+
   // Without a verified TMDB record, retain the landscape source thumbnail as
   // artwork only; show no synopsis or release year inferred from upload metadata.
   return {
     ...video.media,
     mediaType: "movie",
-    overview: video.media.synopsisSourceUrl ? video.media.overview?.trim() ?? "" : "",
-    metadataEnrichmentStatus:
-      video.media.synopsisSourceUrl && video.media.overview?.trim() ? "verified" : "needs_synopsis",
-    synopsisSourceUrl: video.media.synopsisSourceUrl,
-    posterPath: video.media.posterPath,
-    backdropPath: video.media.backdropPath ?? video.media.posterPath,
-    releaseDate: video.media.releaseDate ?? null,
-    releaseYear: video.media.releaseYear ?? video.media.releaseDate?.slice(0, 4) ?? null,
-    releaseDateSourceUrl: video.media.releaseDateSourceUrl,
-    releaseYearSourceUrl: video.media.releaseYearSourceUrl ?? video.media.releaseDateSourceUrl,
-    runtime: video.media.runtime ?? null,
-    runtimeSourceUrl: video.media.runtimeSourceUrl,
-    artworkType: "landscape_thumbnail",
-    rating: 0,
-    voteCount: 0,
-    popularity: 0,
-    originalLanguage: "und",
-    genreIds: video.media.genreIds,
+    overview: resolvedOverview,
+    metadataEnrichmentStatus: resolvedOverview ? "verified" : "needs_synopsis",
+    synopsisSourceUrl: match?.overview?.trim() ? matchedTmdbUrl ?? undefined : video.media.synopsisSourceUrl,
+    posterPath: match?.posterPath ?? video.media.posterPath,
+    backdropPath: match?.backdropPath ?? video.media.backdropPath ?? match?.posterPath ?? video.media.posterPath,
+    releaseDate: match?.releaseDate ?? video.media.releaseDate ?? null,
+    releaseYear: match?.releaseDate?.slice(0, 4) ?? video.media.releaseYear ?? video.media.releaseDate?.slice(0, 4) ?? null,
+    releaseDateSourceUrl: match?.releaseDate ? matchedTmdbUrl : video.media.releaseDateSourceUrl,
+    releaseYearSourceUrl: match?.releaseDate ? matchedTmdbUrl : video.media.releaseYearSourceUrl ?? video.media.releaseDateSourceUrl,
+    runtime: match?.runtime ?? video.media.runtime ?? null,
+    runtimeSourceUrl: match?.runtime ? matchedTmdbUrl : video.media.runtimeSourceUrl,
+    artworkType: match?.posterPath ? "portrait_poster" : "landscape_thumbnail",
+    rating: match?.rating ?? 0,
+    voteCount: match?.voteCount ?? 0,
+    popularity: match?.popularity ?? 0,
+    originalLanguage: match?.originalLanguage ?? "und",
+    genreIds: resolvedGenreIds,
 
     adult: false,
     tagline: null,
@@ -181,12 +188,12 @@ export async function normalizeNollywoodYouTubeMovie(
     revenue: 0,
     homepage: null,
     imdbId: null,
-    genres: video.media.genreIds.flatMap((id) => {
+    genres: resolvedGenreIds.flatMap((id) => {
       const name = NOLLYWOOD_GENRE_NAMES[id];
       return name ? [{ id, name }] : [];
     }),
     productionCompanies: [],
-    productionCountries: [],
+    productionCountries: match?.originCountry?.includes("NG") ? ["Nigeria"] : [],
     collection: null,
     videos: [],
     cast: [],
