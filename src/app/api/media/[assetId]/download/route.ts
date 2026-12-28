@@ -12,9 +12,11 @@ async function readOne<T extends Row>(table: string, query: URLSearchParams): Pr
   return rows[0] ?? null;
 }
 
-function safeFilename(value: string): string {
+function safeFilename(value: string, contentType: string): string {
   const normalized = value.normalize("NFKC").replace(/[\\\\/:*?"<>|\u0000-\u001f]/g, " ").replace(/\s+/g, " ").trim().slice(0, 150);
-  return (normalized || "sosonet-movie") + ".mp4";
+  const mime = contentType.toLowerCase().split(";")[0]?.trim();
+  const extension = mime === "video/webm" ? "webm" : mime === "video/x-matroska" ? "mkv" : mime === "video/quicktime" ? "mov" : mime === "video/mp4" ? "mp4" : "mp4";
+  return (normalized || "sosonet-movie") + "." + extension;
 }
 
 export async function GET(_request: NextRequest, context: { params: Promise<{ assetId: string }> }) {
@@ -62,7 +64,7 @@ export async function GET(_request: NextRequest, context: { params: Promise<{ as
     if (!objectKey || objectKey.startsWith("/") || objectKey.split("/").some((part) => !part || part === "." || part === "..")) {
       return NextResponse.json({ error: "Stored media object key is invalid.", code: "MEDIA_OBJECT_KEY_INVALID" }, { status: 409 });
     }
-    const signedUrl = await createSupabaseSignedDownload({ objectKey, filename: safeFilename(title, String(verification.container_format ?? storage.content_type ?? "").split(";")[0] ?? null), expiresInSeconds: 300 });
+    const signedUrl = await createSupabaseSignedDownload({ objectKey, filename: safeFilename(title, String(storage.content_type ?? "video/mp4")), expiresInSeconds: 300 });
     const event = { media_asset_id: assetId, outcome: "authorized", bytes_sent: 0 };
     await supabaseMediaRequest("/rest/v1/download_events", { method: "POST", headers: { "Content-Type": "application/json", Prefer: "return=minimal" }, body: JSON.stringify(event) }).catch(() => null);
     const response = NextResponse.redirect(signedUrl, 307);
