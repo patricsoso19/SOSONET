@@ -3,9 +3,9 @@ import { getMediaProvider } from "@/lib/media-provider";
 import type { MovieDetail, MediaSummary } from "@/lib/media-provider/types";
 import { auditNollywoodMetadata } from "@/lib/nollywood/metadata-audit";
 import {
+  getNollywoodCatalogSnapshot,
   getNollywoodDiscoveryAudit,
   getNollywoodYouTubeDetail,
-  getTrendingNollywoodVideos,
 } from "@/lib/nollywood/youtube-discovery";
 import { normalizeNollywoodYouTubeMovie } from "@/lib/nollywood/standard-detail";
 
@@ -38,7 +38,7 @@ function unresolvedDetail(record: MediaSummary): MovieDetail {
 export async function GET() {
   const provider = getMediaProvider();
   const [discovered, discovery] = await Promise.all([
-    getTrendingNollywoodVideos(Number.MAX_SAFE_INTEGER),
+    getNollywoodCatalogSnapshot(),
     getNollywoodDiscoveryAudit(),
   ]);
 
@@ -100,6 +100,7 @@ export async function GET() {
       completeSourceScan,
       totalDiscoveredRecords: discovered.length,
       totalUniqueRecords: new Set(discovered.map((record) => record.id)).size,
+      persistedCatalogRecordCount: discovery.persistedRecordCount,
       successfullyEnrichedRecords: tmdbMatchedRecords,
       failedDetailLookupCount: failedDetailLookups.length,
       failedDetailLookups,
