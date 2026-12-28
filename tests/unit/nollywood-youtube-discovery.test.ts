@@ -145,6 +145,8 @@ describe("verified Nollywood YouTube discovery", () => {
       overview: "",
       releaseYear: null,
       rating: 0,
+      runtime: null,
+      runtimeSourceUrl: null,
       popularity: 2_500_000,
       href: "/movie/yt-AAAAAAAAAAA",
       badgeLabel: "Nollywood",
@@ -189,7 +191,7 @@ describe("verified Nollywood YouTube discovery", () => {
       likes: 45_000,
       durationMinutes: 130,
       watchUrl: "https://www.youtube.com/watch?v=AAAAAAAAAAA",
-      media: { releaseDate: null, sourcePublishedAt: "2026-12-10T18:00:00Z", artworkType: "landscape_thumbnail", overview: "", href: "/movie/yt-AAAAAAAAAAA" },
+      media: { releaseDate: null, sourcePublishedAt: "2026-12-10T18:00:00Z", artworkType: "landscape_thumbnail", overview: "", runtime: null, runtimeSourceUrl: null, href: "/movie/yt-AAAAAAAAAAA" },
     });
   });
 
@@ -210,6 +212,9 @@ describe("verified Nollywood YouTube discovery", () => {
     expect(results.every((item) => item.posterPath?.startsWith("https://i.ytimg.com/"))).toBe(true);
     expect(results.every((item) => item.metadataEnrichmentStatus === "verified" && Boolean(item.synopsisSourceUrl) && item.overview.trim().length > 100)).toBe(true);
     expect(results.every((item) => item.rating === 0)).toBe(true);
+    expect(results.every((item) => item.runtime === null && item.runtimeSourceUrl == null)).toBe(true);
+    const okosisi = results.find((item) => item.title === "OKOSISI");
+    expect(okosisi?.genreIds).toEqual([18, 10751]);
   });
 
   it("serves a verified cached detail page if YouTube is temporarily unavailable", async () => {
