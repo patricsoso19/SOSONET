@@ -13,6 +13,7 @@ export function PosterArtwork({
   sizes,
   className = "",
   fit = "contain",
+  coverZoom = false,
 }: {
   src: string;
   alt: string;
@@ -21,6 +22,8 @@ export function PosterArtwork({
   sizes: string;
   className?: string;
   fit?: "contain" | "cover";
+  /** Slightly trims black padding embedded inside source thumbnails. */
+  coverZoom?: boolean;
 }) {
   const unoptimized = !isTmdbImageUrl(src);
 
@@ -47,7 +50,7 @@ export function PosterArtwork({
         preload={priority}
         unoptimized={unoptimized}
         sizes={sizes}
-        className={`${fit === "cover" ? "object-cover" : "object-contain"} ${isLandscape && fit === "contain" ? "relative z-[1] drop-shadow-[0_8px_18px_rgba(0,0,0,0.45)]" : ""}`}
+        className={`${fit === "cover" ? `object-cover object-center ${coverZoom ? "scale-[1.12]" : ""}` : "object-contain"} ${isLandscape && fit === "contain" ? "relative z-[1] drop-shadow-[0_8px_18px_rgba(0,0,0,0.45)]" : ""}`}
       />
     </div>
   );
