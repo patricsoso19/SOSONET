@@ -29,6 +29,7 @@ const detail = (overrides: Partial<MovieDetail> = {}): MovieDetail => ({
   metadataEnrichmentStatus: "verified",
   tagline: null,
   runtime: 120,
+  runtimeSourceUrl: "https://www.themoviedb.org/movie/123",
   status: "Released",
   budget: 0,
   revenue: 0,
@@ -90,6 +91,18 @@ describe("persisted Nollywood detail merging", () => {
       crew: existing.crew,
       metadataEnrichmentStatus: "verified",
     });
+  });
+
+  it("drops legacy YouTube upload duration instead of preserving it as movie runtime", () => {
+    const stale = detail({
+      runtime: 153,
+      runtimeSourceUrl: "https://www.youtube.com/watch?v=CKkuFOL0LSk",
+    });
+    const refresh = detail({ runtime: null, runtimeSourceUrl: null });
+    const merged = mergeVerifiedMovieDetail(stale, refresh);
+
+    expect(merged.runtime).toBeNull();
+    expect(merged.runtimeSourceUrl).toBeNull();
   });
 
   it("accepts stronger verified artwork and detail metadata", () => {
