@@ -191,6 +191,9 @@ BEGIN
 
     IF NEW.watch_enabled AND NOT (
       license_row.rights_status IN ('verified_download','verified_stream_only','public_domain_verified')
+      AND license_row.permits_hosting = TRUE
+      AND license_row.evidence_url IS NOT NULL
+      AND license_row.reviewed_at IS NOT NULL
       AND (license_row.valid_until IS NULL OR license_row.valid_until > NOW())
     ) THEN
       RAISE EXCEPTION 'Playback requires current verified streaming rights';

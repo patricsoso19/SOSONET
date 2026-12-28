@@ -11,6 +11,7 @@
 ### Authentication & Durable Serverless Storage
 - `AUTH_SECRET` — strong random secret (32+ characters).
 - `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` — required by the current server-only Supabase PostgREST adapter for durable Reels and Nollywood catalog documents; apply `docs/database/schema.sql`.
+- `SUPABASE_MEDIA_BUCKET` — name of a private Supabase Storage bucket for verified movie/episode objects. Create the bucket manually; do not make it public. Apply `docs/database/migrations/20261228_media_acquisition.sql` after the base schema. The signed-download endpoint is available only after the database migration, private bucket, and verified asset records exist.
 - `DATABASE_URL` is not used by the current Reels/Nollywood REST storage adapter.
 
 > Note: Without the Supabase variables, the application falls back to local JSON where supported. On Netlify serverless functions, local filesystem writes are **ephemeral** and must not be relied on for durable catalog or user data.

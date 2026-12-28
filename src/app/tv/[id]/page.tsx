@@ -227,7 +227,6 @@ export default async function TvDetailPage({
           title={entry.title}
           mediaType="tv"
           watchNowUrl={entry.watchNowUrl}
-          downloadUrl={entry.downloadUrl}
         />
 
         {/* 4. Series Information */}

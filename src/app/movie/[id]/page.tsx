@@ -35,6 +35,7 @@ import { normalizeNollywoodYouTubeMovie } from "@/lib/nollywood/standard-detail"
 import { getPersistedNollywoodMovieDetail, mergeVerifiedMovieDetail } from "@/lib/nollywood/persisted-details";
 import { getRelatedReelsForMedia } from "@/lib/reels/feed";
 import { parsePositiveInt } from "@/lib/security";
+import { findDownloadableMediaAssetId } from "@/lib/media-acquisition/supabase-storage";
 
 export const dynamic = "force-dynamic";
 
@@ -116,6 +117,7 @@ export default async function MovieDetailPage({
     }
 
     const summary = managedTitleToSummary(entry);
+    const mediaAssetId = await findDownloadableMediaAssetId(`movie:custom:${entry.id}`);
     const backdropUrl = buildImageUrl(entry.backdropUrl, "original");
     const posterUrl = buildImageUrl(entry.posterUrl, "w500") ?? "/images/poster-fallback.svg";
     const trailer = pickPrimaryOfficialTrailer([], entry.trailerUrl);
@@ -234,7 +236,7 @@ export default async function MovieDetailPage({
           title={entry.title}
           mediaType="movie"
           watchNowUrl={entry.watchNowUrl}
-          downloadUrl={entry.downloadUrl}
+          mediaAssetId={mediaAssetId}
         />
 
         {/* 4. Movie Information */}
@@ -293,11 +295,14 @@ export default async function MovieDetailPage({
   }
 
   const resolvedTmdbMovieId = movie.id > 0 ? movie.id : null;
-  const [rawOverride, relatedReels] = await Promise.all([
+  const [rawOverride, relatedReels, mediaAssetId] = await Promise.all([
     resolvedTmdbMovieId
       ? findOverrideByTmdb("movie", resolvedTmdbMovieId)
       : Promise.resolve(null),
     getRelatedReelsForMedia("movie", movie.id).catch(() => []),
+    resolvedTmdbMovieId
+      ? findDownloadableMediaAssetId(`movie:${resolvedTmdbMovieId}`)
+      : Promise.resolve(null),
   ]);
   const override = rawOverride && rawOverride.availabilityStatus !== "draft" ? rawOverride : null;
 
@@ -478,7 +483,7 @@ export default async function MovieDetailPage({
         title={movie.title}
         mediaType="movie"
         watchNowUrl={override?.watchNowUrl ?? movie.watchProviders?.link ?? null}
-        downloadUrl={override?.downloadUrl ?? null}
+        mediaAssetId={mediaAssetId}
         youtubeVideoId={youtubeVideo?.videoId ?? null}
       />
 

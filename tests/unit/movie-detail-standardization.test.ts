@@ -59,7 +59,7 @@ describe("universal movie presentation", () => {
     expect(trailer).toContain("t.trailerUnavailableTitle");
     expect(trailer).toContain("{hasTrailer ? (");
     expect(actions).toContain("watchNowUrl: string | null");
-    expect(actions).toContain("downloadUrl: string | null");
+    expect(actions).toContain("mediaAssetId?: string | null");
     expect(actions).toContain("isSafeMovieActionUrl");
   });
 
@@ -86,7 +86,7 @@ describe("universal movie presentation", () => {
   it("does not use a full YouTube movie as its trailer or as a direct download", () => {
     expect(read("src/lib/nollywood/standard-detail.ts")).toContain("videos: []");
     expect(read("src/lib/nollywood/standard-detail.ts")).toContain("watchProviders: null");
-    expect(movieRoute).toContain("watchNowUrl={override?.watchNowUrl ?? null}");
-    expect(movieRoute).toContain("downloadUrl={override?.downloadUrl ?? null}");
+    expect(movieRoute).toContain("watchNowUrl={override?.watchNowUrl ?? movie.watchProviders?.link ?? null}");
+    expect(movieRoute).toContain("mediaAssetId={mediaAssetId}");
   });
 });
