@@ -1,13 +1,13 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { Play } from "lucide-react";
 import { useI18n } from "@/features/i18n/I18nContext";
 import type { MediaSummary } from "@/lib/media-provider/types";
-import { buildImageUrl, formatCompactNumber, formatYear, isTmdbImageUrl } from "@/lib/format";
+import { buildImageUrl, formatCompactNumber, formatYear } from "@/lib/format";
 import { RatingBadge } from "./RatingBadge";
 import { LibraryActionButtons } from "./LibraryActionButtons";
+import { PosterArtwork } from "./PosterArtwork";
 
 export function MediaCard({
   media,
@@ -24,8 +24,8 @@ export function MediaCard({
   const isExternalYouTubeVideo = href.startsWith("https://www.youtube.com/watch?v=");
   const isYouTubeVideo = isExternalYouTubeVideo || href.startsWith("/movie/yt-");
   const isNollywoodMovie = media.badgeLabel === "Nollywood";
-  // Nollywood always uses the shared 2:3 poster crop, even when its only source is a 16:9 video thumbnail.
-  const usesContainArtwork = !isNollywoodMovie && (media.artworkType ? media.artworkType === "landscape_thumbnail" : isYouTubeVideo);
+  // Preserve full landscape source artwork for every category, including Nollywood.
+  const usesExpandedArtwork = media.artworkType === "landscape_thumbnail" || (!media.artworkType && isYouTubeVideo);
   const badgeText =
     media.badgeLabel === "K-Drama"
       ? t.kDramaBadge
@@ -40,25 +40,12 @@ export function MediaCard({
           href={href}
           className={`relative block aspect-[2/3] w-full overflow-hidden rounded-xl border border-border bg-surface-elevated shadow-sm transition-all duration-300 group-hover:-translate-y-0.5 group-hover:border-accent/60 group-hover:shadow-xl focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-accent`}
         >
-          {usesContainArtwork ? (
-            <Image
-              src={posterUrl}
-              alt=""
-              aria-hidden="true"
-              fill
-              unoptimized={!isTmdbImageUrl(posterUrl)}
-              sizes="(max-width: 640px) 46vw, 220px"
-              className="scale-110 object-cover opacity-45 blur-xl"
-            />
-          ) : null}
-          <Image
+          <PosterArtwork
             src={posterUrl}
             alt={media.title}
-            fill
-            preload={priority}
-            unoptimized={!isTmdbImageUrl(posterUrl)}
+            isLandscape={usesExpandedArtwork}
+            priority={priority}
             sizes="(max-width: 640px) 46vw, (max-width: 1024px) 22vw, (max-width: 1440px) 16vw, 14vw"
-            className={usesContainArtwork ? "relative z-[1] object-contain opacity-100 drop-shadow-[0_8px_18px_rgba(0,0,0,0.55)]" : "object-cover opacity-100 transition-transform duration-500 group-hover:scale-105"}
           />
         </Link>
         <Link href={href} className="mt-2 space-y-0.5">
@@ -80,25 +67,12 @@ export function MediaCard({
           rel={isExternalYouTubeVideo ? "noopener noreferrer" : undefined}
           className="block h-full w-full rounded-xl focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-accent"
         >
-          {usesContainArtwork ? (
-            <Image
-              src={posterUrl}
-              alt=""
-              aria-hidden="true"
-              fill
-              unoptimized={!isTmdbImageUrl(posterUrl)}
-              sizes="(max-width: 640px) 46vw, 220px"
-              className="scale-110 object-cover opacity-45 blur-xl"
-            />
-          ) : null}
-          <Image
+          <PosterArtwork
             src={posterUrl}
             alt={media.title}
-            fill
-            preload={priority}
-            unoptimized={!isTmdbImageUrl(posterUrl)}
+            isLandscape={usesExpandedArtwork}
+            priority={priority}
             sizes="(max-width: 640px) 46vw, (max-width: 1024px) 22vw, (max-width: 1440px) 16vw, 14vw"
-            className={usesContainArtwork ? "relative z-[1] object-contain opacity-100 drop-shadow-[0_8px_18px_rgba(0,0,0,0.55)]" : "object-cover opacity-100 transition-transform duration-500 group-hover:scale-105"}
           />
           <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-transparent opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
           <span
