@@ -10,6 +10,7 @@ vi.mock("next/link", () => ({
     <a href={href} {...props}>{children}</a>
   ),
 }));
+vi.mock("@/components/media/LibraryActionButtons", () => ({ LibraryActionButtons: () => null }));
 vi.mock("next/image", () => ({
   default: (props: React.ImgHTMLAttributes<HTMLImageElement>) => React.createElement("img", { ...props, alt: props.alt ?? "" }),
 }));
