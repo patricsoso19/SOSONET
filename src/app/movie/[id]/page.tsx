@@ -6,6 +6,7 @@ import { Calendar, Clock, Globe, Layers, MapPin, Play, Star } from "lucide-react
 import { Badge } from "@/components/ui/Badge";
 import { SetupNotice } from "@/components/ui/States";
 import { LibraryActionButtons } from "@/components/media/LibraryActionButtons";
+import { PosterArtwork } from "@/components/media/PosterArtwork";
 import { MediaCarousel } from "@/components/media/MediaCarousel";
 import { RelatedReelsSection } from "@/components/reels/RelatedReelsSection";
 import { CastGrid } from "@/features/details/CastGrid";
@@ -306,8 +307,8 @@ export default async function MovieDetailPage({
   const backdropUrl = buildImageUrl(override?.backdropUrl ?? movie.backdropPath ?? (youtubeVideo ? movie.posterPath : null), "original");
   const posterUrl =
     buildImageUrl(override?.posterUrl ?? movie.posterPath, "w500") ?? "/images/poster-fallback.svg";
-  // Nollywood source thumbnails must never change the shared portrait movie-detail poster frame.
-  const isLandscapePoster = !youtubeVideo && !override?.posterUrl && movie.artworkType === "landscape_thumbnail";
+  // Keep a shared 2:3 poster canvas for every movie. Landscape source art is expanded, never cropped.
+  const isLandscapePoster = !override?.posterUrl && movie.artworkType === "landscape_thumbnail";
   const overview = movie.overview?.trim() || override?.overview?.trim() || "";
   const trailer = pickPrimaryOfficialTrailer(movie.videos, override?.trailerUrl);
   const hasTrailer = Boolean(trailer.youtubeKey || trailer.directVideoUrl);
@@ -366,26 +367,13 @@ export default async function MovieDetailPage({
         />
 
         <div className="relative flex flex-col gap-6 p-5 sm:flex-row sm:gap-8 sm:p-8 lg:p-10">
-          <div className={`relative mx-auto shrink-0 overflow-hidden rounded-xl border border-white/20 bg-[#090c12] shadow-2xl sm:mx-0 ${isLandscapePoster ? "aspect-video w-full max-w-[560px] sm:w-[360px] lg:w-[440px]" : "aspect-[2/3] w-44 sm:w-56 lg:w-64"}`}>
-            {isLandscapePoster ? (
-              <Image
-                src={posterUrl}
-                alt=""
-                aria-hidden="true"
-                fill
-                unoptimized={!isTmdbImageUrl(posterUrl)}
-                sizes="(max-width: 640px) 100vw, 440px"
-                className="scale-110 object-cover opacity-45 blur-xl"
-              />
-            ) : null}
-            <Image
+          <div className="relative mx-auto aspect-[2/3] w-44 shrink-0 overflow-hidden rounded-xl border border-white/20 shadow-2xl sm:mx-0 sm:w-56 lg:w-64">
+            <PosterArtwork
               src={posterUrl}
               alt={movie.title}
-              fill
-              preload
-              unoptimized={!isTmdbImageUrl(posterUrl)}
-              sizes={isLandscapePoster ? "(max-width: 640px) 100vw, 440px" : "(max-width: 640px) 176px, (max-width: 1024px) 224px, 256px"}
-              className={isLandscapePoster ? "relative z-[1] object-contain opacity-100 drop-shadow-[0_10px_24px_rgba(0,0,0,0.6)]" : "object-cover opacity-100"}
+              isLandscape={isLandscapePoster}
+              priority
+              sizes="(max-width: 640px) 176px, (max-width: 1024px) 224px, 256px"
             />
           </div>
 
@@ -439,7 +427,7 @@ export default async function MovieDetailPage({
             <div className="flex flex-wrap gap-2">
               {movie.genres.map((genre) => (
                 <Link key={genre.id} href={`/movies?genre=${genre.id}`}>
-                  <Badge className="border-white/25 bg-black/40 text-white backdrop-blur-md hover:bg-black/65">
+                  <Badge variant="accent" className="border-accent/40 bg-accent/15 text-amber-100 hover:bg-accent/25">
                     {genre.name}
                   </Badge>
                 </Link>
