@@ -31,6 +31,7 @@ import { getServerI18n } from "@/lib/i18n/server";
 import { getMediaProvider, MediaProviderError, type MovieDetail } from "@/lib/media-provider";
 import { getNollywoodYouTubeDetail } from "@/lib/nollywood/youtube-discovery";
 import { normalizeNollywoodYouTubeMovie } from "@/lib/nollywood/standard-detail";
+import { getPersistedNollywoodMovieDetail, mergeVerifiedMovieDetail } from "@/lib/nollywood/persisted-details";
 import { getRelatedReelsForMedia } from "@/lib/reels/feed";
 import { parsePositiveInt } from "@/lib/security";
 
@@ -103,6 +104,9 @@ export default async function MovieDetailPage({
     ? await getNollywoodYouTubeDetail(id.slice(3))
     : null;
   if (id.startsWith("yt-") && !youtubeVideo) notFound();
+  const persistedNollywoodMovie = youtubeVideo
+    ? await getPersistedNollywoodMovieDetail(youtubeVideo.videoId)
+    : null;
 
   if (id.startsWith("custom-")) {
     const entry = await getManagedTitleById(id.slice("custom-".length));
@@ -278,7 +282,10 @@ export default async function MovieDetailPage({
   let movie: MovieDetail;
   try {
     movie = youtubeVideo
-      ? await normalizeNollywoodYouTubeMovie(youtubeVideo, provider, tmdbLanguage)
+      ? mergeVerifiedMovieDetail(
+          persistedNollywoodMovie ?? undefined,
+          await normalizeNollywoodYouTubeMovie(youtubeVideo, provider, tmdbLanguage),
+        )
       : await provider.getMovieDetail(movieId!, undefined, tmdbLanguage);
   } catch (error) {
     if (error instanceof MediaProviderError && error.code === "NOT_FOUND") {
