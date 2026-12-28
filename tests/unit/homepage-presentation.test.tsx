@@ -132,7 +132,6 @@ describe("movie playback and download action safety", () => {
         title="Monica"
         mediaType="movie"
         watchNowUrl="https://www.youtube.com/watch?v=AAAAAAAAAAA"
-        downloadUrl="https://youtu.be/AAAAAAAAAAA"
       />,
     );
 
@@ -141,13 +140,13 @@ describe("movie playback and download action safety", () => {
     expect(screen.getByText(/Watch Now/)).toHaveAttribute("aria-disabled", "true");
   });
 
-  it("enables only separately supplied supported playback and download URLs", () => {
+  it("enables downloads only for a verified SosoNet media asset ID", () => {
     renderWithI18n(
       <TitleActions
         title="Licensed Movie"
         mediaType="movie"
         watchNowUrl="https://stream.example.com/movie/123"
-        downloadUrl="https://cdn.example.com/files/movie-123.mp4"
+        mediaAssetId="123e4567-e89b-42d3-a456-426614174000"
       />,
     );
 
@@ -157,7 +156,7 @@ describe("movie playback and download action safety", () => {
     );
     expect(screen.getByRole("link", { name: /Download/i })).toHaveAttribute(
       "href",
-      "https://cdn.example.com/files/movie-123.mp4",
+      "/api/media/123e4567-e89b-42d3-a456-426614174000/download",
     );
   });
 });
