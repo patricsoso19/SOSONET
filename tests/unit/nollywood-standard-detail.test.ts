@@ -99,6 +99,40 @@ describe("Nollywood source normalization", () => {
     expect(result.videos[0]?.key).toBe("BBBBBBBBBBB");
   });
 
+  it("keeps a verified portrait poster and genres when the TMDB detail request fails", async () => {
+    const provider = {
+      isConfigured: () => true,
+      searchByType: vi.fn().mockResolvedValue({
+        results: [{
+          id: 12345,
+          mediaType: "movie",
+          title: "MONICA",
+          overview: "A verified synopsis from the exact Nigerian TMDB match.",
+          posterPath: "/monica-summary-poster.jpg",
+          backdropPath: "/monica-summary-backdrop.jpg",
+          releaseDate: "2026-03-07",
+          rating: 7.8,
+          voteCount: 120,
+          popularity: 80,
+          originalLanguage: "en",
+          originCountry: ["NG"],
+          genreIds: [18, 10749],
+        }],
+      }),
+      getMovieDetail: vi.fn().mockRejectedValue(new Error("detail endpoint unavailable")),
+      discover: vi.fn().mockResolvedValue({ page: 1, totalPages: 1, totalResults: 0, results: [] }),
+    } as unknown as MediaProvider;
+
+    const result = await normalizeNollywoodYouTubeMovie(youtubeDetail, provider, "en-US");
+
+    expect(result.posterPath).toBe("/monica-summary-poster.jpg");
+    expect(result.artworkType).toBe("portrait_poster");
+    expect(result.genres).toEqual([{ id: 18, name: "Drama" }, { id: 10749, name: "Romance" }]);
+    expect(result.overview).toContain("verified synopsis");
+    expect(result.rating).toBe(7.8);
+    expect(result.voteCount).toBe(120);
+  });
+
   it("enriches homepage cards with a verified portrait poster and genuine TMDB synopsis", async () => {
     const provider = {
       isConfigured: () => true,
