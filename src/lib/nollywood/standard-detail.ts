@@ -12,7 +12,7 @@ export async function findVerifiedNollywoodTmdbMatch(
   language: string,
 ): Promise<MediaSummary | null> {
   if (!provider.isConfigured()) return null;
-  const expectedYear = media.originalTitle.match(/\b(20\d{2})\b/)?.[1];
+  const expectedYear = media.releaseYear ?? media.originalTitle.match(/\b(20\d{2})\b/)?.[1];
   if (!expectedYear) return null;
 
   try {
@@ -56,6 +56,7 @@ export async function enrichNollywoodYouTubeSummary(
     backdropPath: match.backdropPath ?? media.backdropPath ?? match.posterPath,
     artworkType: match.posterPath ? "portrait_poster" : "landscape_thumbnail",
     releaseDate: match.releaseDate,
+    releaseYear: match.releaseDate?.slice(0, 4) ?? media.releaseYear ?? null,
     overview,
     metadataEnrichmentStatus: overview ? "verified" : "needs_synopsis",
     synopsisSourceUrl: match.overview?.trim() ? undefined : media.synopsisSourceUrl,
@@ -83,6 +84,7 @@ export async function normalizeNollywoodYouTubeMovie(
         backdropPath: detail.backdropPath ?? video.media.backdropPath ?? detail.posterPath,
         artworkType: detail.posterPath ? "portrait_poster" : "landscape_thumbnail",
         sourcePublishedAt: video.media.sourcePublishedAt,
+        releaseYear: detail.releaseDate?.slice(0, 4) ?? video.media.releaseYear ?? null,
         originCountry: detail.originCountry?.length ? detail.originCountry : ["NG"],
         productionCountries: detail.productionCountries.length ? detail.productionCountries : ["Nigeria"],
         overview: detail.overview?.trim() || (video.media.synopsisSourceUrl ? video.media.overview?.trim() : "") || "",
