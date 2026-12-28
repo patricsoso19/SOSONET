@@ -50,6 +50,8 @@ interface NollywoodCandidate {
   /** Independently verified film synopsis; never populated from YouTube upload captions. */
   synopsis?: string;
   synopsisSourceUrl?: string;
+  /** Movie genres curated only when supported by the independently sourced synopsis. */
+  genreIds?: number[];
   /** Independently verified movie release date/year; never inferred from upload publication date. */
   releaseDate?: string | null;
   releaseYear?: string | null;
@@ -69,7 +71,7 @@ interface NollywoodCandidate {
 // Snapshot metrics are a resilient fallback; live API data replaces them when available.
 const CURATED_2026_UPLOAD_CANDIDATES: NollywoodCandidate[] = [
   {
-    id: "-yVrN03f610", title: "MONICA - UCHE MONTANA, JOHN EKANEM, Latest 2026 Nigerian Movie",
+    id: "-yVrN03f610", genreIds: [18], title: "MONICA - UCHE MONTANA, JOHN EKANEM, Latest 2026 Nigerian Movie",
     synopsis: "Monica is a firstborn daughter who gives up her education and personal ambitions to help support her struggling family. As the years pass, her sacrifices are taken for granted, and she faces emotional neglect, betrayal and difficult choices about love and independence. The story follows her struggle to reclaim her self-worth and build a life of her own.",
     synopsisSourceUrl: "https://africanfolder.com/monica-movie-review/",
     releaseDate: "2026-03-07", releaseYear: "2026",
@@ -81,7 +83,7 @@ const CURATED_2026_UPLOAD_CANDIDATES: NollywoodCandidate[] = [
     views: 29_791_814, likes: 348_000, comments: 0,
   },
   {
-    id: "YsW3tcUcvuY", title: "BEYOND BLOOD - UCHE MONTANA, EMEKA IKE, Latest 2026 Nigerian Movie",
+    id: "YsW3tcUcvuY", genreIds: [18, 10751], title: "BEYOND BLOOD - UCHE MONTANA, EMEKA IKE, Latest 2026 Nigerian Movie",
     synopsis: "Chiaghanam is a successful defence lawyer whose marriage to Chimaroke, a widower with children, becomes increasingly controlling and abusive. When her husband brings another woman into their home, the conflict escalates into a painful fight for freedom and custody of the children she has helped raise. The courtroom battle challenges the meaning of motherhood, sacrifice and family beyond blood ties.",
     synopsisSourceUrl: "https://www.nollywood.com/movies/beyond-blood",
     releaseDate: "2026-11-07", releaseYear: "2026",
@@ -93,7 +95,7 @@ const CURATED_2026_UPLOAD_CANDIDATES: NollywoodCandidate[] = [
     views: 25_890_759, likes: 282_000, comments: 0,
   },
   {
-    id: "Vzg7hNXk7lo", title: "THE MERGER - UCHE MONTANA, TIMINI EGBUSON, Latest 2026 Nigerian Movie",
+    id: "Vzg7hNXk7lo", genreIds: [18, 10749], title: "THE MERGER - UCHE MONTANA, TIMINI EGBUSON, Latest 2026 Nigerian Movie",
     synopsis: "Theo and Natalie lead companies involved in a merger and are assigned to manage the deal together. What begins as a professional partnership develops into an unexpected romantic connection, forcing them to balance ambition, workplace responsibilities and feelings neither anticipated. Their relationship is tested by the public and personal consequences of mixing business with love.",
     synopsisSourceUrl: "https://www.zikoko.com/pop/the-10-best-nollywood-movies-to-watch-on-youtube-september-2026/",
     releaseDate: "2026-09-05", releaseYear: "2026",
@@ -105,7 +107,7 @@ const CURATED_2026_UPLOAD_CANDIDATES: NollywoodCandidate[] = [
     views: 13_938_094, likes: 101_000, comments: 0,
   },
   {
-    id: "4L1xY-tSOCw", title: "SECOND CHANCES - UCHE MONTANA, BIMBO ADEMOYE, BAMBAM OLAWUNMI, Latest 2026 Nigerian Movie",
+    id: "4L1xY-tSOCw", genreIds: [18], title: "SECOND CHANCES - UCHE MONTANA, BIMBO ADEMOYE, BAMBAM OLAWUNMI, Latest 2026 Nigerian Movie",
     synopsis: "The film follows three women whose separate struggles bring them together around the need for a second chance. As they confront painful histories, family pressures and personal crises, they must find the strength to forgive, begin again and rebuild their lives. The story centres on resilience, solidarity and the possibility of a new beginning after loss.",
     synopsisSourceUrl: "https://www.nollywood.com/movies/second-chances",
     releaseDate: "2026-08-15", releaseYear: "2026",
@@ -117,7 +119,7 @@ const CURATED_2026_UPLOAD_CANDIDATES: NollywoodCandidate[] = [
     views: 19_381_127, likes: 183_000, comments: 0,
   },
   {
-    id: "Ia47wPj0Z7o", title: "A PLACE WITH YOU - UCHE MONTANA, CHIDI DIKE, Latest 2026 Nigerian Movie",
+    id: "Ia47wPj0Z7o", genreIds: [18, 10749], title: "A PLACE WITH YOU - UCHE MONTANA, CHIDI DIKE, Latest 2026 Nigerian Movie",
     synopsis: "A 25-year-old market woman who has been ridiculed for being unable to read decides to return to school and change her future. Adjusting to classroom life is difficult as she faces bullying from younger students, but new friendships and support help her gain confidence. As she makes progress and forms a romantic connection, unexpected challenges threaten the new life she is building.",
     synopsisSourceUrl: "https://www.nollywood.com/movies/a-place-with-you",
     releaseDate: "2026-01-31", releaseYear: "2026",
@@ -129,7 +131,7 @@ const CURATED_2026_UPLOAD_CANDIDATES: NollywoodCandidate[] = [
     views: 12_893_951, likes: 141_000, comments: 0,
   },
   {
-    id: "nQ14h3EDlR0", title: "BEAUTY IS THE BEAST - UCHE MONTANA, KUNLE REMI, Latest 2026 Nigerian Movie",
+    id: "nQ14h3EDlR0", genreIds: [18, 10749, 10751], title: "BEAUTY IS THE BEAST - UCHE MONTANA, KUNLE REMI, Latest 2026 Nigerian Movie",
     synopsis: "Anthena's carefully ordered life is disrupted when her estranged siblings secretly enter her household as domestic staff. Their arrival brings unresolved family history and hidden tensions into her home, while her relationship with Azuka, an heir to a real-estate business, becomes increasingly complicated. The film combines romance, family secrets and the challenge of confronting the past.",
     synopsisSourceUrl: "https://www.bellanaija.com/2026/08/5-uche-montana-films-to-watch-on-youtube-this-weekend/",
     releaseDate: "2026-02-14", releaseYear: "2026",
@@ -141,7 +143,7 @@ const CURATED_2026_UPLOAD_CANDIDATES: NollywoodCandidate[] = [
     views: 7_591_345, likes: 73_000, comments: 0,
   },
   {
-    id: "tYp-UskX0cM", title: "THE LONG WAY HOME - UCHE MONTANA, MAURICE SAM, NADIA BUARI, Latest 2026 Nigerian Movie",
+    id: "tYp-UskX0cM", genreIds: [18, 10749], title: "THE LONG WAY HOME - UCHE MONTANA, MAURICE SAM, NADIA BUARI, Latest 2026 Nigerian Movie",
     synopsis: "A romance shaped by family secrets, unexpected pregnancy and betrayal puts long-standing relationships under severe strain. As buried truths come to light, the people at the centre of the story must face difficult choices about love, trust and the bonds that once held their families together.",
     synopsisSourceUrl: "https://www.nollywood.com/movies/the-long-way-home",
     releaseDate: "2026-07-04", releaseYear: "2026",
@@ -153,7 +155,7 @@ const CURATED_2026_UPLOAD_CANDIDATES: NollywoodCandidate[] = [
     views: 11_164_020, likes: 128_000, comments: 0,
   },
   {
-    id: "7jteLIoNDaQ", title: "MONICA 2 - UCHE MONTANA, BLESSING ONWUKWE, JOSEPH MOMODU, Latest 2026 Nigerian Movie",
+    id: "7jteLIoNDaQ", genreIds: [18, 10751], title: "MONICA 2 - UCHE MONTANA, BLESSING ONWUKWE, JOSEPH MOMODU, Latest 2026 Nigerian Movie",
     synopsis: "Picking up after the first film, Monica tries to rebuild her life, grow her tailoring business and pursue her own future after years of sacrificing her dreams for her family. But her father's declining health and renewed family demands threaten to pull her back into the role of everyone else's caretaker. She must decide whether she can protect the progress she has made while still navigating love, grief and family responsibility.",
     synopsisSourceUrl: "https://www.premiumtimesng.com/entertainment/nollywood/877356-movie-review-monica-2-breaks-internet-with-a-story-many-nigerians-know-too-well.html",
     releaseDate: "2026-05-02", releaseYear: "2026",
@@ -165,7 +167,7 @@ const CURATED_2026_UPLOAD_CANDIDATES: NollywoodCandidate[] = [
     views: 29_139_793, likes: 510_000, comments: 0,
   },
   {
-    id: "G8DHZC-JJgU", title: "WINGS TO FLY - UCHE MONTANA, BLOSSOM CHUKWUJEKWU, MICHAEL DAPPA, Latest 2026 Nigerian Movie",
+    id: "G8DHZC-JJgU", genreIds: [18, 10749], title: "WINGS TO FLY - UCHE MONTANA, BLOSSOM CHUKWUJEKWU, MICHAEL DAPPA, Latest 2026 Nigerian Movie",
     synopsis: "Chiamaka is an ambitious architect whose professional success creates tension in her relationship with a partner who resents the attention and opportunities she receives. A career milestone introduces a new professional connection, opening the possibility of a different future. As jealousy and insecurity collide with her ambitions, she must decide what kind of love and respect she will accept.",
     synopsisSourceUrl: "https://www.nollywood.com/movies/wings-to-fly",
     releaseDate: "2026-03-22", releaseYear: "2026",
@@ -177,7 +179,7 @@ const CURATED_2026_UPLOAD_CANDIDATES: NollywoodCandidate[] = [
     views: 7_764_441, likes: 92_000, comments: 0,
   },
   {
-    id: "CKkuFOL0LSk", title: "OKOSISI - UCHE MONTANA, YUL EDOCHIE, Latest 2026 Nigerian Full Movie",
+    id: "CKkuFOL0LSk", genreIds: [18, 10751], title: "OKOSISI - UCHE MONTANA, YUL EDOCHIE, Latest 2026 Nigerian Full Movie",
     synopsis: "A man's traditional title places growing pressure on his marriage and threatens the happiness of his family. As marital struggles intensify, his wife must weigh the demands of tradition and her husband's status against her own well-being and decide how much she can continue to endure.",
     synopsisSourceUrl: "https://www.nollywood.com/movies/okosisi-2026",
     releaseDate: "2026-12-12", releaseYear: "2026",
@@ -255,7 +257,7 @@ function makeMedia(video: NollywoodCandidate): MediaSummary {
     voteCount: 0,
     popularity: video.views,
     originalLanguage: "und",
-    genreIds: [],
+    genreIds: video.genreIds ?? [],
     adult: false,
     href: "/movie/yt-" + video.id,
     badgeLabel: "Nollywood",
@@ -402,6 +404,7 @@ function mergeCandidate(existing: NollywoodCandidate | undefined, incoming: Noll
     releaseYearSourceUrl: incoming.releaseYearSourceUrl ?? existing.releaseYearSourceUrl ?? incoming.releaseDateSourceUrl ?? null,
     synopsis: incoming.synopsis?.trim() ? incoming.synopsis : existing.synopsis,
     synopsisSourceUrl: incoming.synopsisSourceUrl ?? existing.synopsisSourceUrl,
+    genreIds: incoming.genreIds?.length ? incoming.genreIds : existing.genreIds,
   };
 }
 
