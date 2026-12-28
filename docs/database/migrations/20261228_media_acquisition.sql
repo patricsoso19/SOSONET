@@ -163,7 +163,10 @@ BEGIN
       WHERE source_id = NEW.source_id
       ORDER BY verified_at DESC LIMIT 1;
 
-    IF NOT FOUND OR license_row.id IS NULL OR storage_row.id IS NULL THEN
+    IF NOT FOUND OR license_row.id IS NULL OR storage_row.id IS NULL
+       OR license_row.source_id <> NEW.source_id
+       OR storage_row.source_id <> NEW.source_id
+       OR storage_row.license_id <> NEW.license_id THEN
       RAISE EXCEPTION 'Media asset is missing rights, storage, or verification records';
     END IF;
 
@@ -172,7 +175,7 @@ BEGIN
        OR verification_row.classification NOT IN ('FULL_MOVIE','FULL_EPISODE')
        OR verification_row.has_video IS DISTINCT FROM TRUE
        OR verification_row.duration_seconds IS NULL
-       OR verification_row.duration_seconds < 300 THEN
+       OR verification_row.duration_seconds <= 0 THEN
       RAISE EXCEPTION 'Only integrity-verified full-length video assets may be enabled';
     END IF;
 
