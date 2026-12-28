@@ -25,7 +25,7 @@ afterEach(() => {
 });
 
 describe("verified Nollywood YouTube discovery", () => {
-  it("keeps only full-length uploads from the 2026 discovery window on allow-listed film channels", async () => {
+  it("includes full-length uploads from every year on allow-listed film channels and ranks by current engagement", async () => {
     vi.stubEnv("YOUTUBE_API_KEY", "test-server-key");
 
     const searchItems = [
@@ -135,7 +135,7 @@ describe("verified Nollywood YouTube discovery", () => {
 
     const results = await getTrendingNollywoodVideos(20);
 
-    expect(results).toHaveLength(11);
+    expect(results).toHaveLength(12);
     const liveResult = results.find((item) => item.href === "/movie/yt-AAAAAAAAAAA");
     expect(liveResult).toMatchObject({
       title: "THE 2026 HIT",
@@ -151,8 +151,8 @@ describe("verified Nollywood YouTube discovery", () => {
       badgeLabel: "Nollywood",
     });
     expect(liveResult?.posterPath).toContain("AAAAAAAAAAA");
-    expect(results.every((item) => item.releaseDate === null && item.releaseYear == null && item.sourcePublishedAt?.startsWith("2026-"))).toBe(true);
-    expect(results.some((item) => item.href === "/movie/yt-BBBBBBBBBBB")).toBe(false);
+    expect(results.every((item) => item.releaseDate === null && item.releaseYear == null)).toBe(true);
+    expect(results.some((item) => item.href === "/movie/yt-BBBBBBBBBBB")).toBe(true);
     expect(fetchMock).toHaveBeenCalled();
   });
 
