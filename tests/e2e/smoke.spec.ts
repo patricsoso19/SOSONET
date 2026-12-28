@@ -94,8 +94,8 @@ test("Nollywood homepage cards keep a portrait frame and clean metadata at deskt
 test("OKOSISI uses synopsis-supported genres and a complete portrait poster", async ({ page }) => {
   await page.goto("/movie/yt-CKkuFOL0LSk");
   await expect(page.getByRole("heading", { name: "OKOSISI", level: 1 })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Drama" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Family" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Drama", exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Family", exact: true })).toBeVisible();
 
   const poster = page.locator("section").first().locator('img[alt="OKOSISI"]').last();
   await expect(poster).toHaveCSS("object-fit", "contain");
