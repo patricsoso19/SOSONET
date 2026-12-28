@@ -59,8 +59,14 @@ export async function enrichNollywoodYouTubeSummary(
     posterPath: match.posterPath ?? media.posterPath,
     backdropPath: match.backdropPath ?? media.backdropPath ?? match.posterPath,
     artworkType: match.posterPath ? "portrait_poster" : "landscape_thumbnail",
-    releaseDate: match.releaseDate,
-    releaseYear: match.releaseDate?.slice(0, 4) ?? media.releaseYear ?? null,
+    releaseDate: match.releaseDate ?? media.releaseDate,
+    releaseYear: match.releaseDate?.slice(0, 4) ?? media.releaseYear ?? media.releaseDate?.slice(0, 4) ?? null,
+    releaseDateSourceUrl: match.releaseDate
+      ? "https://www.themoviedb.org/movie/" + match.id
+      : media.releaseDateSourceUrl,
+    releaseYearSourceUrl: match.releaseDate
+      ? "https://www.themoviedb.org/movie/" + match.id
+      : media.releaseYearSourceUrl,
     overview,
     metadataEnrichmentStatus: overview ? "verified" : "needs_synopsis",
     synopsisSourceUrl: match.overview?.trim() ? undefined : media.synopsisSourceUrl,
@@ -88,7 +94,18 @@ export async function normalizeNollywoodYouTubeMovie(
         backdropPath: detail.backdropPath ?? video.media.backdropPath ?? detail.posterPath,
         artworkType: detail.posterPath ? "portrait_poster" : "landscape_thumbnail",
         sourcePublishedAt: video.media.sourcePublishedAt,
-        releaseYear: detail.releaseDate?.slice(0, 4) ?? video.media.releaseYear ?? null,
+        releaseDate: detail.releaseDate ?? video.media.releaseDate,
+        releaseYear: detail.releaseDate?.slice(0, 4) ?? video.media.releaseYear ?? video.media.releaseDate?.slice(0, 4) ?? null,
+        releaseDateSourceUrl: detail.releaseDate
+          ? "https://www.themoviedb.org/movie/" + detail.id
+          : video.media.releaseDateSourceUrl,
+        releaseYearSourceUrl: detail.releaseDate
+          ? "https://www.themoviedb.org/movie/" + detail.id
+          : video.media.releaseYearSourceUrl,
+        runtime: detail.runtime ?? video.media.runtime ?? Math.round(video.durationMinutes),
+        runtimeSourceUrl: detail.runtime
+          ? "https://www.themoviedb.org/movie/" + detail.id
+          : video.media.runtimeSourceUrl ?? video.watchUrl,
         originCountry: detail.originCountry?.length ? detail.originCountry : video.media.originCountry,
         productionCountries: detail.productionCountries,
         overview: detail.overview?.trim() || (video.media.synopsisSourceUrl ? video.media.overview?.trim() : "") || "",
@@ -105,8 +122,6 @@ export async function normalizeNollywoodYouTubeMovie(
     ? await provider.discover({
         type: "movie",
         originCountry: "NG",
-        releaseDateGte: "2026-01-01",
-        releaseDateLte: "2026-12-31",
         sortBy: "popularity.desc",
         page: 1,
         uiLanguage: language,
@@ -124,7 +139,12 @@ export async function normalizeNollywoodYouTubeMovie(
     synopsisSourceUrl: video.media.synopsisSourceUrl,
     posterPath: video.media.posterPath,
     backdropPath: video.media.backdropPath ?? video.media.posterPath,
-    releaseDate: null,
+    releaseDate: video.media.releaseDate ?? null,
+    releaseYear: video.media.releaseYear ?? video.media.releaseDate?.slice(0, 4) ?? null,
+    releaseDateSourceUrl: video.media.releaseDateSourceUrl,
+    releaseYearSourceUrl: video.media.releaseYearSourceUrl ?? video.media.releaseDateSourceUrl,
+    runtime: video.media.runtime ?? Math.round(video.durationMinutes),
+    runtimeSourceUrl: video.media.runtimeSourceUrl ?? video.watchUrl,
     artworkType: "landscape_thumbnail",
     rating: 0,
     voteCount: 0,
