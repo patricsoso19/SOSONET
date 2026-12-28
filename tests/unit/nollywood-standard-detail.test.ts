@@ -124,7 +124,7 @@ describe("Nollywood source normalization", () => {
     expect(result.backdropPath).toBe("/monica-backdrop.jpg");
     expect(result.artworkType).toBe("portrait_poster");
     expect(result.releaseDate).toBe("2026-03-07");
-    expect(result.releaseYear).toBeNull();
+    expect(result.releaseYear).toBe("2026");
     expect(result.sourcePublishedAt).toBe("2026-03-07T00:00:00Z");
     expect(result.overview).toBe("Verified TMDB movie synopsis.");
     expect(result.metadataEnrichmentStatus).toBe("verified");
@@ -142,7 +142,7 @@ describe("Nollywood source normalization", () => {
 
     expect(result.title).toBe("MONICA");
     expect(result.releaseDate).toBeNull();
-    expect(result.releaseYear).toBe("2026");
+    expect(result.releaseYear).toBeNull();
     expect(result.sourcePublishedAt).toBe("2026-03-07T00:00:00Z");
     expect(result.artworkType).toBe("landscape_thumbnail");
     expect(result.posterPath).toBe(youtubeDetail.media.posterPath);
