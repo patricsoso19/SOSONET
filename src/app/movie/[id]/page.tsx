@@ -376,6 +376,7 @@ export default async function MovieDetailPage({
               alt={movie.title}
               isLandscape={isLandscapePoster}
               fit={isNollywoodDetail ? "cover" : "contain"}
+              coverZoom={isNollywoodDetail}
               priority
               sizes="(max-width: 640px) 176px, (max-width: 1024px) 224px, 256px"
             />
