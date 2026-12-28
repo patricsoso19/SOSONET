@@ -25,6 +25,7 @@ import {
   formatRuntime,
   formatYear,
   getLanguageName,
+  getCountryName,
   isTmdbImageUrl,
 } from "@/lib/format";
 import { pickPrimaryOfficialTrailer } from "@/lib/homepage-catalog";
@@ -137,7 +138,7 @@ export default async function MovieDetailPage({
               quality={90}
               unoptimized={!isTmdbImageUrl(backdropUrl)}
               sizes="(max-width: 1600px) 100vw, 1600px"
-              className="object-cover object-[50%_20%] opacity-100"
+              className={`scale-110 object-cover object-[50%_20%] opacity-100 ${youtubeVideo ? "saturate-110" : ""}`}
             />
           ) : null}
           <div
@@ -304,13 +305,19 @@ export default async function MovieDetailPage({
   const backdropUrl = buildImageUrl(override?.backdropUrl ?? movie.backdropPath ?? (youtubeVideo ? movie.posterPath : null), "original");
   const posterUrl =
     buildImageUrl(override?.posterUrl ?? movie.posterPath, "w500") ?? "/images/poster-fallback.svg";
-  // Keep a shared 2:3 poster canvas for every movie. Landscape source art is expanded, never cropped.
+  // Nollywood detail artwork uses a wide rectangular frame and fills it without letterboxing.
+  const isNollywoodDetail = Boolean(youtubeVideo);
   const isLandscapePoster = !override?.posterUrl && movie.artworkType === "landscape_thumbnail";
   const overview = movie.overview?.trim() || override?.overview?.trim() || "";
   const trailer = pickPrimaryOfficialTrailer(movie.videos, override?.trailerUrl);
   const hasTrailer = Boolean(trailer.youtubeKey || trailer.directVideoUrl);
-  const countries =
-    override?.productionCountry ? [override.productionCountry] : movie.productionCountries;
+  const countries = override?.productionCountry
+    ? [override.productionCountry]
+    : movie.productionCountries.length > 0
+      ? movie.productionCountries
+      : youtubeVideo && movie.originCountry?.includes("NG")
+        ? ["Nigeria"]
+        : [];
 
   const jsonLd = {
     "@context": "https://schema.org",
@@ -351,7 +358,7 @@ export default async function MovieDetailPage({
             quality={90}
             unoptimized={!isTmdbImageUrl(backdropUrl)}
             sizes="(max-width: 1600px) 100vw, 1600px"
-            className="object-cover object-[50%_20%] opacity-100"
+            className={`object-cover object-[50%_20%] opacity-100 ${youtubeVideo ? "scale-110" : ""}`}
           />
         ) : null}
         <div
@@ -364,11 +371,12 @@ export default async function MovieDetailPage({
         />
 
         <div className="relative flex flex-col gap-6 p-5 sm:flex-row sm:gap-8 sm:p-8 lg:p-10">
-          <div className="relative mx-auto aspect-[2/3] w-44 shrink-0 overflow-hidden rounded-xl border border-white/20 shadow-2xl sm:mx-0 sm:w-56 lg:w-64">
+          <div className={`relative mx-auto ${isNollywoodDetail ? "aspect-video w-full max-w-[420px] shrink-0" : "aspect-[2/3] w-44 shrink-0 sm:w-56 lg:w-64"} overflow-hidden rounded-xl border border-white/20 shadow-2xl sm:mx-0`}>
             <PosterArtwork
               src={posterUrl}
               alt={movie.title}
               isLandscape={isLandscapePoster}
+              fit={isNollywoodDetail ? "cover" : "contain"}
               priority
               sizes="(max-width: 640px) 176px, (max-width: 1024px) 224px, 256px"
             />
@@ -401,6 +409,12 @@ export default async function MovieDetailPage({
                   {formatYear(movie.releaseDate) || movie.releaseYear || ""}
                 </span>
               ) : null}
+              {youtubeVideo && countries.length > 0 ? (
+                <span className="inline-flex items-center gap-1.5">
+                  <MapPin className="h-4 w-4 text-slate-200" />
+                  {countries.slice(0, 2).join(", ")}
+                </span>
+              ) : null}
               {movie.runtime && movie.runtime > 0 ? (
                 <span className="inline-flex items-center gap-1.5">
                   <Clock className="h-4 w-4 text-slate-200" />
@@ -413,7 +427,7 @@ export default async function MovieDetailPage({
                   {getLanguageName(movie.originalLanguage)}
                 </span>
               ) : null}
-              {countries.length > 0 ? (
+              {!youtubeVideo && countries.length > 0 ? (
                 <span className="inline-flex items-center gap-1.5">
                   <MapPin className="h-4 w-4 text-slate-200" />
                   {countries.slice(0, 2).join(", ")}
