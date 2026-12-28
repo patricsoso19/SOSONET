@@ -48,3 +48,15 @@ export async function createSupabaseSignedDownload(input: { objectKey: string; f
   if (!signed) throw new Error("SUPABASE_SIGNED_DOWNLOAD_URL_MISSING");
   return new URL(signed, config.url + "/").toString();
 }
+/** Return only a catalog-linked asset that the database has already marked as verified and downloadable. */
+export async function findDownloadableMediaAssetId(catalogKey: string): Promise<string | null> {
+  if (!getSupabaseMediaStorageConfig() || !catalogKey || catalogKey.length > 180) return null;
+  const query = new URLSearchParams({ select: "id", catalog_key: "eq." + catalogKey, download_enabled: "eq.true", playback_status: "eq.verified", limit: "1" });
+  try {
+    const response = await supabaseMediaRequest("/rest/v1/media_assets?" + query.toString());
+    if (!response.ok) return null;
+    const rows = await response.json() as Array<{ id?: string }>;
+    const id = rows[0]?.id;
+    return id && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id) ? id : null;
+  } catch { return null; }
+}
