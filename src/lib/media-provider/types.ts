@@ -27,6 +27,8 @@ export interface MediaSummary {
   artworkType?: "portrait_poster" | "landscape_thumbnail";
   /** Original upload publication date; never treat it as a film's release date. */
   sourcePublishedAt?: string | null;
+  /** Marks whether this title has a source-verified, movie-specific synopsis. */
+  metadataEnrichmentStatus?: "verified" | "needs_synopsis";
   releaseDate: string | null;
   rating: number;
   voteCount: number;
