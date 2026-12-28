@@ -257,19 +257,37 @@ function rankScore(video: NollywoodCandidate, nowMs: number): number {
 }
 
 async function youtubeRequest<T>(url: URL): Promise<T> {
-  const response = await fetch(url.toString(), {
-    next: { revalidate: CACHE_SECONDS },
-    signal: AbortSignal.timeout(12_000),
-  });
-  if (!response.ok) {
-    const detail = await response.text().catch(() => "");
-    console.error("[Nollywood YouTube] API request failed", {
-      status: response.status,
-      detail: detail.slice(0, 500),
-    });
-    throw new Error("YouTube API returned HTTP " + response.status);
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    let response: Response;
+    try {
+      response = await fetch(url.toString(), {
+        next: { revalidate: CACHE_SECONDS },
+        signal: AbortSignal.timeout(12_000),
+      });
+    } catch (error) {
+      if (attempt === 2) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 500 * 2 ** attempt));
+      continue;
+    }
+
+    if (!response.ok) {
+      const detail = await response.text().catch(() => "");
+      const retryable = response.status === 408 || response.status === 429 || response.status >= 500;
+      if (retryable && attempt < 2) {
+        await new Promise((resolve) => setTimeout(resolve, 500 * 2 ** attempt));
+        continue;
+      }
+      console.error("[Nollywood YouTube] API request failed", {
+        status: response.status,
+        detail: detail.slice(0, 500),
+        attempts: attempt + 1,
+      });
+      throw new Error("YouTube API returned HTTP " + response.status);
+    }
+
+    return (await response.json()) as T;
   }
-  return (await response.json()) as T;
+  throw new Error("YouTube API request exhausted its retry attempts.");
 }
 
 function getApiKey(): string | null {
@@ -300,8 +318,15 @@ async function discoverCandidates(apiKey: string): Promise<NollywoodDiscoveryRes
       let pagesFetched = 0;
       let failedPages = 0;
       let exhausted = false;
+      const seenPageTokens = new Set<string>();
 
       do {
+        if (pageToken && seenPageTokens.has(pageToken)) {
+          failedPages += 1;
+          console.error("[Nollywood YouTube] Repeated continuation token; stopping pagination.", { channelId: channel.id });
+          break;
+        }
+        if (pageToken) seenPageTokens.add(pageToken);
         const url = new URL("https://www.googleapis.com/youtube/v3/search");
         url.searchParams.set("part", "snippet");
         url.searchParams.set("type", "video");
