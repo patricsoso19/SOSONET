@@ -45,7 +45,7 @@ function unresolvedDetail(record: MediaSummary): MovieDetail {
 function getFieldSources(detail: MovieDetail, tmdbMatched: boolean): Record<string, string | null> {
   return {
     title: tmdbMatched ? "TMDB exact-title Nigerian identity match" : "Trusted-channel upload title; identity unverified",
-    releaseYear: detail.releaseDate ? "TMDB release date" : null,
+    releaseYear: detail.releaseDate ? "TMDB release date" : detail.releaseYear ? "Independently verified year retained in the catalog" : null,
     poster: detail.artworkType === "portrait_poster" ? "TMDB poster" : null,
     backdrop: tmdbMatched && detail.backdropPath?.startsWith("/") ? "TMDB backdrop" : null,
     synopsis: detail.synopsisSourceUrl ?? (tmdbMatched && detail.overview ? "TMDB movie overview" : null),
@@ -73,6 +73,7 @@ export async function GET() {
       .map((item) => [item.videoId, item] as const),
   );
 
+  const previouslyPersistedDetailCount = persisted.size;
   const failedDetailLookups: Array<{ videoId: string; id: number; title: string; reason: string }> = [];
   let tmdbMatchedRecords = 0;
   let successfulDetailLookups = 0;
@@ -178,7 +179,8 @@ export async function GET() {
       totalDiscoveredRecords: discovered.length,
       totalUniqueRecords: new Set(discovered.map((record) => record.id)).size,
       persistedCatalogRecordCount: discovery.persistedRecordCount,
-      persistedEnrichedRecordCount: persisted.size,
+      auditedDetailRecordCount: persisted.size,
+      persistedEnrichedRecordCount: writesSucceeded ? persisted.size : previouslyPersistedDetailCount,
       successfulDetailLookups,
       successfullyEnrichedRecords: tmdbMatchedRecords,
       failedDetailLookupCount: failedDetailLookups.length,
