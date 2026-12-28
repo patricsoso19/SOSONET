@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Play } from "lucide-react";
 import { useI18n } from "@/features/i18n/I18nContext";
 import type { MediaSummary } from "@/lib/media-provider/types";
-import { buildImageUrl, formatCompactNumber, formatYear, getCountryName } from "@/lib/format";
+import { buildImageUrl, formatCompactNumber, formatYear } from "@/lib/format";
 import { RatingBadge } from "./RatingBadge";
 import { LibraryActionButtons } from "./LibraryActionButtons";
 import { PosterArtwork } from "./PosterArtwork";
@@ -54,7 +54,7 @@ export function MediaCard({
           <h3 className="line-clamp-1 text-[13px] font-semibold leading-snug text-text transition-colors group-hover:text-accent sm:text-sm">
             {media.title}
           </h3>
-          <p className="flex items-center gap-1.5 text-xs text-text-muted"><span>{formatYear(media.releaseDate) || media.releaseYear || ""}</span>{isNollywoodMovie ? <><span aria-hidden="true">•</span><span>{getCountryName(media.originCountry?.[0] || "NG") || "Nigeria"}</span></> : null}</p>
+          <p className="flex items-center gap-1.5 text-xs text-text-muted"><span>{formatYear(media.releaseDate) || media.releaseYear || ""}</span></p>
         </Link>
       </article>
     );
@@ -117,9 +117,6 @@ export function MediaCard({
         </h3>
         <p className="flex items-center gap-1.5 text-xs text-text-muted">
           <span>{formatYear(media.releaseDate) || media.releaseYear || ""}</span>
-          {isNollywoodMovie && media.originCountry?.[0] ? (
-            <><span aria-hidden="true">•</span><span>{getCountryName(media.originCountry[0])}</span></>
-          ) : null}
           {isYouTubeVideo && !isNollywoodMovie ? (
             <>
               <span aria-hidden="true">•</span>
