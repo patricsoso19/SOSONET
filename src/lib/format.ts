@@ -16,15 +16,15 @@ export function buildImageUrl(
 }
 
 export function formatYear(dateString: string | null | undefined): string {
-  if (!dateString) return "TBA";
+  if (!dateString) return "";
   const year = dateString.slice(0, 4);
-  return /^\d{4}$/.test(year) ? year : "TBA";
+  return /^\d{4}$/.test(year) ? year : "";
 }
 
 export function formatDate(dateString: string | null | undefined, locale = "en-US"): string {
   if (!dateString) return "TBA";
   const parsed = new Date(`${dateString}T00:00:00Z`);
-  if (Number.isNaN(parsed.getTime())) return "TBA";
+  if (Number.isNaN(parsed.getTime())) return "";
   return new Intl.DateTimeFormat(locale, {
     month: "short",
     day: "numeric",
@@ -34,7 +34,7 @@ export function formatDate(dateString: string | null | undefined, locale = "en-U
 }
 
 export function formatRuntime(minutes: number | null | undefined): string {
-  if (!minutes || minutes <= 0) return "—";
+  if (!minutes || minutes <= 0) return "";
   const hours = Math.floor(minutes / 60);
   const mins = minutes % 60;
   if (hours === 0) return `${mins}m`;
