@@ -61,3 +61,20 @@ export async function findDownloadableMediaAssetId(catalogKey: string): Promise<
     return id && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id) ? id : null;
   } catch { return null; }
 }
+
+export async function createSupabaseSignedStream(input: { objectKey: string; expiresInSeconds?: number }): Promise<string> {
+  const config = getSupabaseMediaStorageConfig();
+  if (!config) throw new Error("SUPABASE_MEDIA_STORAGE_NOT_CONFIGURED");
+  const safeSegments = input.objectKey.split("/").filter(Boolean);
+  if (!safeSegments.length || safeSegments.some((segment) => segment === "." || segment === ".." || /[\\\\\u0000-\u001f]/.test(segment))) throw new Error("INVALID_MEDIA_OBJECT_KEY");
+  const objectPath = safeSegments.map(encodeURIComponent).join("/");
+  const response = await supabaseMediaRequest("/storage/v1/object/sign/" + encodeURIComponent(config.bucket) + "/" + objectPath, {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ expiresIn: input.expiresInSeconds ?? 300 }),
+  });
+  if (!response.ok) throw new Error("SUPABASE_SIGNED_STREAM_HTTP_" + response.status);
+  const payload = await response.json() as { signedURL?: string; signedUrl?: string };
+  const signed = payload.signedURL ?? payload.signedUrl;
+  if (!signed) throw new Error("SUPABASE_SIGNED_STREAM_URL_MISSING");
+  return new URL(signed.startsWith("/object/") ? "/storage/v1" + signed : signed, config.url + "/").toString();
+}
