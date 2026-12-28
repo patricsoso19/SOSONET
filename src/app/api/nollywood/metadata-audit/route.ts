@@ -163,6 +163,18 @@ export async function GET() {
       scope: "Accumulated unique movies from configured trusted-channel discovery and curated records. Provider pagination and durable persistence are reported separately; this is not a census of every Nollywood release.",
       sourceAudit: discovery,
       completeSourceScan,
+      skippedRecords: [
+        ...discovery.rejectedRecords.map((record) => ({
+          sourceId: record.id,
+          title: record.title,
+          reason: record.reason,
+        })),
+        ...discovery.missingVideoDetails.map((sourceId) => ({
+          sourceId,
+          title: null,
+          reason: "YouTube videos.list did not return this search result; metadata could not be verified.",
+        })),
+      ],
       totalDiscoveredRecords: discovered.length,
       totalUniqueRecords: new Set(discovered.map((record) => record.id)).size,
       persistedCatalogRecordCount: discovery.persistedRecordCount,
