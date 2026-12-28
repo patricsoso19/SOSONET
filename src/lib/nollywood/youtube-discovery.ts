@@ -463,7 +463,10 @@ export async function getNollywoodDiscoveryAudit() {
       configured: false,
       reason: "YOUTUBE_API_KEY is unavailable; only the curated fallback snapshot can be served.",
       curatedFallbackRecords: CURATED_2026_UPLOAD_CANDIDATES.length,
+      rawSearchResultCount: 0,
+      uniqueSearchCandidateCount: 0,
       discoveredUniqueRecords: 0,
+      missingVideoDetails: [],
       failedVideoBatches: 0,
       sources: TRUSTED_NOLLYWOOD_CHANNELS.map((channel) => ({
         channelId: channel.id,
