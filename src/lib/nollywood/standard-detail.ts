@@ -158,8 +158,7 @@ export async function normalizeNollywoodYouTubeMovie(
     match?.overview?.trim() ||
     (video.media.synopsisSourceUrl ? video.media.overview?.trim() ?? "" : "");
 
-  // Without a verified TMDB record, retain the landscape source thumbnail as
-  // artwork only; show no synopsis or release year inferred from upload metadata.
+  // If no exact TMDB summary exists, retain source artwork and only independently verified catalog fields.
   return {
     ...video.media,
     mediaType: "movie",
@@ -179,6 +178,7 @@ export async function normalizeNollywoodYouTubeMovie(
     voteCount: match?.voteCount ?? 0,
     popularity: match?.popularity ?? 0,
     originalLanguage: match?.originalLanguage ?? "und",
+    originCountry: match?.originCountry?.length ? match.originCountry : video.media.originCountry,
     genreIds: resolvedGenreIds,
 
     adult: false,
