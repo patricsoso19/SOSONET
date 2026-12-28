@@ -46,9 +46,24 @@ export function mergeVerifiedMovieDetail(existing: MovieDetail | undefined, inco
     id: incomingHasVerifiedTmdbIdentity ? incoming.id : existing.id,
     title: incomingHasVerifiedTmdbIdentity ? incoming.title : existing.title,
     originalTitle: incomingHasVerifiedTmdbIdentity ? incoming.originalTitle : existing.originalTitle,
-    releaseDate: incoming.releaseDate ?? existing.releaseDate,
-    releaseYear: incoming.releaseYear ?? existing.releaseYear ?? null,
-    runtime: incoming.runtime && incoming.runtime > 0 ? incoming.runtime : existing.runtime,
+    releaseDate: incomingHasVerifiedTmdbIdentity
+      ? incoming.releaseDate ?? existing.releaseDate
+      : existing.releaseDate ?? incoming.releaseDate,
+    releaseYear: incomingHasVerifiedTmdbIdentity
+      ? incoming.releaseYear ?? existing.releaseYear ?? null
+      : existing.releaseYear ?? incoming.releaseYear ?? null,
+    releaseDateSourceUrl: incomingHasVerifiedTmdbIdentity
+      ? incoming.releaseDateSourceUrl ?? existing.releaseDateSourceUrl
+      : existing.releaseDateSourceUrl ?? incoming.releaseDateSourceUrl,
+    releaseYearSourceUrl: incomingHasVerifiedTmdbIdentity
+      ? incoming.releaseYearSourceUrl ?? existing.releaseYearSourceUrl
+      : existing.releaseYearSourceUrl ?? incoming.releaseYearSourceUrl,
+    runtime: incomingHasVerifiedTmdbIdentity && incoming.runtime && incoming.runtime > 0
+      ? incoming.runtime
+      : existing.runtime ?? incoming.runtime,
+    runtimeSourceUrl: incomingHasVerifiedTmdbIdentity
+      ? incoming.runtimeSourceUrl ?? existing.runtimeSourceUrl
+      : existing.runtimeSourceUrl ?? incoming.runtimeSourceUrl,
     overview: incoming.overview?.trim() ? incoming.overview : existing.overview,
     posterPath: incoming.artworkType === "portrait_poster" && incoming.posterPath
       ? incoming.posterPath
