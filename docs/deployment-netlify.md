@@ -24,11 +24,18 @@
 - Sign in with Apple: `APPLE_CLIENT_ID`, `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY`
 - Phone OTP (choose one): `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM_NUMBER` OR `AFRICASTALKING_API_KEY`, `AFRICASTALKING_USERNAME`
 
+### Durable Nollywood Catalog & Reels Storage
+- `SUPABASE_URL` — Supabase project URL.
+- `SUPABASE_SERVICE_ROLE_KEY` — server-only service-role key used through Supabase PostgREST.
+- Apply `docs/database/schema.sql` before enabling durable storage. Nollywood discovery records and field-level enriched movie details are checkpointed in `reel_storage_documents` under `nollywood-catalog-v1` and `nollywood-enriched-details-v1`.
+- Without both Supabase variables, the audit reports non-durable storage and cannot promise catalog persistence or resumable enrichment across Netlify invocations.
+- `DATABASE_URL` is not used by the current Supabase REST storage adapter.
+
 ### Admin Panel & Reels Discovery Engine (Optional / Required for automated Reels)
 - `ADMIN_PASSWORD` (6+ chars) — protects `/admin/reels` and all `/api/admin/**` routes
 - `ADMIN_SESSION_SECRET` (16+ chars) — HMAC signing secret for admin session cookie
 - `CRON_SECRET` (16+ chars) — Bearer token required for scheduled `POST /api/admin/reels/discover`
-- `YOUTUBE_API_KEY` — YouTube Data API v3 (embed-only `youtube-nocookie.com` short scenes)
+- `YOUTUBE_API_KEY` — YouTube Data API v3 for configured trusted-channel Nollywood discovery and supported Reels sources
 - `LICENSED_VIDEO_FEED_URL` / `LICENSED_VIDEO_FEED_TOKEN` — optional partner-licensed HTTPS JSON feed
 - `TIKTOK_CLIENT_KEY` / `TIKTOK_CLIENT_SECRET` — approved TikTok Developer API (embeds work manually)
 - `INSTAGRAM_GRAPH_ACCESS_TOKEN` / `INSTAGRAM_IG_USER_ID` — authorized Instagram business/creator accounts
