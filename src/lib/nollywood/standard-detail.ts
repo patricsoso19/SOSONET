@@ -67,6 +67,10 @@ export async function enrichNollywoodYouTubeSummary(
     releaseYearSourceUrl: match.releaseDate
       ? "https://www.themoviedb.org/movie/" + match.id
       : media.releaseYearSourceUrl,
+    runtime: match.runtime ?? media.runtime ?? null,
+    runtimeSourceUrl: match.runtime
+      ? "https://www.themoviedb.org/movie/" + match.id
+      : media.runtimeSourceUrl,
     overview,
     metadataEnrichmentStatus: overview ? "verified" : "needs_synopsis",
     synopsisSourceUrl: match.overview?.trim() ? undefined : media.synopsisSourceUrl,
