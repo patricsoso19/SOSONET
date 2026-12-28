@@ -225,15 +225,26 @@ function makeMedia(video: NollywoodCandidate): MediaSummary {
   };
 }
 
+function getUploadEligibilityFailureReason(video: NollywoodCandidate): string | null {
+  if (!video.publishedAt || !Number.isFinite(Date.parse(video.publishedAt))) {
+    return "Missing or invalid YouTube upload timestamp; no movie release year is inferred.";
+  }
+  if (!TRUSTED_NOLLYWOOD_CHANNELS.some((channel) => channel.id === video.channelId)) {
+    return "Uploader is not in the configured trusted-channel allowlist.";
+  }
+  if (EXCLUDED_TITLE.test(video.title)) {
+    return "Title identifies a trailer, teaser, clip, review, reaction, episode or other excluded format.";
+  }
+  if (video.durationMinutes < 60) {
+    return "YouTube video is shorter than 60 minutes and is not accepted as a full-length movie.";
+  }
+  if (video.views <= 0) return "Public view count is unavailable or zero.";
+  if (!video.thumbnail) return "No usable source artwork URL was returned.";
+  return null;
+}
+
 function isEligibleFullLengthNollywoodUpload(video: NollywoodCandidate): boolean {
-  return (
-    Boolean(video.publishedAt && Number.isFinite(Date.parse(video.publishedAt))) &&
-    TRUSTED_NOLLYWOOD_CHANNELS.some((channel) => channel.id === video.channelId) &&
-    !EXCLUDED_TITLE.test(video.title) &&
-    video.durationMinutes >= 60 &&
-    video.views > 0 &&
-    Boolean(video.thumbnail)
-  );
+  return getUploadEligibilityFailureReason(video) === null;
 }
 
 function rankScore(video: NollywoodCandidate, nowMs: number): number {
@@ -306,6 +317,7 @@ interface NollywoodDiscoveryResult {
   rawSearchResultCount: number;
   uniqueSearchCandidateCount: number;
   missingVideoDetails: string[];
+  rejectedRecords: Array<{ id: string; title: string; reason: string }>;
 }
 
 interface NollywoodCatalogDocument {
@@ -492,7 +504,7 @@ async function discoverCandidates(apiKey: string): Promise<NollywoodDiscoveryRes
   if (candidates.length === 0) {
     return {
       candidates: [], sources, failedVideoBatches: 0,
-      rawSearchResultCount: searchItems.length, uniqueSearchCandidateCount: 0, missingVideoDetails: [],
+      rawSearchResultCount: searchItems.length, uniqueSearchCandidateCount: 0, missingVideoDetails: [], rejectedRecords: [],
     };
   }
 
@@ -520,6 +532,7 @@ async function discoverCandidates(apiKey: string): Promise<NollywoodDiscoveryRes
   const returnedVideoIds = new Set(videos.map((item) => item.id).filter((id): id is string => Boolean(id)));
   const missingVideoDetails = candidates.filter((candidate) => !returnedVideoIds.has(candidate.id)).map((candidate) => candidate.id);
   const byId = new Map(candidates.map((item) => [item.id, item]));
+  const rejectedRecords: Array<{ id: string; title: string; reason: string }> = [];
   const validated = videos.flatMap((item) => {
     const id = item.id ?? "";
     const base = byId.get(id);
@@ -542,7 +555,12 @@ async function discoverCandidates(apiKey: string): Promise<NollywoodDiscoveryRes
       likes: Number(item.statistics?.likeCount ?? 0),
       comments: Number(item.statistics?.commentCount ?? 0),
     };
-    return isEligibleFullLengthNollywoodUpload(candidate) ? [candidate] : [];
+    const reason = getUploadEligibilityFailureReason(candidate);
+    if (reason) {
+      rejectedRecords.push({ id, title: candidate.title, reason });
+      return [];
+    }
+    return [candidate];
   });
 
   return {
@@ -552,6 +570,7 @@ async function discoverCandidates(apiKey: string): Promise<NollywoodDiscoveryRes
     rawSearchResultCount: searchItems.length,
     uniqueSearchCandidateCount: candidates.length,
     missingVideoDetails,
+    rejectedRecords,
   };
 }
 
@@ -575,6 +594,7 @@ export async function getNollywoodDiscoveryAudit() {
       catalogRecordCount: catalog.size,
       persistedRecordCount: stored.length,
       missingVideoDetails: [],
+      rejectedRecords: [],
       failedVideoBatches: 0,
       persistence: {
         persisted: stored.length > 0,
@@ -602,6 +622,7 @@ export async function getNollywoodDiscoveryAudit() {
     catalogRecordCount: result.catalogRecords.length,
     persistedRecordCount: result.persistence.persisted ? result.catalogRecords.length : 0,
     missingVideoDetails: result.missingVideoDetails,
+    rejectedRecords: result.rejectedRecords,
     failedVideoBatches: result.failedVideoBatches,
     persistence: result.persistence,
     sources: result.sources,
