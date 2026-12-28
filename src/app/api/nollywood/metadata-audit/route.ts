@@ -139,7 +139,7 @@ export async function GET(request: NextRequest) {
         successfulDetailLookups += 1;
         if (result.matched) tmdbMatchedRecords += 1;
       }
-      if ("failed" in result) {
+      if ("failed" in result && typeof result.failed === "string") {
         failedDetailLookups.push({
           videoId: videoId ?? "unknown",
           id: detail.id,
