@@ -41,10 +41,15 @@ export async function enrichNollywoodYouTubeSummary(
 ): Promise<MediaSummary> {
   const match = await findVerifiedNollywoodTmdbMatch(media, provider, language);
   if (!match) {
-    return { ...media, overview: "", metadataEnrichmentStatus: "needs_synopsis" };
+    const overview = media.synopsisSourceUrl ? media.overview?.trim() ?? "" : "";
+    return {
+      ...media,
+      overview,
+      metadataEnrichmentStatus: overview ? "verified" : "needs_synopsis",
+    };
   }
 
-  const overview = match.overview?.trim() ?? "";
+  const overview = match.overview?.trim() || (media.synopsisSourceUrl ? media.overview?.trim() : "") || "";
   return {
     ...media,
     posterPath: match.posterPath ?? media.posterPath,
@@ -53,6 +58,7 @@ export async function enrichNollywoodYouTubeSummary(
     releaseDate: match.releaseDate,
     overview,
     metadataEnrichmentStatus: overview ? "verified" : "needs_synopsis",
+    synopsisSourceUrl: match.overview?.trim() ? undefined : media.synopsisSourceUrl,
     originCountry: match.originCountry?.length ? match.originCountry : ["NG"],
   };
 }
@@ -79,7 +85,10 @@ export async function normalizeNollywoodYouTubeMovie(
         sourcePublishedAt: video.media.sourcePublishedAt,
         originCountry: detail.originCountry?.length ? detail.originCountry : ["NG"],
         productionCountries: detail.productionCountries.length ? detail.productionCountries : ["Nigeria"],
-        metadataEnrichmentStatus: detail.overview?.trim() ? "verified" : "needs_synopsis",
+        overview: detail.overview?.trim() || (video.media.synopsisSourceUrl ? video.media.overview?.trim() : "") || "",
+        metadataEnrichmentStatus:
+          detail.overview?.trim() || video.media.synopsisSourceUrl ? "verified" : "needs_synopsis",
+        synopsisSourceUrl: detail.overview?.trim() ? undefined : video.media.synopsisSourceUrl,
       };
     } catch (error) {
       console.error("[Movie details] TMDB detail lookup for discovered Nollywood title failed.", error);
@@ -103,8 +112,10 @@ export async function normalizeNollywoodYouTubeMovie(
   return {
     ...video.media,
     mediaType: "movie",
-    overview: "",
-    metadataEnrichmentStatus: "needs_synopsis",
+    overview: video.media.synopsisSourceUrl ? video.media.overview?.trim() ?? "" : "",
+    metadataEnrichmentStatus:
+      video.media.synopsisSourceUrl && video.media.overview?.trim() ? "verified" : "needs_synopsis",
+    synopsisSourceUrl: video.media.synopsisSourceUrl,
     posterPath: video.media.posterPath,
     backdropPath: video.media.backdropPath ?? video.media.posterPath,
     releaseDate: null,
