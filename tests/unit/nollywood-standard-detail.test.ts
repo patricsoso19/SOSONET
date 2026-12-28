@@ -95,6 +95,7 @@ describe("Nollywood source normalization", () => {
     expect(result.sourcePublishedAt).toBe("2026-03-07T00:00:00Z");
     expect(result.posterPath).toBe("/monica-poster.jpg");
     expect(result.overview).toBe("Verified TMDB movie synopsis.");
+    expect(result.metadataEnrichmentStatus).toBe("verified");
     expect(result.videos[0]?.key).toBe("BBBBBBBBBBB");
   });
 
@@ -125,6 +126,7 @@ describe("Nollywood source normalization", () => {
     expect(result.releaseDate).toBe("2026-03-07");
     expect(result.sourcePublishedAt).toBe("2026-03-07T00:00:00Z");
     expect(result.overview).toBe("Verified TMDB movie synopsis.");
+    expect(result.metadataEnrichmentStatus).toBe("verified");
   });
 
   it("preserves trusted artwork but does not promote upload captions, full movie URLs or channel labels when TMDB has no match", async () => {
@@ -144,6 +146,7 @@ describe("Nollywood source normalization", () => {
     expect(result.posterPath).toBe(youtubeDetail.media.posterPath);
     expect(result.backdropPath).toBe(youtubeDetail.media.backdropPath);
     expect(result.overview).toBe("");
+    expect(result.metadataEnrichmentStatus).toBe("needs_synopsis");
     expect(result.videos).toEqual([]);
     expect(result.cast).toEqual([]);
     expect(result.crew).toEqual([]);
@@ -152,6 +155,32 @@ describe("Nollywood source normalization", () => {
     expect(result).not.toHaveProperty("channelTitle");
     expect(result).not.toHaveProperty("watchUrl");
     expect(provider.getMovieDetail).not.toHaveBeenCalled();
+  });
+
+
+  it("retains an independently verified catalog synopsis when TMDB has no exact match", async () => {
+    const provider = {
+      isConfigured: () => true,
+      searchByType: vi.fn().mockResolvedValue({ results: [] }),
+      getMovieDetail: vi.fn(),
+      discover: vi.fn().mockResolvedValue({ page: 1, totalPages: 1, totalResults: 0, results: [] }),
+    } as unknown as MediaProvider;
+    const verifiedMedia = {
+      ...youtubeDetail.media,
+      overview: "A firstborn daughter fights to reclaim her future after years of family sacrifice.",
+      synopsisSourceUrl: "https://trusted.example.com/monica",
+      metadataEnrichmentStatus: "verified" as const,
+    };
+
+    const result = await normalizeNollywoodYouTubeMovie(
+      { ...youtubeDetail, media: verifiedMedia },
+      provider,
+      "en-US",
+    );
+
+    expect(result.overview).toBe(verifiedMedia.overview);
+    expect(result.metadataEnrichmentStatus).toBe("verified");
+    expect(result.synopsisSourceUrl).toBe(verifiedMedia.synopsisSourceUrl);
   });
 
   it("rejects TMDB candidates outside 2026 or outside Nigeria", async () => {
