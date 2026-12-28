@@ -49,4 +49,22 @@ test("Nollywood homepage cards keep a portrait frame and clean metadata at deskt
       fullPage: true,
     });
   }
+
+  const movieTitle = (await article.locator("h3").first().innerText()).trim();
+  await article.locator("a").first().click();
+  await expect(page.getByRole("heading", { name: movieTitle, level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Movie Information/i })).toBeVisible();
+
+  for (const viewport of [
+    { name: "desktop", width: 1440, height: 1000 },
+    { name: "tablet", width: 768, height: 1024 },
+    { name: "mobile", width: 390, height: 844 },
+  ]) {
+    await page.setViewportSize({ width: viewport.width, height: viewport.height });
+    await expect(page.getByRole("heading", { name: movieTitle, level: 1 })).toBeVisible();
+    await page.screenshot({
+      path: `test-results/nollywood-detail-${viewport.name}.png`,
+      fullPage: true,
+    });
+  }
 });
