@@ -25,13 +25,14 @@ describe("format utilities", () => {
     expect(formatRuntime(136)).toBe("2h 16m");
     expect(formatRuntime(60)).toBe("1h");
     expect(formatRuntime(45)).toBe("45m");
-    expect(formatRuntime(null)).toBe("—");
+    expect(formatRuntime(null)).toBe("");
   });
 
   it("formats dates, years, ratings, currency, and language labels", () => {
     expect(formatYear("1999-03-31")).toBe("1999");
-    expect(formatYear(null)).toBe("TBA");
+    expect(formatYear(null)).toBe("");
     expect(formatDate("2024-05-01")).toBe("May 1, 2024");
+    expect(formatDate(null)).toBe("");
     expect(formatRating(8.24)).toBe("8.2");
     expect(formatRating(0)).toBe("NR");
     expect(formatCurrency(63000000)).toBe("$63,000,000");
