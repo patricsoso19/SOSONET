@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createHash } from "node:crypto";
 import { createSupabaseSignedDownload, getSupabaseMediaStorageConfig, supabaseMediaRequest } from "@/lib/media-acquisition/supabase-storage";
 
 export const dynamic = "force-dynamic";
@@ -41,10 +40,11 @@ export async function GET(_request: NextRequest, context: { params: Promise<{ as
     const storageQuery = new URLSearchParams({ select: "*", id: "eq." + storageId, limit: "1" });
     const licenseQuery = new URLSearchParams({ select: "*", id: "eq." + licenseId, limit: "1" });
     const verificationQuery = new URLSearchParams({ select: "*", source_id: "eq." + sourceId, order: "verified_at.desc", limit: "1" });
-    const [storage, license, verification] = await Promise.all([
-      readOne<Row>("storage_objects", storageQuery), readOne<Row>("media_licenses", licenseQuery), readOne<Row>("media_verification_results", verificationQuery),
+    const sourceQuery = new URLSearchParams({ select: "*", id: "eq." + sourceId, limit: "1" });
+    const [storage, license, verification, source] = await Promise.all([
+      readOne<Row>("storage_objects", storageQuery), readOne<Row>("media_licenses", licenseQuery), readOne<Row>("media_verification_results", verificationQuery), readOne<Row>("media_sources", sourceQuery),
     ]);
-    if (!storage || !license || !verification || storage.source_id !== sourceId || license.source_id !== sourceId || storage.license_id !== licenseId) {
+    if (!storage || !license || !verification || !source || storage.source_id !== sourceId || license.source_id !== sourceId || storage.license_id !== licenseId) {
       return NextResponse.json({ error: "Media rights, storage, or verification evidence is incomplete.", code: "MEDIA_EVIDENCE_INCOMPLETE" }, { status: 409 });
     }
     const expiry = license.valid_until ? Date.parse(String(license.valid_until)) : null;
@@ -58,11 +58,11 @@ export async function GET(_request: NextRequest, context: { params: Promise<{ as
     if (!rightsValid) return NextResponse.json({ error: "Download rights are not currently verified.", code: "DOWNLOAD_RIGHTS_NOT_VERIFIED" }, { status: 403 });
     if (!fileValid) return NextResponse.json({ error: "Stored media failed the download verification gate.", code: "MEDIA_VERIFICATION_FAILED" }, { status: 409 });
     const objectKey = String(storage.object_key ?? "");
-    const title = String(asset.original_title ?? asset.catalog_key ?? "SosoNet movie");
+    const title = String(source.title ?? asset.catalog_key ?? "SosoNet movie");
     if (!objectKey || objectKey.startsWith("/") || objectKey.split("/").some((part) => !part || part === "." || part === "..")) {
       return NextResponse.json({ error: "Stored media object key is invalid.", code: "MEDIA_OBJECT_KEY_INVALID" }, { status: 409 });
     }
-    const signedUrl = await createSupabaseSignedDownload({ objectKey, filename: safeFilename(title), expiresInSeconds: 300 });
+    const signedUrl = await createSupabaseSignedDownload({ objectKey, filename: safeFilename(title, String(verification.container_format ?? storage.content_type ?? "").split(";")[0] ?? null), expiresInSeconds: 300 });
     const event = { media_asset_id: assetId, outcome: "authorized", bytes_sent: 0 };
     await supabaseMediaRequest("/rest/v1/download_events", { method: "POST", headers: { "Content-Type": "application/json", Prefer: "return=minimal" }, body: JSON.stringify(event) }).catch(() => null);
     const response = NextResponse.redirect(signedUrl, 307);
