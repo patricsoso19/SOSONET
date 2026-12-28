@@ -357,7 +357,7 @@ export default async function MovieDetailPage({
             quality={90}
             unoptimized={!isTmdbImageUrl(backdropUrl)}
             sizes="(max-width: 1600px) 100vw, 1600px"
-            className={`object-cover object-[50%_20%] opacity-100 ${youtubeVideo ? "scale-110" : ""}`}
+            className={`object-cover object-center opacity-100 ${youtubeVideo ? "scale-[1.18]" : ""}`}
           />
         ) : null}
         <div
