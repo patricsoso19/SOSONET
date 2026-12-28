@@ -299,7 +299,8 @@ export default async function MovieDetailPage({
   const backdropUrl = buildImageUrl(override?.backdropUrl ?? movie.backdropPath ?? (youtubeVideo ? movie.posterPath : null), "original");
   const posterUrl =
     buildImageUrl(override?.posterUrl ?? movie.posterPath, "w500") ?? "/images/poster-fallback.svg";
-  const isLandscapePoster = !override?.posterUrl && movie.artworkType === "landscape_thumbnail";
+  // Nollywood source thumbnails must never change the shared portrait movie-detail poster frame.
+  const isLandscapePoster = !youtubeVideo && !override?.posterUrl && movie.artworkType === "landscape_thumbnail";
   const overview = movie.overview?.trim() || override?.overview?.trim() || "";
   const trailer = pickPrimaryOfficialTrailer(movie.videos, override?.trailerUrl);
   const hasTrailer = Boolean(trailer.youtubeKey || trailer.directVideoUrl);
@@ -439,7 +440,7 @@ export default async function MovieDetailPage({
             </div>
 
             <p className="max-w-3xl text-sm leading-relaxed text-slate-100/95 sm:text-[15px]">
-              {overview || "Story details for this title are not available yet."}
+              {overview || (movie.metadataEnrichmentStatus === "needs_synopsis" ? "Synopsis awaiting verified movie metadata. We will show the story details once the correct film record is confirmed." : "Story details for this title are not available yet.")}
             </p>
 
             <div className="flex flex-wrap items-center gap-2.5 pt-1">
