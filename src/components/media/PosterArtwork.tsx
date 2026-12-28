@@ -2,10 +2,8 @@ import Image from "next/image";
 import { isTmdbImageUrl } from "@/lib/format";
 
 /**
- * Shared poster renderer. Landscape source artwork is never stretched or cropped:
- * it is contained in the portrait canvas while a softened, image-derived layer
- * fills the surrounding canvas. Portrait assets are also contained to preserve
- * their complete original artwork.
+ * Shared poster renderer. Callers choose contain for complete artwork or cover
+ * when a category requires a filled frame without empty bars.
  */
 export function PosterArtwork({
   src,
