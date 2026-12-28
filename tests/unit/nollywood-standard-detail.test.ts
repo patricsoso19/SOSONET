@@ -22,12 +22,11 @@ const youtubeDetail: NollywoodYouTubeDetail = {
     posterPath: "https://i.ytimg.com/vi/AAAAAAAAAAA/hqdefault.jpg",
     backdropPath: "https://i.ytimg.com/vi/AAAAAAAAAAA/hqdefault.jpg",
     releaseDate: null,
-    releaseYear: "2026",
+    releaseYear: null,
     rating: 0,
     voteCount: 0,
     popularity: 1_000_000,
     originalLanguage: "und",
-    originCountry: ["NG"],
     genreIds: [],
     adult: false,
     href: "/movie/yt-AAAAAAAAAAA",
@@ -125,7 +124,7 @@ describe("Nollywood source normalization", () => {
     expect(result.backdropPath).toBe("/monica-backdrop.jpg");
     expect(result.artworkType).toBe("portrait_poster");
     expect(result.releaseDate).toBe("2026-03-07");
-    expect(result.releaseYear).toBe("2026");
+    expect(result.releaseYear).toBeNull();
     expect(result.sourcePublishedAt).toBe("2026-03-07T00:00:00Z");
     expect(result.overview).toBe("Verified TMDB movie synopsis.");
     expect(result.metadataEnrichmentStatus).toBe("verified");
@@ -155,6 +154,8 @@ describe("Nollywood source normalization", () => {
     expect(result.crew).toEqual([]);
     expect(result.watchProviders).toBeNull();
     expect(result.id).toBe(-123);
+    expect(result.originCountry).toBeUndefined();
+    expect(result.productionCountries).toEqual([]);
     expect(result).not.toHaveProperty("channelTitle");
     expect(result).not.toHaveProperty("watchUrl");
     expect(provider.getMovieDetail).not.toHaveBeenCalled();
@@ -186,7 +187,7 @@ describe("Nollywood source normalization", () => {
     expect(result.synopsisSourceUrl).toBe(verifiedMedia.synopsisSourceUrl);
   });
 
-  it("rejects TMDB candidates outside 2026 or outside Nigeria", async () => {
+  it("rejects TMDB candidates outside the verified year or outside Nigeria", async () => {
     const provider = {
       isConfigured: () => true,
       searchByType: vi.fn().mockResolvedValue({
@@ -199,7 +200,11 @@ describe("Nollywood source normalization", () => {
       discover: vi.fn().mockResolvedValue({ page: 1, totalPages: 1, totalResults: 0, results: [] }),
     } as unknown as MediaProvider;
 
-    const result = await normalizeNollywoodYouTubeMovie(youtubeDetail, provider, "en-US");
+    const result = await normalizeNollywoodYouTubeMovie(
+      { ...youtubeDetail, media: { ...youtubeDetail.media, releaseYear: "2026" } },
+      provider,
+      "en-US",
+    );
 
     expect(result.posterPath).toBe(youtubeDetail.media.posterPath);
     expect(provider.getMovieDetail).not.toHaveBeenCalled();
