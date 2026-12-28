@@ -250,8 +250,9 @@ function makeMedia(video: NollywoodCandidate): MediaSummary {
     releaseYear: video.releaseYear ?? video.releaseDate?.slice(0, 4) ?? null,
     releaseDateSourceUrl: video.releaseDateSourceUrl ?? null,
     releaseYearSourceUrl: video.releaseYearSourceUrl ?? video.releaseDateSourceUrl ?? null,
-    runtime: video.durationMinutes >= 60 ? Math.round(video.durationMinutes) : null,
-    runtimeSourceUrl: video.durationMinutes >= 60 ? "https://www.youtube.com/watch?v=" + video.id : null,
+    // Upload duration is not an independently verified theatrical/runtime metadata field.
+    runtime: null,
+    runtimeSourceUrl: null,
     // YouTube has no standard movie star rating; never infer one from likes.
     rating: 0,
     voteCount: 0,
