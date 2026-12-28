@@ -25,7 +25,7 @@ afterEach(() => {
 });
 
 describe("verified Nollywood YouTube discovery", () => {
-  it("keeps only full-length 2026 movies from allow-listed Nigerian film channels and ranks real views", async () => {
+  it("keeps only full-length uploads from the 2026 discovery window on allow-listed film channels", async () => {
     vi.stubEnv("YOUTUBE_API_KEY", "test-server-key");
 
     const searchItems = [
@@ -151,7 +151,7 @@ describe("verified Nollywood YouTube discovery", () => {
       badgeLabel: "Nollywood",
     });
     expect(liveResult?.posterPath).toContain("AAAAAAAAAAA");
-    expect(results.every((item) => item.releaseDate === null && item.sourcePublishedAt?.startsWith("2026-"))).toBe(true);
+    expect(results.every((item) => item.releaseDate === null && item.releaseYear == null && item.sourcePublishedAt?.startsWith("2026-"))).toBe(true);
     expect(results.some((item) => item.href === "/movie/yt-BBBBBBBBBBB")).toBe(false);
     expect(fetchMock).toHaveBeenCalled();
   });
