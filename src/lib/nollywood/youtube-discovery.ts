@@ -541,19 +541,32 @@ async function discoverCandidates(apiKey: string): Promise<NollywoodDiscoveryRes
   };
 }
 
-/** Provider pagination and quota state for the actual configured source set. */
+/** Provider pagination, accumulated catalog and durable-storage state. */
 export async function getNollywoodDiscoveryAudit() {
   const apiKey = getApiKey();
+  const storage = getReelsStorageStatus();
   if (!apiKey) {
+    const stored = await readPersistedNollywoodCandidates();
+    const catalog = new Map(stored.map((candidate) => [candidate.id, candidate]));
+    for (const candidate of CURATED_2026_UPLOAD_CANDIDATES) {
+      catalog.set(candidate.id, mergeCandidate(catalog.get(candidate.id), candidate));
+    }
     return {
       configured: false,
-      reason: "YOUTUBE_API_KEY is unavailable; only the curated fallback snapshot can be served.",
+      reason: "YOUTUBE_API_KEY is unavailable; no live source pagination can run.",
       curatedFallbackRecords: CURATED_2026_UPLOAD_CANDIDATES.length,
       rawSearchResultCount: 0,
       uniqueSearchCandidateCount: 0,
       discoveredUniqueRecords: 0,
+      catalogRecordCount: catalog.size,
+      persistedRecordCount: stored.length,
       missingVideoDetails: [],
       failedVideoBatches: 0,
+      persistence: {
+        persisted: false,
+        durableStorageConfigured: storage.durableInServerless,
+        storageBackend: storage.backend,
+      },
       sources: TRUSTED_NOLLYWOOD_CHANNELS.map((channel) => ({
         channelId: channel.id,
         channelTitle: channel.name,
@@ -569,10 +582,41 @@ export async function getNollywoodDiscoveryAudit() {
   return {
     configured: true,
     curatedFallbackRecords: CURATED_2026_UPLOAD_CANDIDATES.length,
+    rawSearchResultCount: result.rawSearchResultCount,
+    uniqueSearchCandidateCount: result.uniqueSearchCandidateCount,
     discoveredUniqueRecords: result.candidates.length,
+    catalogRecordCount: result.catalogRecords.length,
+    persistedRecordCount: result.persistence.persisted ? result.catalogRecords.length : 0,
+    missingVideoDetails: result.missingVideoDetails,
     failedVideoBatches: result.failedVideoBatches,
+    persistence: result.persistence,
     sources: result.sources,
   };
+}
+
+/** Returns the accumulated source catalog, including records seen on earlier successful scans. */
+export async function getNollywoodCatalogSnapshot(): Promise<MediaSummary[]> {
+  const records = new Map<string, NollywoodCandidate>();
+  for (const candidate of await readPersistedNollywoodCandidates()) {
+    records.set(candidate.id, candidate);
+  }
+  for (const candidate of CURATED_2026_UPLOAD_CANDIDATES) {
+    records.set(candidate.id, mergeCandidate(records.get(candidate.id), candidate));
+  }
+
+  const apiKey = getApiKey();
+  if (apiKey) {
+    try {
+      const discovery = await getCachedNollywoodCandidates(apiKey);
+      for (const candidate of discovery.catalogRecords) {
+        records.set(candidate.id, mergeCandidate(records.get(candidate.id), candidate));
+      }
+    } catch (error) {
+      console.error("[Nollywood catalog] Snapshot refresh failed; returning persisted records.", error);
+    }
+  }
+
+  return [...records.values()].map(makeMedia);
 }
 
 const getCachedNollywoodCandidates = unstable_cache(
@@ -637,8 +681,10 @@ export async function getNollywoodYouTubeDetail(
   videoId: string,
 ): Promise<NollywoodYouTubeDetail | null> {
   if (!/^[A-Za-z0-9_-]{11}$/.test(videoId)) return null;
-  const fallback = CURATED_2026_UPLOAD_CANDIDATES.find((video) => video.id === videoId);
+  const curatedFallback = CURATED_2026_UPLOAD_CANDIDATES.find((video) => video.id === videoId);
   const apiKey = getApiKey();
+  const storedFallback = apiKey ? undefined : (await readPersistedNollywoodCandidates()).find((video) => video.id === videoId);
+  const fallback = curatedFallback ?? storedFallback;
   if (!apiKey) return fallback ? toDetail(fallback) : null;
 
   try {
@@ -646,7 +692,7 @@ export async function getNollywoodYouTubeDetail(
     // that generated homepage cards. This keeps IDs and artwork consistent
     // across separate serverless function instances and API quota outages.
     const discovered = await getCachedNollywoodCandidates(apiKey);
-    const catalogMatch = discovered.candidates.find((candidate) => candidate.id === videoId);
+    const catalogMatch = discovered.catalogRecords.find((candidate) => candidate.id === videoId);
     if (catalogMatch) {
       const mergedMatch = fallback?.synopsis
         ? {
