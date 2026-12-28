@@ -70,7 +70,7 @@ export async function GET() {
   const persisted = new Map<string, PersistedNollywoodDetail>(
     (await readPersistedNollywoodDetails())
       .filter((item) => item.videoId && item.detail)
-      .map((item) => [item.videoId, item]),
+      .map((item) => [item.videoId, item] as const),
   );
 
   const failedDetailLookups: Array<{ videoId: string; id: number; title: string; reason: string }> = [];
