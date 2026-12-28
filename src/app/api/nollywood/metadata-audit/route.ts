@@ -89,7 +89,8 @@ export async function GET() {
   const completeSourceScan = discovery.configured &&
     discovery.sources.length > 0 &&
     discovery.sources.every((source) => source.exhausted && source.failedPages === 0) &&
-    discovery.failedVideoBatches === 0;
+    discovery.failedVideoBatches === 0 &&
+    discovery.missingVideoDetails.length === 0;
 
   return NextResponse.json(
     {
