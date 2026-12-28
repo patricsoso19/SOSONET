@@ -46,13 +46,13 @@ function renderWithI18n(ui: React.ReactNode) {
 }
 
 describe("homepage clean presentation", () => {
-  it("renders poster, title, release year, and verified country in clean Nollywood card mode", () => {
+  it("renders poster, title, and release year in clean Nollywood card mode", () => {
     renderWithI18n(<MediaCard media={media} cleanPresentation />);
 
     expect(screen.getByRole("img", { name: "The Return of Love" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "The Return of Love" })).toBeInTheDocument();
     expect(screen.getByText("2026")).toBeInTheDocument();
-    expect(screen.getByText("Nigeria")).toBeInTheDocument();
+    expect(screen.queryByText("Nigeria")).not.toBeInTheDocument();
     expect(screen.queryByText(/views/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Nollywood/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Coming Soon/i)).not.toBeInTheDocument();
@@ -82,7 +82,7 @@ describe("homepage clean presentation", () => {
     unmount();
 
     renderWithI18n(<MediaCard media={media} cleanPresentation />);
-    expect(screen.getByRole("img", { name: "The Return of Love" })).toHaveClass("object-contain");
+    expect(screen.getByRole("img", { name: "The Return of Love" })).toHaveClass("object-cover");
   });
 
   it("keeps missing release years clean and forces Nollywood portrait treatment in standard cards", () => {
@@ -152,8 +152,9 @@ describe("movie playback and download action safety", () => {
 
     expect(screen.getByRole("link", { name: /Watch Now/i })).toHaveAttribute(
       "href",
-      "https://stream.example.com/movie/123",
+      "#sosonet-full-movie-player",
     );
+    expect(screen.getByLabelText("Watch full movie Licensed Movie")).toHaveAttribute("src", "/api/media/123e4567-e89b-42d3-a456-426614174000/stream");
     expect(screen.getByRole("link", { name: /Download/i })).toHaveAttribute(
       "href",
       "/api/media/123e4567-e89b-42d3-a456-426614174000/download",
