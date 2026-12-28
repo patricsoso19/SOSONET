@@ -75,6 +75,24 @@ describe("homepage clean presentation", () => {
     expect(screen.getByRole("img", { name: "The Return of Love" })).toHaveClass("object-cover");
   });
 
+  it("keeps missing release years clean and applies landscape artwork treatment in standard cards", () => {
+    const missingYear: MediaSummary = { ...media, releaseDate: null };
+    const { rerender, container } = renderWithI18n(<MediaCard media={missingYear} />);
+    expect(screen.getByRole("heading", { name: media.title })).toBeInTheDocument();
+    expect(screen.queryByText("TBA")).not.toBeInTheDocument();
+
+    const landscape: MediaSummary = {
+      ...media,
+      title: "Landscape Source",
+      posterPath: "https://i.ytimg.com/vi/CKkuFOL0LSk/hqdefault.jpg",
+      artworkType: "landscape_thumbnail",
+      href: "/movie/yt-CKkuFOL0LSk",
+    };
+    rerender(<I18nProvider initialLocale="en"><MediaCard media={landscape} /></I18nProvider>);
+    expect(screen.getByRole("img", { name: "Landscape Source" })).toHaveClass("object-contain");
+    expect(container.querySelector("img[aria-hidden='true']")).toHaveClass("blur-xl");
+  });
+
   it("hides carousel subtitles while preserving the section heading and cards", () => {
     renderWithI18n(
       <MediaCarousel
