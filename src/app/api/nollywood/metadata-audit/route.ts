@@ -163,10 +163,10 @@ export async function GET() {
           detail,
           lastAuditedAt: new Date().toISOString(),
           identityConfidence: matched || existing?.identityConfidence === "high" ? "high" : "unverified",
-          fieldSources: {
-            ...(existing?.fieldSources ?? {}),
-            ...getFieldSources(detail, matched || existing?.identityConfidence === "high"),
-          },
+          fieldSources: Object.fromEntries(
+            Object.entries(getFieldSources(detail, matched || existing?.identityConfidence === "high"))
+              .map(([field, source]) => [field, source ?? existing?.fieldSources[field] ?? null]),
+          ),
         });
       }
       if ("matched" in result) {
