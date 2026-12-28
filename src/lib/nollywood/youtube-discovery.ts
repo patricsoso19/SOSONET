@@ -48,6 +48,8 @@ interface NollywoodCandidate {
   /** Independently verified film synopsis; never populated from YouTube upload captions. */
   synopsis?: string;
   synopsisSourceUrl?: string;
+  /** Verified theatrical/release year; distinct from YouTube upload publication date. */
+  releaseYear?: string | null;
   publishedAt: string;
   channelId: string;
   channelTitle: string;
@@ -152,7 +154,7 @@ const CURATED_2026_CANDIDATES: NollywoodCandidate[] = [
     thumbnail: "https://i.ytimg.com/vi/CKkuFOL0LSk/hqdefault.jpg", durationMinutes: 153,
     views: 16_305_167, likes: 166_000, comments: 0,
   },
-];
+].map((candidate) => ({ ...candidate, releaseYear: RELEASE_YEAR }));
 
 export interface NollywoodYouTubeDetail {
   videoId: string;
@@ -210,6 +212,7 @@ function makeMedia(video: NollywoodCandidate): MediaSummary {
     artworkType: "landscape_thumbnail",
     sourcePublishedAt: video.publishedAt,
     releaseDate: null,
+    releaseYear: video.releaseYear ?? null,
     // YouTube has no standard movie star rating; never infer one from likes.
     rating: 0,
     voteCount: 0,
@@ -405,6 +408,7 @@ export async function getTrendingNollywoodVideos(limit = 20): Promise<MediaSumma
           curated?.synopsis
             ? {
                 ...candidate,
+                releaseYear: curated.releaseYear ?? candidate.releaseYear,
                 synopsis: curated.synopsis,
                 synopsisSourceUrl: curated.synopsisSourceUrl,
               }
