@@ -76,6 +76,7 @@ export async function enrichNollywoodYouTubeSummary(
     posterPath: match.posterPath ?? media.posterPath,
     backdropPath: match.backdropPath ?? media.backdropPath ?? match.posterPath,
     artworkType: match.posterPath ? "portrait_poster" : "landscape_thumbnail",
+    genreIds: match.genreIds?.length ? match.genreIds : media.genreIds,
     releaseDate: match.releaseDate ?? media.releaseDate,
     releaseYear: match.releaseDate?.slice(0, 4) ?? media.releaseYear ?? media.releaseDate?.slice(0, 4) ?? null,
     releaseDateSourceUrl: match.releaseDate
