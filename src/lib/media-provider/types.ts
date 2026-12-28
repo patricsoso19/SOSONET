@@ -32,6 +32,8 @@ export interface MediaSummary {
   /** Canonical source for a verified non-TMDB synopsis, when applicable. */
   synopsisSourceUrl?: string;
   releaseDate: string | null;
+  /** Independently verified year when a full ISO release date is unavailable. */
+  releaseYear?: string | null;
   rating: number;
   voteCount: number;
   popularity: number;
