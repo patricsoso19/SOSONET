@@ -4,6 +4,7 @@ vi.mock("server-only", () => ({}));
 vi.mock("next/cache", () => ({ unstable_cache: (fn: (...args: unknown[]) => unknown) => fn }));
 
 import {
+  getNollywoodDiscoveryAudit,
   getNollywoodYouTubeDetail,
   getTrendingNollywoodVideos,
 } from "@/lib/nollywood/youtube-discovery";
@@ -142,7 +143,8 @@ describe("verified Nollywood YouTube discovery", () => {
       sourcePublishedAt: "2026-12-10T18:00:00Z",
       artworkType: "landscape_thumbnail",
       overview: "",
-      originCountry: ["NG"],
+      originCountry: undefined,
+      releaseYear: null,
       rating: 0,
       popularity: 2_500_000,
       href: "/movie/yt-AAAAAAAAAAA",
@@ -191,7 +193,7 @@ describe("verified Nollywood YouTube discovery", () => {
     });
   });
 
-  it("keeps ten verified 2026 titles available when YouTube API requests fail", async () => {
+  it("keeps ten curated full-length upload records available when YouTube API requests fail", async () => {
     vi.stubEnv("YOUTUBE_API_KEY", "test-server-key");
     vi.spyOn(console, "error").mockImplementation(() => {});
     vi.stubGlobal(
@@ -226,6 +228,31 @@ describe("verified Nollywood YouTube discovery", () => {
       watchUrl: "https://www.youtube.com/watch?v=CKkuFOL0LSk",
     });
     expect(detail?.media.overview).toContain("traditional title places growing pressure");
+  });
+
+  it("follows YouTube continuation tokens until each configured channel is exhausted", async () => {
+    vi.stubEnv("YOUTUBE_API_KEY", "test-server-key");
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = new URL(String(input));
+      if (!url.pathname.endsWith("/search")) return jsonResponse({ items: [] });
+      if (url.searchParams.get("channelId") === TRUSTED_CHANNEL && !url.searchParams.has("pageToken")) {
+        return jsonResponse({ items: [], nextPageToken: "CONTINUATION_PAGE_2" });
+      }
+      return jsonResponse({ items: [] });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const audit = await getNollywoodDiscoveryAudit();
+    const trustedSource = audit.sources.find((source) => source.channelId === TRUSTED_CHANNEL);
+
+    expect(trustedSource).toMatchObject({
+      pagesFetched: 2,
+      exhausted: true,
+      failedPages: 0,
+    });
+    expect(fetchMock.mock.calls.some(([input]) =>
+      new URL(String(input)).searchParams.get("pageToken") === "CONTINUATION_PAGE_2",
+    )).toBe(true);
   });
 
   it("rejects malformed video IDs before calling YouTube", async () => {
