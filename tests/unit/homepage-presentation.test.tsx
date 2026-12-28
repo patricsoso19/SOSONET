@@ -67,7 +67,7 @@ describe("homepage clean presentation", () => {
     expect(screen.getByText("2026")).toBeInTheDocument();
   });
 
-  it("always crops Nollywood source artwork into the shared portrait poster frame", () => {
+  it("preserves complete Nollywood landscape artwork inside the shared portrait poster frame", () => {
     const nollywood: MediaSummary = {
       ...media,
       id: -123,
@@ -77,11 +77,11 @@ describe("homepage clean presentation", () => {
       href: "/movie/yt-CKkuFOL0LSk",
     };
     const { unmount } = renderWithI18n(<MediaCard media={nollywood} cleanPresentation />);
-    expect(screen.getByRole("img", { name: "OKOSISI" })).toHaveClass("object-cover");
+    expect(screen.getByRole("img", { name: "OKOSISI" })).toHaveClass("object-contain");
     unmount();
 
     renderWithI18n(<MediaCard media={media} cleanPresentation />);
-    expect(screen.getByRole("img", { name: "The Return of Love" })).toHaveClass("object-cover");
+    expect(screen.getByRole("img", { name: "The Return of Love" })).toHaveClass("object-contain");
   });
 
   it("keeps missing release years clean and forces Nollywood portrait treatment in standard cards", () => {
@@ -98,8 +98,8 @@ describe("homepage clean presentation", () => {
       href: "/movie/yt-CKkuFOL0LSk",
     };
     rerender(<I18nProvider initialLocale="en"><MediaCard media={landscape} /></I18nProvider>);
-    expect(screen.getByRole("img", { name: "Landscape Source" })).toHaveClass("object-cover");
-    expect(container.querySelector("img[aria-hidden='true']")).toBeNull();
+    expect(screen.getByRole("img", { name: "Landscape Source" })).toHaveClass("object-contain");
+    expect(container.querySelector("img[aria-hidden='true']")).not.toBeNull();
     expect(screen.queryByText(/views/i)).not.toBeInTheDocument();
     expect(screen.queryByText("Nollywood")).not.toBeInTheDocument();
     expect(screen.queryByText(/Coming Soon/i)).not.toBeInTheDocument();
