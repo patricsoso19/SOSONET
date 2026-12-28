@@ -120,7 +120,7 @@ export function MediaCard({
 
         {!isNollywoodMovie ? (
           <div className="pointer-events-none absolute bottom-2 start-2 end-2 flex flex-wrap items-center gap-1">
-            {media.isComingSoon ? (
+            {media.isComingSoon && !isNollywoodMovie ? (
               <span className="rounded-md bg-amber-500 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#090c12] shadow-sm">
                 {t.comingSoon}
               </span>
