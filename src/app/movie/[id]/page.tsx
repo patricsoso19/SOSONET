@@ -396,8 +396,9 @@ export default async function MovieDetailPage({
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-black/45 px-3 py-1 font-semibold backdrop-blur-md">
                   <Star className="h-4 w-4 fill-amber-400 text-amber-400" />
                   {formatRating(movie.rating)}
+                  <span className="text-[10px] font-bold uppercase tracking-wide text-amber-300">TMDB</span>
                   <span className="text-xs font-normal text-slate-300">
-                    ({formatCompactNumber(movie.voteCount)})
+                    ({formatCompactNumber(movie.voteCount)} votes)
                   </span>
                 </span>
               ) : null}
