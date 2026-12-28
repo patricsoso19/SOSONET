@@ -29,6 +29,8 @@ export interface MediaSummary {
   sourcePublishedAt?: string | null;
   /** Marks whether this title has a source-verified, movie-specific synopsis. */
   metadataEnrichmentStatus?: "verified" | "needs_synopsis";
+  /** Canonical source for a verified non-TMDB synopsis, when applicable. */
+  synopsisSourceUrl?: string;
   releaseDate: string | null;
   rating: number;
   voteCount: number;
