@@ -3,9 +3,6 @@ import "server-only";
 import { unstable_cache } from "next/cache";
 import type { MediaSummary } from "@/lib/media-provider/types";
 
-const DISCOVERY_YEAR = "2026";
-const PUBLISHED_AFTER = "2026-01-01T00:00:00Z";
-const PUBLISHED_BEFORE = "2027-01-01T00:00:00Z";
 const CACHE_SECONDS = 21_600;
 
 const TRUSTED_NOLLYWOOD_CHANNELS = [
@@ -60,8 +57,7 @@ interface NollywoodCandidate {
   comments: number;
 }
 
-// Curated full-length uploads from a trusted channel published during 2026.
-// Upload timestamps are discovery evidence only and are never promoted to film release years.
+// Curated full-length uploads from a trusted channel. Upload timestamps are discovery evidence only and are never promoted to film release years.
 // Snapshot metrics are a resilient fallback; live API data replaces them when available.
 const CURATED_2026_UPLOAD_CANDIDATES: NollywoodCandidate[] = [
   {
@@ -169,7 +165,6 @@ export interface NollywoodYouTubeDetail {
 
 const EXCLUDED_TITLE =
   /\b(trailer|teaser|official video|music video|soundtrack|behind the scenes|review|reaction|recap|clip|short film|episode|part\s*[2-9])\b/i;
-const MOVIE_TITLE = /\bmovies?\b/i;
 
 function parseDurationMinutes(value: string | undefined): number {
   if (!value) return 0;
@@ -225,13 +220,10 @@ function makeMedia(video: NollywoodCandidate): MediaSummary {
   };
 }
 
-function isEligible2026FullLengthUpload(video: NollywoodCandidate): boolean {
-  const publishedDate = video.publishedAt.slice(0, 10);
+function isEligibleFullLengthNollywoodUpload(video: NollywoodCandidate): boolean {
   return (
-    /^\d{4}-\d{2}-\d{2}$/.test(publishedDate) &&
-    publishedDate.startsWith(DISCOVERY_YEAR + "-") &&
+    Boolean(video.publishedAt && Number.isFinite(Date.parse(video.publishedAt))) &&
     TRUSTED_NOLLYWOOD_CHANNELS.some((channel) => channel.id === video.channelId) &&
-    MOVIE_TITLE.test(video.title) &&
     !EXCLUDED_TITLE.test(video.title) &&
     video.durationMinutes >= 60 &&
     video.views > 0 &&
@@ -330,9 +322,7 @@ async function discoverCandidates(apiKey: string): Promise<NollywoodDiscoveryRes
         url.searchParams.set("part", "snippet");
         url.searchParams.set("type", "video");
         url.searchParams.set("channelId", channel.id);
-        url.searchParams.set("q", "2026 Nigerian movie");
-        url.searchParams.set("publishedAfter", PUBLISHED_AFTER);
-        url.searchParams.set("publishedBefore", PUBLISHED_BEFORE);
+        url.searchParams.set("q", "Nigerian full movie");
         url.searchParams.set("videoDuration", "long");
         url.searchParams.set("order", "viewCount");
         url.searchParams.set("maxResults", "50");
@@ -442,7 +432,7 @@ async function discoverCandidates(apiKey: string): Promise<NollywoodDiscoveryRes
       likes: Number(item.statistics?.likeCount ?? 0),
       comments: Number(item.statistics?.commentCount ?? 0),
     };
-    return isEligible2026FullLengthUpload(candidate) ? [candidate] : [];
+    return isEligibleFullLengthNollywoodUpload(candidate) ? [candidate] : [];
   });
 
   return { candidates: validated, sources, failedVideoBatches };
@@ -497,7 +487,7 @@ function toDetail(video: NollywoodCandidate): NollywoodYouTubeDetail {
   };
 }
 
-/** Live full-length uploads published in the 2026 discovery window; snapshots keep the shelf available during API outages. */
+/** Live full-length uploads from configured trusted channels; snapshots keep the shelf available during API outages. */
 export async function getTrendingNollywoodVideos(limit = 20): Promise<MediaSummary[]> {
   const apiKey = getApiKey();
   const merged = new Map(CURATED_2026_UPLOAD_CANDIDATES.map((video) => [video.id, video]));
@@ -529,7 +519,7 @@ export async function getTrendingNollywoodVideos(limit = 20): Promise<MediaSumma
 
   const now = Date.now();
   return [...merged.values()]
-    .filter(isEligible2026FullLengthUpload)
+    .filter(isEligibleFullLengthNollywoodUpload)
     .sort((a, b) => rankScore(b, now) - rankScore(a, now) || b.views - a.views)
     .slice(0, Math.max(0, limit))
     .map(makeMedia);
@@ -591,7 +581,7 @@ export async function getNollywoodYouTubeDetail(
       likes: Number(item.statistics?.likeCount ?? 0),
       comments: Number(item.statistics?.commentCount ?? 0),
     };
-    if (!isEligible2026FullLengthUpload(candidate)) return fallback ? toDetail(fallback) : null;
+    if (!isEligibleFullLengthNollywoodUpload(candidate)) return fallback ? toDetail(fallback) : null;
     const mergedCandidate = fallback?.synopsis
       ? {
           ...candidate,
