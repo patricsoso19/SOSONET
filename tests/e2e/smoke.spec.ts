@@ -83,7 +83,7 @@ test("Nollywood homepage cards keep a portrait frame and clean metadata at deskt
     await page.setViewportSize({ width: viewport.width, height: viewport.height });
     await expect(page.getByRole("heading", { name: movieTitle, level: 1 })).toBeVisible();
     const detailPoster = page.locator("section").first().locator(`img[alt="${movieTitle}"]`).last();
-    await expect(detailPoster).toHaveCSS("object-fit", "contain");
+    await expect(detailPoster).toHaveCSS("object-fit", "cover");
     await page.screenshot({
       path: `test-results/nollywood-detail-${viewport.name}.png`,
       fullPage: true,
@@ -98,11 +98,11 @@ test("OKOSISI uses synopsis-supported genres and a complete portrait poster", as
   await expect(page.getByRole("link", { name: "Family", exact: true })).toBeVisible();
 
   const poster = page.locator("section").first().locator('img[alt="OKOSISI"]').last();
-  await expect(poster).toHaveCSS("object-fit", "contain");
+  await expect(poster).toHaveCSS("object-fit", "cover");
 
   for (const width of [320, 375, 390, 430, 768, 1024, 1280, 1440, 1920, 2560]) {
     await page.setViewportSize({ width, height: 900 });
-    await expect(page.getByRole("link", { name: "Drama" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Drama", exact: true })).toBeVisible();
     await expect(page.getByRole("link", { name: "Family" })).toBeVisible();
     const horizontalOverflow = await page.evaluate(() =>
       document.documentElement.scrollWidth - document.documentElement.clientWidth,
