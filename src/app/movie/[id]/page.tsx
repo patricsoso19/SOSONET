@@ -25,7 +25,6 @@ import {
   formatRuntime,
   formatYear,
   getLanguageName,
-  getCountryName,
   isTmdbImageUrl,
 } from "@/lib/format";
 import { pickPrimaryOfficialTrailer } from "@/lib/homepage-catalog";
@@ -138,7 +137,7 @@ export default async function MovieDetailPage({
               quality={90}
               unoptimized={!isTmdbImageUrl(backdropUrl)}
               sizes="(max-width: 1600px) 100vw, 1600px"
-              className={`scale-110 object-cover object-[50%_20%] opacity-100 ${youtubeVideo ? "saturate-110" : ""}`}
+              className="object-cover object-[50%_20%] opacity-100"
             />
           ) : null}
           <div
