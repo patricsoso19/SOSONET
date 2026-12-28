@@ -9,11 +9,18 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   const provider = getMediaProvider();
   const discovered = await getTrendingNollywoodVideos(20);
-  const enriched = await Promise.all(
-    discovered.map((record) =>
-      enrichNollywoodYouTubeSummary(record, provider, "en-US"),
-    ),
-  );
+  const enriched = [];
+  // Keep metadata-provider requests bounded to avoid flooding TMDB on an audit request.
+  for (let offset = 0; offset < discovered.length; offset += 4) {
+    const batch = discovered.slice(offset, offset + 4);
+    enriched.push(
+      ...(await Promise.all(
+        batch.map((record) =>
+          enrichNollywoodYouTubeSummary(record, provider, "en-US"),
+        ),
+      )),
+    );
+  }
 
   return NextResponse.json(
     {
