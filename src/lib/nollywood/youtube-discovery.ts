@@ -738,6 +738,7 @@ export async function getTrendingNollywoodVideos(limit = 20): Promise<MediaSumma
                 releaseYear: curated.releaseYear ?? candidate.releaseYear,
                 synopsis: curated.synopsis,
                 synopsisSourceUrl: curated.synopsisSourceUrl,
+                genreIds: curated.genreIds ?? candidate.genreIds,
               }
             : candidate,
         );
