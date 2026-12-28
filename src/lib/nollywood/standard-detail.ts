@@ -1,6 +1,23 @@
 import type { MediaSummary, MovieDetail, MediaProvider } from "@/lib/media-provider/types";
 import type { NollywoodYouTubeDetail } from "@/lib/nollywood/youtube-discovery";
 
+const NOLLYWOOD_GENRE_NAMES: Record<number, string> = {
+  12: "Adventure",
+  14: "Fantasy",
+  18: "Drama",
+  27: "Horror",
+  28: "Action",
+  35: "Comedy",
+  36: "History",
+  53: "Thriller",
+  80: "Crime",
+  99: "Documentary",
+  878: "Science Fiction",
+  9648: "Mystery",
+  10749: "Romance",
+  10751: "Family",
+};
+
 function normalizeTitle(value: string): string {
   return value.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]/g, "");
 }
@@ -154,7 +171,8 @@ export async function normalizeNollywoodYouTubeMovie(
     voteCount: 0,
     popularity: 0,
     originalLanguage: "und",
-    genreIds: [],
+    genreIds: video.media.genreIds,
+
     adult: false,
     tagline: null,
     status: "Unknown",
@@ -162,7 +180,10 @@ export async function normalizeNollywoodYouTubeMovie(
     revenue: 0,
     homepage: null,
     imdbId: null,
-    genres: [],
+    genres: video.media.genreIds.flatMap((id) => {
+      const name = NOLLYWOOD_GENRE_NAMES[id];
+      return name ? [{ id, name }] : [];
+    }),
     productionCompanies: [],
     productionCountries: [],
     collection: null,
