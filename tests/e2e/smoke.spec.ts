@@ -99,6 +99,10 @@ test("OKOSISI uses synopsis-supported genres and a complete portrait poster", as
 
   const poster = page.locator("section").first().locator('img[alt="OKOSISI"]').last();
   await expect(poster).toHaveCSS("object-fit", "cover");
+  const posterFrame = poster.locator("xpath=ancestor::div[contains(@class, 'aspect-video')]");
+  const posterBounds = await posterFrame.boundingBox();
+  expect(posterBounds).not.toBeNull();
+  expect((posterBounds?.width ?? 1) / (posterBounds?.height ?? 1)).toBeGreaterThan(1.7);
 
   for (const width of [320, 375, 390, 430, 768, 1024, 1280, 1440, 1920, 2560]) {
     await page.setViewportSize({ width, height: 900 });
