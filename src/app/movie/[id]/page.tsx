@@ -300,10 +300,7 @@ export default async function MovieDetailPage({
   const posterUrl =
     buildImageUrl(override?.posterUrl ?? movie.posterPath, "w500") ?? "/images/poster-fallback.svg";
   const isLandscapePoster = !override?.posterUrl && movie.artworkType === "landscape_thumbnail";
-  const overview =
-    movie.overview ||
-    override?.overview ||
-    (youtubeVideo ? "A verified movie synopsis is not currently available." : "");
+  const overview = movie.overview?.trim() || override?.overview?.trim() || "";
   const trailer = pickPrimaryOfficialTrailer(movie.videos, override?.trailerUrl);
   const hasTrailer = Boolean(trailer.youtubeKey || trailer.directVideoUrl);
   const countries =
@@ -361,7 +358,18 @@ export default async function MovieDetailPage({
         />
 
         <div className="relative flex flex-col gap-6 p-5 sm:flex-row sm:gap-8 sm:p-8 lg:p-10">
-          <div className="relative mx-auto aspect-[2/3] w-44 shrink-0 overflow-hidden rounded-xl border border-white/20 shadow-2xl sm:mx-0 sm:w-56 lg:w-64">
+          <div className={`relative mx-auto shrink-0 overflow-hidden rounded-xl border border-white/20 bg-[#090c12] shadow-2xl sm:mx-0 ${isLandscapePoster ? "aspect-video w-full max-w-[560px] sm:w-[360px] lg:w-[440px]" : "aspect-[2/3] w-44 sm:w-56 lg:w-64"}`}>
+            {isLandscapePoster ? (
+              <Image
+                src={posterUrl}
+                alt=""
+                aria-hidden="true"
+                fill
+                unoptimized={!isTmdbImageUrl(posterUrl)}
+                sizes="(max-width: 640px) 100vw, 440px"
+                className="scale-110 object-cover opacity-45 blur-xl"
+              />
+            ) : null}
             <Image
               src={posterUrl}
               alt={movie.title}
@@ -369,7 +377,7 @@ export default async function MovieDetailPage({
               preload
               unoptimized={!isTmdbImageUrl(posterUrl)}
               sizes="(max-width: 640px) 176px, (max-width: 1024px) 224px, 256px"
-                            className={isLandscapePoster ? "object-contain opacity-100" : "object-cover opacity-100"}
+              className={isLandscapePoster ? "relative z-[1] object-contain opacity-100 drop-shadow-[0_10px_24px_rgba(0,0,0,0.6)]" : "object-cover opacity-100"}
             />
           </div>
 
@@ -427,11 +435,9 @@ export default async function MovieDetailPage({
               ))}
             </div>
 
-            {overview ? (
-              <p className="max-w-3xl text-sm leading-relaxed text-slate-100/95 sm:text-[15px]">
-                {overview}
-              </p>
-            ) : null}
+            <p className="max-w-3xl text-sm leading-relaxed text-slate-100/95 sm:text-[15px]">
+              {overview || "Story details for this title are not available yet."}
+            </p>
 
             <div className="flex flex-wrap items-center gap-2.5 pt-1">
               {hasTrailer ? (
