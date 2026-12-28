@@ -206,7 +206,8 @@ describe("verified Nollywood YouTube discovery", () => {
     expect(results.every((item) => item.href?.startsWith("/movie/yt-"))).toBe(true);
     expect(results.every((item) => item.artworkType === "landscape_thumbnail")).toBe(true);
     expect(results.every((item) => item.posterPath?.startsWith("https://i.ytimg.com/"))).toBe(true);
-    expect(results.every((item) => item.overview === "")).toBe(true);
+    expect(liveResult?.overview).toBe("");
+    expect(results.filter((item) => item.synopsisSourceUrl).every((item) => Boolean(item.overview.trim()))).toBe(true);
     expect(results.every((item) => item.rating === 0)).toBe(true);
   });
 
@@ -221,10 +222,11 @@ describe("verified Nollywood YouTube discovery", () => {
     const detail = await getNollywoodYouTubeDetail("CKkuFOL0LSk");
     expect(detail).toMatchObject({
       videoId: "CKkuFOL0LSk",
-      media: { title: "OKOSISI", releaseDate: null, sourcePublishedAt: "2026-12-12", artworkType: "landscape_thumbnail", overview: "" },
+      media: { title: "OKOSISI", releaseDate: null, sourcePublishedAt: "2026-12-12", artworkType: "landscape_thumbnail", metadataEnrichmentStatus: "verified", synopsisSourceUrl: "https://www.nollywood.com/movies/okosisi-2026" },
       channelTitle: "Uche Montana TV",
       watchUrl: "https://www.youtube.com/watch?v=CKkuFOL0LSk",
     });
+    expect(detail?.media.overview).toContain("traditional title places growing pressure");
   });
 
   it("rejects malformed video IDs before calling YouTube", async () => {
