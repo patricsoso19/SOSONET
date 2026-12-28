@@ -314,7 +314,7 @@ export default async function MovieDetailPage({
     ? [override.productionCountry]
     : movie.productionCountries.length > 0
       ? movie.productionCountries
-      : youtubeVideo && movie.originCountry?.includes("NG")
+      : youtubeVideo
         ? ["Nigeria"]
         : [];
 
@@ -357,7 +357,7 @@ export default async function MovieDetailPage({
             quality={90}
             unoptimized={!isTmdbImageUrl(backdropUrl)}
             sizes="(max-width: 1600px) 100vw, 1600px"
-            className={`object-cover object-center opacity-100 ${youtubeVideo ? "scale-[1.28]" : ""}`}
+            className={`object-cover object-center opacity-100 ${youtubeVideo ? "scale-[1.55] origin-center" : ""}`}
           />
         ) : null}
         <div
