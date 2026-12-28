@@ -143,6 +143,7 @@ describe("Nollywood source normalization", () => {
     expect(result.title).toBe("MONICA");
     expect(result.releaseDate).toBeNull();
     expect(result.releaseYear).toBeNull();
+    expect(result.status).toBe("Unknown");
     expect(result.sourcePublishedAt).toBe("2026-03-07T00:00:00Z");
     expect(result.artworkType).toBe("landscape_thumbnail");
     expect(result.posterPath).toBe(youtubeDetail.media.posterPath);
