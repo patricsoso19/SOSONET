@@ -31,6 +31,7 @@
 - Apply `docs/database/schema.sql` before enabling durable storage. Nollywood discovery records and field-level enriched movie details are checkpointed in `reel_storage_documents` under `nollywood-catalog-v1` and `nollywood-enriched-details-v1`.
 - Without both Supabase variables, the audit reports non-durable storage and cannot promise catalog persistence or resumable enrichment across Netlify invocations.
 - `DATABASE_URL` is not used by the current Supabase REST storage adapter.
+- The machine-readable `GET /api/nollywood/metadata-audit` endpoint requires an authenticated admin session and is rate-limited because it performs provider lookups and durable checkpoints.
 
 ### Admin Panel & Reels Discovery Engine (Optional / Required for automated Reels)
 - `ADMIN_PASSWORD` (6+ chars) — protects `/admin/reels` and all `/api/admin/**` routes
