@@ -60,10 +60,10 @@ interface NollywoodCandidate {
   comments: number;
 }
 
-// Verified 2026 releases from Uche Montana TV. Snapshot metrics are a resilient
-// fallback (captured from public YouTube listings on 2026-12-27); live API data
-// replaces these values whenever YouTube is available.
-const CURATED_2026_CANDIDATES: NollywoodCandidate[] = [
+// Curated full-length uploads from a trusted channel published during 2026.
+// Upload timestamps are discovery evidence only and are never promoted to film release years.
+// Snapshot metrics are a resilient fallback; live API data replaces them when available.
+const CURATED_2026_UPLOAD_CANDIDATES: NollywoodCandidate[] = [
   {
     id: "-yVrN03f610", title: "MONICA - UCHE MONTANA, JOHN EKANEM, Latest 2026 Nigerian Movie",
     synopsis: "Monica is a firstborn daughter who gives up her education and personal ambitions to help support her struggling family. As the years pass, her sacrifices are taken for granted, and she faces emotional neglect, betrayal and difficult choices about love and independence. The story follows her struggle to reclaim her self-worth and build a life of her own.",
@@ -226,7 +226,7 @@ function makeMedia(video: NollywoodCandidate): MediaSummary {
   };
 }
 
-function isVerified2026FullMovie(video: NollywoodCandidate): boolean {
+function isEligible2026FullLengthUpload(video: NollywoodCandidate): boolean {
   const publishedDate = video.publishedAt.slice(0, 10);
   return (
     /^\d{4}-\d{2}-\d{2}$/.test(publishedDate) &&
@@ -431,7 +431,7 @@ export async function getNollywoodDiscoveryAudit() {
     return {
       configured: false,
       reason: "YOUTUBE_API_KEY is unavailable; only the curated fallback snapshot can be served.",
-      curatedFallbackRecords: CURATED_2026_CANDIDATES.length,
+      curatedFallbackRecords: CURATED_2026_UPLOAD_CANDIDATES.length,
       discoveredUniqueRecords: 0,
       failedVideoBatches: 0,
       sources: TRUSTED_NOLLYWOOD_CHANNELS.map((channel) => ({
@@ -473,7 +473,7 @@ function toDetail(video: NollywoodCandidate): NollywoodYouTubeDetail {
   };
 }
 
-/** Live 2026 feature films; verified snapshot entries prevent an empty shelf during API outages. */
+/** Live full-length uploads published in the 2026 discovery window; snapshots keep the shelf available during API outages. */
 export async function getTrendingNollywoodVideos(limit = 20): Promise<MediaSummary[]> {
   const apiKey = getApiKey();
   const merged = new Map(CURATED_2026_CANDIDATES.map((video) => [video.id, video]));
