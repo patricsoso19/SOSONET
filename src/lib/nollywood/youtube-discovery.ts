@@ -45,6 +45,9 @@ interface NollywoodCandidate {
   id: string;
   title: string;
   description: string;
+  /** Independently verified film synopsis; never populated from YouTube upload captions. */
+  synopsis?: string;
+  synopsisSourceUrl?: string;
   publishedAt: string;
   channelId: string;
   channelTitle: string;
@@ -61,6 +64,8 @@ interface NollywoodCandidate {
 const CURATED_2026_CANDIDATES: NollywoodCandidate[] = [
   {
     id: "-yVrN03f610", title: "MONICA - UCHE MONTANA, JOHN EKANEM, Latest 2026 Nigerian Movie",
+    synopsis: "Monica is a firstborn daughter who gives up her education and personal ambitions to help support her struggling family. As the years pass, her sacrifices are taken for granted, and she faces emotional neglect, betrayal and difficult choices about love and independence. The story follows her struggle to reclaim her self-worth and build a life of her own.",
+    synopsisSourceUrl: "https://africanfolder.com/monica-movie-review/",
     description: "A romantic drama from Uche Montana TV, starring Uche Montana and John Ekanem.",
     publishedAt: "2026-03-07", channelId: "UCGRC6hm8mD8WqeY0auwrCrQ", channelTitle: "Uche Montana TV",
     thumbnail: "https://i.ytimg.com/vi/-yVrN03f610/hqdefault.jpg", durationMinutes: 124,
@@ -68,6 +73,8 @@ const CURATED_2026_CANDIDATES: NollywoodCandidate[] = [
   },
   {
     id: "YsW3tcUcvuY", title: "BEYOND BLOOD - UCHE MONTANA, EMEKA IKE, Latest 2026 Nigerian Movie",
+    synopsis: "Chiaghanam is a successful defence lawyer whose marriage to Chimaroke, a widower with children, becomes increasingly controlling and abusive. When her husband brings another woman into their home, the conflict escalates into a painful fight for freedom and custody of the children she has helped raise. The courtroom battle challenges the meaning of motherhood, sacrifice and family beyond blood ties.",
+    synopsisSourceUrl: "https://www.nollywood.com/movies/beyond-blood",
     description: "When betrayal turns into a desire for revenge, how far can someone go to make things right? A Nollywood drama about family conflict, secrets and vengeance.",
     publishedAt: "2026-11-07", channelId: "UCGRC6hm8mD8WqeY0auwrCrQ", channelTitle: "Uche Montana TV",
     thumbnail: "https://i.ytimg.com/vi/YsW3tcUcvuY/hqdefault.jpg", durationMinutes: 173,
@@ -75,6 +82,8 @@ const CURATED_2026_CANDIDATES: NollywoodCandidate[] = [
   },
   {
     id: "Vzg7hNXk7lo", title: "THE MERGER - UCHE MONTANA, TIMINI EGBUSON, Latest 2026 Nigerian Movie",
+    synopsis: "Theo and Natalie lead companies involved in a merger and are assigned to manage the deal together. What begins as a professional partnership develops into an unexpected romantic connection, forcing them to balance ambition, workplace responsibilities and feelings neither anticipated. Their relationship is tested by the public and personal consequences of mixing business with love.",
+    synopsisSourceUrl: "https://www.zikoko.com/pop/the-10-best-nollywood-movies-to-watch-on-youtube-september-2026/",
     description: "An emotional Nollywood drama about love, attraction, complicated relationships and unexpected connections.",
     publishedAt: "2026-09-05", channelId: "UCGRC6hm8mD8WqeY0auwrCrQ", channelTitle: "Uche Montana TV",
     thumbnail: "https://i.ytimg.com/vi/Vzg7hNXk7lo/hqdefault.jpg", durationMinutes: 95,
@@ -82,6 +91,8 @@ const CURATED_2026_CANDIDATES: NollywoodCandidate[] = [
   },
   {
     id: "4L1xY-tSOCw", title: "SECOND CHANCES - UCHE MONTANA, BIMBO ADEMOYE, BAMBAM OLAWUNMI, Latest 2026 Nigerian Movie",
+    synopsis: "The film follows three women whose separate struggles bring them together around the need for a second chance. As they confront painful histories, family pressures and personal crises, they must find the strength to forgive, begin again and rebuild their lives. The story centres on resilience, solidarity and the possibility of a new beginning after loss.",
+    synopsisSourceUrl: "https://www.nollywood.com/movies/second-chances",
     description: "An emotional drama about resilience, forgiveness, new beginnings and rebuilding life after loss.",
     publishedAt: "2026-08-15", channelId: "UCGRC6hm8mD8WqeY0auwrCrQ", channelTitle: "Uche Montana TV",
     thumbnail: "https://i.ytimg.com/vi/4L1xY-tSOCw/hqdefault.jpg", durationMinutes: 164,
@@ -89,6 +100,8 @@ const CURATED_2026_CANDIDATES: NollywoodCandidate[] = [
   },
   {
     id: "Ia47wPj0Z7o", title: "A PLACE WITH YOU - UCHE MONTANA, CHIDI DIKE, Latest 2026 Nigerian Movie",
+    synopsis: "A 25-year-old market woman who has been ridiculed for being unable to read decides to return to school and change her future. Adjusting to classroom life is difficult as she faces bullying from younger students, but new friendships and support help her gain confidence. As she makes progress and forms a romantic connection, unexpected challenges threaten the new life she is building.",
+    synopsisSourceUrl: "https://www.nollywood.com/movies/a-place-with-you",
     description: "An emotional romantic drama about fate, healing and choosing love despite fear.",
     publishedAt: "2026-01-31", channelId: "UCGRC6hm8mD8WqeY0auwrCrQ", channelTitle: "Uche Montana TV",
     thumbnail: "https://i.ytimg.com/vi/Ia47wPj0Z7o/hqdefault.jpg", durationMinutes: 115,
@@ -96,6 +109,8 @@ const CURATED_2026_CANDIDATES: NollywoodCandidate[] = [
   },
   {
     id: "nQ14h3EDlR0", title: "BEAUTY IS THE BEAST - UCHE MONTANA, KUNLE REMI, Latest 2026 Nigerian Movie",
+    synopsis: "Anthena's carefully ordered life is disrupted when her estranged siblings secretly enter her household as domestic staff. Their arrival brings unresolved family history and hidden tensions into her home, while her relationship with Azuka, an heir to a real-estate business, becomes increasingly complicated. The film combines romance, family secrets and the challenge of confronting the past.",
+    synopsisSourceUrl: "https://www.bellanaija.com/2026/08/5-uche-montana-films-to-watch-on-youtube-this-weekend/",
     description: "A romantic drama about fate, healing and choosing love despite fear.",
     publishedAt: "2026-02-14", channelId: "UCGRC6hm8mD8WqeY0auwrCrQ", channelTitle: "Uche Montana TV",
     thumbnail: "https://i.ytimg.com/vi/nQ14h3EDlR0/hqdefault.jpg", durationMinutes: 118,
@@ -103,6 +118,8 @@ const CURATED_2026_CANDIDATES: NollywoodCandidate[] = [
   },
   {
     id: "tYp-UskX0cM", title: "THE LONG WAY HOME - UCHE MONTANA, MAURICE SAM, NADIA BUARI, Latest 2026 Nigerian Movie",
+    synopsis: "A romance shaped by family secrets, unexpected pregnancy and betrayal puts long-standing relationships under severe strain. As buried truths come to light, the people at the centre of the story must face difficult choices about love, trust and the bonds that once held their families together.",
+    synopsisSourceUrl: "https://www.nollywood.com/movies/the-long-way-home",
     description: "A Nigerian romantic drama featuring Uche Montana, Maurice Sam and Nadia Buari.",
     publishedAt: "2026-07-04", channelId: "UCGRC6hm8mD8WqeY0auwrCrQ", channelTitle: "Uche Montana TV",
     thumbnail: "https://i.ytimg.com/vi/tYp-UskX0cM/hqdefault.jpg", durationMinutes: 133,
@@ -110,6 +127,8 @@ const CURATED_2026_CANDIDATES: NollywoodCandidate[] = [
   },
   {
     id: "7jteLIoNDaQ", title: "MONICA 2 - UCHE MONTANA, BLESSING ONWUKWE, JOSEPH MOMODU, Latest 2026 Nigerian Movie",
+    synopsis: "Picking up after the first film, Monica tries to rebuild her life, grow her tailoring business and pursue her own future after years of sacrificing her dreams for her family. But her father's declining health and renewed family demands threaten to pull her back into the role of everyone else's caretaker. She must decide whether she can protect the progress she has made while still navigating love, grief and family responsibility.",
+    synopsisSourceUrl: "https://www.premiumtimesng.com/entertainment/nollywood/877356-movie-review-monica-2-breaks-internet-with-a-story-many-nigerians-know-too-well.html",
     description: "A Nigerian feature film starring Uche Montana, Blessing Onwukwe and Joseph Momodu.",
     publishedAt: "2026-05-02", channelId: "UCGRC6hm8mD8WqeY0auwrCrQ", channelTitle: "Uche Montana TV",
     thumbnail: "https://i.ytimg.com/vi/7jteLIoNDaQ/hqdefault.jpg", durationMinutes: 130,
@@ -117,6 +136,8 @@ const CURATED_2026_CANDIDATES: NollywoodCandidate[] = [
   },
   {
     id: "G8DHZC-JJgU", title: "WINGS TO FLY - UCHE MONTANA, BLOSSOM CHUKWUJEKWU, MICHAEL DAPPA, Latest 2026 Nigerian Movie",
+    synopsis: "Chiamaka is an ambitious architect whose professional success creates tension in her relationship with a partner who resents the attention and opportunities she receives. A career milestone introduces a new professional connection, opening the possibility of a different future. As jealousy and insecurity collide with her ambitions, she must decide what kind of love and respect she will accept.",
+    synopsisSourceUrl: "https://www.nollywood.com/movies/wings-to-fly",
     description: "A romantic drama about passion, betrayal and life-changing decisions.",
     publishedAt: "2026-03-22", channelId: "UCGRC6hm8mD8WqeY0auwrCrQ", channelTitle: "Uche Montana TV",
     thumbnail: "https://i.ytimg.com/vi/G8DHZC-JJgU/hqdefault.jpg", durationMinutes: 114,
@@ -124,6 +145,8 @@ const CURATED_2026_CANDIDATES: NollywoodCandidate[] = [
   },
   {
     id: "CKkuFOL0LSk", title: "OKOSISI - UCHE MONTANA, YUL EDOCHIE, Latest 2026 Nigerian Full Movie",
+    synopsis: "A man's traditional title places growing pressure on his marriage and threatens the happiness of his family. As marital struggles intensify, his wife must weigh the demands of tradition and her husband's status against her own well-being and decide how much she can continue to endure.",
+    synopsisSourceUrl: "https://www.nollywood.com/movies/okosisi-2026",
     description: "A Nollywood family drama about tradition, marriage, sacrifice and the pressure of family expectations.",
     publishedAt: "2026-12-12", channelId: "UCGRC6hm8mD8WqeY0auwrCrQ", channelTitle: "Uche Montana TV",
     thumbnail: "https://i.ytimg.com/vi/CKkuFOL0LSk/hqdefault.jpg", durationMinutes: 153,
@@ -177,8 +200,11 @@ function makeMedia(video: NollywoodCandidate): MediaSummary {
     mediaType: "movie",
     title: cleanMovieTitle(video.title),
     originalTitle: video.title,
-    // Upload metadata is not a verified movie synopsis or theatrical release date.
-    overview: "",
+    // Only independently verified synopsis text is exposed as movie metadata.
+    // YouTube upload descriptions are deliberately never used as the synopsis.
+    overview: video.synopsis?.trim() ?? "",
+    metadataEnrichmentStatus: video.synopsis?.trim() ? "verified" : "needs_synopsis",
+    synopsisSourceUrl: video.synopsisSourceUrl,
     posterPath: video.thumbnail,
     backdropPath: video.thumbnail,
     artworkType: "landscape_thumbnail",
