@@ -143,7 +143,6 @@ describe("verified Nollywood YouTube discovery", () => {
       sourcePublishedAt: "2026-12-10T18:00:00Z",
       artworkType: "landscape_thumbnail",
       overview: "",
-      originCountry: undefined,
       releaseYear: null,
       rating: 0,
       popularity: 2_500_000,
@@ -151,6 +150,7 @@ describe("verified Nollywood YouTube discovery", () => {
       badgeLabel: "Nollywood",
     });
     expect(liveResult?.posterPath).toContain("AAAAAAAAAAA");
+    expect(liveResult).not.toHaveProperty("originCountry");
     expect(results.every((item) => item.releaseDate === null && item.releaseYear == null)).toBe(true);
     expect(results.some((item) => item.href === "/movie/yt-BBBBBBBBBBB")).toBe(true);
     expect(fetchMock).toHaveBeenCalled();
