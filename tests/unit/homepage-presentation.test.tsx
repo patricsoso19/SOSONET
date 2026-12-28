@@ -46,12 +46,13 @@ function renderWithI18n(ui: React.ReactNode) {
 }
 
 describe("homepage clean presentation", () => {
-  it("renders only poster, title, and release year in clean movie-card mode", () => {
+  it("renders poster, title, release year, and verified country in clean Nollywood card mode", () => {
     renderWithI18n(<MediaCard media={media} cleanPresentation />);
 
     expect(screen.getByRole("img", { name: "The Return of Love" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "The Return of Love" })).toBeInTheDocument();
     expect(screen.getByText("2026")).toBeInTheDocument();
+    expect(screen.getByText("Nigeria")).toBeInTheDocument();
     expect(screen.queryByText(/views/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Nollywood/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Coming Soon/i)).not.toBeInTheDocument();
@@ -67,7 +68,7 @@ describe("homepage clean presentation", () => {
     expect(screen.getByText("2026")).toBeInTheDocument();
   });
 
-  it("preserves complete Nollywood landscape artwork inside the shared portrait poster frame", () => {
+  it("fills the shared portrait card frame with cropped Nollywood artwork", () => {
     const nollywood: MediaSummary = {
       ...media,
       id: -123,
@@ -77,7 +78,7 @@ describe("homepage clean presentation", () => {
       href: "/movie/yt-CKkuFOL0LSk",
     };
     const { unmount } = renderWithI18n(<MediaCard media={nollywood} cleanPresentation />);
-    expect(screen.getByRole("img", { name: "OKOSISI" })).toHaveClass("object-contain");
+    expect(screen.getByRole("img", { name: "OKOSISI" })).toHaveClass("object-cover");
     unmount();
 
     renderWithI18n(<MediaCard media={media} cleanPresentation />);
@@ -98,8 +99,8 @@ describe("homepage clean presentation", () => {
       href: "/movie/yt-CKkuFOL0LSk",
     };
     rerender(<I18nProvider initialLocale="en"><MediaCard media={landscape} /></I18nProvider>);
-    expect(screen.getByRole("img", { name: "Landscape Source" })).toHaveClass("object-contain");
-    expect(container.querySelector("img[aria-hidden='true']")).not.toBeNull();
+    expect(screen.getByRole("img", { name: "Landscape Source" })).toHaveClass("object-cover");
+    expect(container.querySelector("img[aria-hidden='true']")).toBeNull();
     expect(screen.queryByText(/views/i)).not.toBeInTheDocument();
     expect(screen.queryByText("Nollywood")).not.toBeInTheDocument();
     expect(screen.queryByText(/Coming Soon/i)).not.toBeInTheDocument();
