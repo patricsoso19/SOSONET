@@ -218,7 +218,6 @@ function makeMedia(video: NollywoodCandidate): MediaSummary {
     voteCount: 0,
     popularity: video.views,
     originalLanguage: "und",
-    originCountry: ["NG"],
     genreIds: [],
     adult: false,
     href: "/movie/yt-" + video.id,
@@ -472,7 +471,7 @@ export async function getNollywoodDiscoveryAudit() {
   const result = await getCachedNollywoodCandidates(apiKey);
   return {
     configured: true,
-    curatedFallbackRecords: CURATED_2026_CANDIDATES.length,
+    curatedFallbackRecords: CURATED_2026_UPLOAD_CANDIDATES.length,
     discoveredUniqueRecords: result.candidates.length,
     failedVideoBatches: result.failedVideoBatches,
     sources: result.sources,
@@ -501,7 +500,7 @@ function toDetail(video: NollywoodCandidate): NollywoodYouTubeDetail {
 /** Live full-length uploads published in the 2026 discovery window; snapshots keep the shelf available during API outages. */
 export async function getTrendingNollywoodVideos(limit = 20): Promise<MediaSummary[]> {
   const apiKey = getApiKey();
-  const merged = new Map(CURATED_2026_CANDIDATES.map((video) => [video.id, video]));
+  const merged = new Map(CURATED_2026_UPLOAD_CANDIDATES.map((video) => [video.id, video]));
 
   if (!apiKey) {
     console.error("[Nollywood YouTube] Server-side YOUTUBE_API_KEY is unavailable; using verified 2026 snapshot.");
@@ -541,7 +540,7 @@ export async function getNollywoodYouTubeDetail(
   videoId: string,
 ): Promise<NollywoodYouTubeDetail | null> {
   if (!/^[A-Za-z0-9_-]{11}$/.test(videoId)) return null;
-  const fallback = CURATED_2026_CANDIDATES.find((video) => video.id === videoId);
+  const fallback = CURATED_2026_UPLOAD_CANDIDATES.find((video) => video.id === videoId);
   const apiKey = getApiKey();
   if (!apiKey) return fallback ? toDetail(fallback) : null;
 
