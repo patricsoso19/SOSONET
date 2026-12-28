@@ -27,7 +27,7 @@ const youtubeDetail: NollywoodYouTubeDetail = {
     voteCount: 0,
     popularity: 1_000_000,
     originalLanguage: "und",
-    genreIds: [],
+    genreIds: [18, 10751],
     adult: false,
     href: "/movie/yt-AAAAAAAAAAA",
     badgeLabel: "Nollywood",
@@ -150,6 +150,8 @@ describe("Nollywood source normalization", () => {
     expect(result.backdropPath).toBe(youtubeDetail.media.backdropPath);
     expect(result.overview).toBe("");
     expect(result.metadataEnrichmentStatus).toBe("needs_synopsis");
+    expect(result.genreIds).toEqual([18, 10751]);
+    expect(result.genres).toEqual([{ id: 18, name: "Drama" }, { id: 10751, name: "Family" }]);
     expect(result.videos).toEqual([]);
     expect(result.cast).toEqual([]);
     expect(result.crew).toEqual([]);
