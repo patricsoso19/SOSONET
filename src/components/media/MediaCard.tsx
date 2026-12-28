@@ -23,7 +23,9 @@ export function MediaCard({
   const href = media.href ?? `/${media.mediaType}/${media.id}`;
   const isExternalYouTubeVideo = href.startsWith("https://www.youtube.com/watch?v=");
   const isYouTubeVideo = isExternalYouTubeVideo || href.startsWith("/movie/yt-");
-  const usesContainArtwork = media.artworkType ? media.artworkType === "landscape_thumbnail" : isYouTubeVideo;
+  const isNollywoodMovie = media.badgeLabel === "Nollywood";
+  // Nollywood always uses the shared 2:3 poster crop, even when its only source is a 16:9 video thumbnail.
+  const usesContainArtwork = !isNollywoodMovie && (media.artworkType ? media.artworkType === "landscape_thumbnail" : isYouTubeVideo);
   const badgeText =
     media.badgeLabel === "K-Drama"
       ? t.kDramaBadge
@@ -135,7 +137,7 @@ export function MediaCard({
         </h3>
         <p className="flex items-center gap-1.5 text-xs text-text-muted">
           <span>{formatYear(media.releaseDate)}</span>
-          {isYouTubeVideo ? (
+          {isYouTubeVideo && !isNollywoodMovie ? (
             <>
               <span aria-hidden="true">•</span>
               <span>{formatCompactNumber(media.popularity)} views</span>
