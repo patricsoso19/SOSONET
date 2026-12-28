@@ -136,7 +136,7 @@ export function MediaCard({
           {media.title}
         </h3>
         <p className="flex items-center gap-1.5 text-xs text-text-muted">
-          <span>{formatYear(media.releaseDate)}</span>
+          <span>{formatYear(media.releaseDate) || media.releaseYear || ""}</span>
           {isYouTubeVideo && !isNollywoodMovie ? (
             <>
               <span aria-hidden="true">•</span>
