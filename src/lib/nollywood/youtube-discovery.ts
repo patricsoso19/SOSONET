@@ -679,7 +679,7 @@ export async function getTrendingNollywoodVideos(limit = 20): Promise<MediaSumma
   const merged = new Map(CURATED_2026_UPLOAD_CANDIDATES.map((video) => [video.id, video]));
 
   if (!apiKey) {
-    console.error("[Nollywood YouTube] Server-side YOUTUBE_API_KEY is unavailable; using verified 2026 snapshot.");
+    console.error("[Nollywood YouTube] Server-side YOUTUBE_API_KEY is unavailable; using curated fallback records.");
   } else {
     try {
       const liveResult = await getNollywoodDiscoverySnapshot(apiKey);
@@ -699,7 +699,7 @@ export async function getTrendingNollywoodVideos(limit = 20): Promise<MediaSumma
         );
       }
     } catch (error) {
-      console.error("[Nollywood YouTube] Discovery failed; using verified 2026 snapshot and cached TMDB fallback.", error);
+      console.error("[Nollywood YouTube] Discovery failed; using curated fallback records and cached TMDB data.", error);
     }
   }
 
@@ -711,7 +711,7 @@ export async function getTrendingNollywoodVideos(limit = 20): Promise<MediaSumma
     .map(makeMedia);
 }
 
-/** Re-fetches a validated YouTube movie; a verified snapshot keeps detail links usable during outages. */
+/** Re-fetches a validated YouTube movie; curated or persisted source records keep detail links usable during outages. */
 export async function getNollywoodYouTubeDetail(
   videoId: string,
 ): Promise<NollywoodYouTubeDetail | null> {
