@@ -551,7 +551,7 @@ export default async function HomePage() {
         hideSubtitle
           indexLabel="05"
           title="Trending Nollywood"
-          subtitle="Verified 2026 Nigerian film premieres · ranked by real YouTube views and engagement"
+          subtitle="Popular full-length Nollywood uploads from trusted film channels"
           items={feeds.trendingNollywoodMovies}
           seeAllHref={`/movies?originCountry=NG&releaseDateGte=${MIN_HOMEPAGE_MOVIE_DATE}&releaseDateLte=${feeds.todayIso}&sortBy=popularity.desc`}
         />
