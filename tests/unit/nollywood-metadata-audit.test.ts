@@ -56,7 +56,7 @@ describe("Nollywood metadata audit", () => {
     ]);
 
     expect(audit.incorrectMetadata).toBe(2);
-    expect(audit.verifiedDescriptions).toBe(0);
-    expect(audit.awaitingSynopsisEnrichment).toBe(2);
+    expect(audit.verifiedDescriptions).toBe(1);
+    expect(audit.awaitingSynopsisEnrichment).toBe(1);
   });
 });
