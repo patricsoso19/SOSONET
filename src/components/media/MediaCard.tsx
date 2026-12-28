@@ -45,6 +45,7 @@ export function MediaCard({
             alt={media.title}
             isLandscape={usesExpandedArtwork}
             fit={isNollywoodMovie ? "cover" : "contain"}
+            coverZoom={isNollywoodMovie}
             priority={priority}
             sizes="(max-width: 640px) 46vw, (max-width: 1024px) 22vw, (max-width: 1440px) 16vw, 14vw"
           />
@@ -73,6 +74,7 @@ export function MediaCard({
             alt={media.title}
             isLandscape={usesExpandedArtwork}
             fit={isNollywoodMovie ? "cover" : "contain"}
+            coverZoom={isNollywoodMovie}
             priority={priority}
             sizes="(max-width: 640px) 46vw, (max-width: 1024px) 22vw, (max-width: 1440px) 16vw, 14vw"
           />
