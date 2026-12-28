@@ -491,7 +491,7 @@ export async function getNollywoodDiscoveryAudit() {
 
 const getCachedNollywoodCandidates = unstable_cache(
   async (apiKey: string) => discoverCandidates(apiKey),
-  ["sosonet-nollywood-candidates-v2"],
+  ["sosonet-nollywood-candidates-v3"],
   { revalidate: CACHE_SECONDS, tags: ["nollywood-catalog"] },
 );
 
