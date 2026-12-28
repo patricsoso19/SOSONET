@@ -397,7 +397,20 @@ export async function getTrendingNollywoodVideos(limit = 20): Promise<MediaSumma
   } else {
     try {
       const liveCandidates = await getCachedNollywoodCandidates(apiKey);
-      for (const candidate of liveCandidates) merged.set(candidate.id, candidate);
+      for (const candidate of liveCandidates) {
+        const curated = merged.get(candidate.id);
+        // Keep independently researched synopsis data when live YouTube metadata refreshes a curated title.
+        merged.set(
+          candidate.id,
+          curated?.synopsis
+            ? {
+                ...candidate,
+                synopsis: curated.synopsis,
+                synopsisSourceUrl: curated.synopsisSourceUrl,
+              }
+            : candidate,
+        );
+      }
     } catch (error) {
       console.error("[Nollywood YouTube] Discovery failed; using verified 2026 snapshot and cached TMDB fallback.", error);
     }
@@ -426,7 +439,16 @@ export async function getNollywoodYouTubeDetail(
     // across separate serverless function instances and API quota outages.
     const discovered = await getCachedNollywoodCandidates(apiKey);
     const catalogMatch = discovered.find((candidate) => candidate.id === videoId);
-    if (catalogMatch) return toDetail(catalogMatch);
+    if (catalogMatch) {
+      const mergedMatch = fallback?.synopsis
+        ? {
+            ...catalogMatch,
+            synopsis: fallback.synopsis,
+            synopsisSourceUrl: fallback.synopsisSourceUrl,
+          }
+        : catalogMatch;
+      return toDetail(mergedMatch);
+    }
 
     const url = new URL("https://www.googleapis.com/youtube/v3/videos");
     url.searchParams.set("part", "snippet,statistics,contentDetails");
@@ -458,7 +480,15 @@ export async function getNollywoodYouTubeDetail(
       likes: Number(item.statistics?.likeCount ?? 0),
       comments: Number(item.statistics?.commentCount ?? 0),
     };
-    return isVerified2026FullMovie(candidate) ? toDetail(candidate) : fallback ? toDetail(fallback) : null;
+    if (!isVerified2026FullMovie(candidate)) return fallback ? toDetail(fallback) : null;
+    const mergedCandidate = fallback?.synopsis
+      ? {
+          ...candidate,
+          synopsis: fallback.synopsis,
+          synopsisSourceUrl: fallback.synopsisSourceUrl,
+        }
+      : candidate;
+    return toDetail(mergedCandidate);
   } catch (error) {
     console.error("[Nollywood YouTube] Detail lookup failed; using verified snapshot when available.", error);
     return fallback ? toDetail(fallback) : null;
