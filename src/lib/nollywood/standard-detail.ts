@@ -12,18 +12,22 @@ export async function findVerifiedNollywoodTmdbMatch(
   language: string,
 ): Promise<MediaSummary | null> {
   if (!provider.isConfigured()) return null;
-  const expectedYear = media.releaseYear ?? media.originalTitle.match(/\b(20\d{2})\b/)?.[1];
-  if (!expectedYear) return null;
+  // Only a separately verified film year may constrain identity matching.
+  // Years embedded in YouTube upload titles are promotional text, not release metadata.
+  const expectedYear = media.releaseYear ?? null;
 
   try {
     const search = await provider.searchByType("movie", media.title, 1, language);
     const wanted = normalizeTitle(media.title);
-    return search.results.find((item): item is MediaSummary => {
-      if (item.mediaType !== "movie" || !item.releaseDate?.startsWith(expectedYear)) return false;
+    const exactNigerianMatches = search.results.filter((item): item is MediaSummary => {
+      if (item.mediaType !== "movie") return false;
       if (!item.originCountry?.some((country) => country.toUpperCase() === "NG")) return false;
       const candidate = normalizeTitle(item.title);
-      return Boolean(candidate && wanted && candidate === wanted);
-    }) ?? null;
+      if (!candidate || !wanted || candidate !== wanted) return false;
+      return !expectedYear || Boolean(item.releaseDate?.startsWith(expectedYear));
+    });
+    // Without a verified year, reject ambiguous same-title remakes instead of guessing.
+    return exactNigerianMatches.length === 1 ? exactNigerianMatches[0] : null;
   } catch (error) {
     console.error("[Nollywood metadata] Exact TMDB match lookup failed.", error);
     return null;
@@ -60,7 +64,7 @@ export async function enrichNollywoodYouTubeSummary(
     overview,
     metadataEnrichmentStatus: overview ? "verified" : "needs_synopsis",
     synopsisSourceUrl: match.overview?.trim() ? undefined : media.synopsisSourceUrl,
-    originCountry: match.originCountry?.length ? match.originCountry : ["NG"],
+    originCountry: match.originCountry?.length ? match.originCountry : media.originCountry,
   };
 }
 
@@ -85,8 +89,8 @@ export async function normalizeNollywoodYouTubeMovie(
         artworkType: detail.posterPath ? "portrait_poster" : "landscape_thumbnail",
         sourcePublishedAt: video.media.sourcePublishedAt,
         releaseYear: detail.releaseDate?.slice(0, 4) ?? video.media.releaseYear ?? null,
-        originCountry: detail.originCountry?.length ? detail.originCountry : ["NG"],
-        productionCountries: detail.productionCountries.length ? detail.productionCountries : ["Nigeria"],
+        originCountry: detail.originCountry?.length ? detail.originCountry : video.media.originCountry,
+        productionCountries: detail.productionCountries,
         overview: detail.overview?.trim() || (video.media.synopsisSourceUrl ? video.media.overview?.trim() : "") || "",
         metadataEnrichmentStatus:
           detail.overview?.trim() || video.media.synopsisSourceUrl ? "verified" : "needs_synopsis",
@@ -126,7 +130,6 @@ export async function normalizeNollywoodYouTubeMovie(
     voteCount: 0,
     popularity: 0,
     originalLanguage: "und",
-    originCountry: ["NG"],
     genreIds: [],
     adult: false,
     tagline: null,
@@ -138,7 +141,7 @@ export async function normalizeNollywoodYouTubeMovie(
     imdbId: null,
     genres: [],
     productionCompanies: [],
-    productionCountries: ["Nigeria"],
+    productionCountries: [],
     collection: null,
     videos: [],
     cast: [],
