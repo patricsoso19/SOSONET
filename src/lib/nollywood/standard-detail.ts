@@ -40,15 +40,19 @@ export async function enrichNollywoodYouTubeSummary(
   language: string,
 ): Promise<MediaSummary> {
   const match = await findVerifiedNollywoodTmdbMatch(media, provider, language);
-  if (!match) return media;
+  if (!match) {
+    return { ...media, overview: "", metadataEnrichmentStatus: "needs_synopsis" };
+  }
 
+  const overview = match.overview?.trim() ?? "";
   return {
     ...media,
     posterPath: match.posterPath ?? media.posterPath,
     backdropPath: match.backdropPath ?? media.backdropPath ?? match.posterPath,
     artworkType: match.posterPath ? "portrait_poster" : "landscape_thumbnail",
     releaseDate: match.releaseDate,
-    overview: match.overview?.trim() ?? "",
+    overview,
+    metadataEnrichmentStatus: overview ? "verified" : "needs_synopsis",
     originCountry: match.originCountry?.length ? match.originCountry : ["NG"],
   };
 }
@@ -75,6 +79,7 @@ export async function normalizeNollywoodYouTubeMovie(
         sourcePublishedAt: video.media.sourcePublishedAt,
         originCountry: detail.originCountry?.length ? detail.originCountry : ["NG"],
         productionCountries: detail.productionCountries.length ? detail.productionCountries : ["Nigeria"],
+        metadataEnrichmentStatus: detail.overview?.trim() ? "verified" : "needs_synopsis",
       };
     } catch (error) {
       console.error("[Movie details] TMDB detail lookup for discovered Nollywood title failed.", error);
@@ -99,6 +104,7 @@ export async function normalizeNollywoodYouTubeMovie(
     ...video.media,
     mediaType: "movie",
     overview: "",
+    metadataEnrichmentStatus: "needs_synopsis",
     posterPath: video.media.posterPath,
     backdropPath: video.media.backdropPath ?? video.media.posterPath,
     releaseDate: null,
