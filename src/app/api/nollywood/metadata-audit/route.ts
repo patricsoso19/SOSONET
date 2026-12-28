@@ -171,6 +171,15 @@ export async function GET() {
       successfullyEnrichedRecords: tmdbMatchedRecords,
       failedDetailLookupCount: failedDetailLookups.length,
       failedDetailLookups,
+      alreadyCompleteRecords: fieldAudit.totalMovies - fieldAudit.unresolvedRecords,
+      recordsRequiringManualReview: fieldAudit.recordsRequiringReview,
+      recordProvenance: [...persisted.values()].map((item) => ({
+        videoId: item.videoId,
+        title: item.detail.title,
+        identityConfidence: item.identityConfidence,
+        lastAuditedAt: item.lastAuditedAt,
+        fieldSources: item.fieldSources,
+      })),
       persistence: {
         durableStorageConfigured: storage.durableInServerless,
         storageBackend: storage.backend,
