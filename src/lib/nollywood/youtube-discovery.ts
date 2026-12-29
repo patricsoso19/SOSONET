@@ -3,9 +3,6 @@ import "server-only";
 import { unstable_cache } from "next/cache";
 import type { MediaSummary } from "@/lib/media-provider/types";
 
-const RELEASE_YEAR = "2026";
-const PUBLISHED_AFTER = "2026-01-01T00:00:00Z";
-const PUBLISHED_BEFORE = "2027-01-01T00:00:00Z";
 const CACHE_SECONDS = 21_600;
 
 const TRUSTED_NOLLYWOOD_CHANNELS = [
@@ -280,9 +277,7 @@ async function discoverCandidates(apiKey: string): Promise<NollywoodCandidate[]>
       url.searchParams.set("part", "snippet");
       url.searchParams.set("type", "video");
       url.searchParams.set("channelId", channel.id);
-      url.searchParams.set("q", "2026 Nigerian movie");
-      url.searchParams.set("publishedAfter", PUBLISHED_AFTER);
-      url.searchParams.set("publishedBefore", PUBLISHED_BEFORE);
+      url.searchParams.set("q", "Nigerian full movie Nollywood");
       url.searchParams.set("videoDuration", "long");
       url.searchParams.set("order", "viewCount");
       url.searchParams.set("maxResults", "50");
@@ -364,13 +359,13 @@ async function discoverCandidates(apiKey: string): Promise<NollywoodCandidate[]>
       likes: Number(item.statistics?.likeCount ?? 0),
       comments: Number(item.statistics?.commentCount ?? 0),
     };
-    return isVerified2026FullMovie(candidate) ? [candidate] : [];
+    return isVerifiedNollywoodFullMovie(candidate) ? [candidate] : [];
   });
 }
 
 const getCachedNollywoodCandidates = unstable_cache(
   async (apiKey: string) => discoverCandidates(apiKey),
-  ["sosonet-nollywood-candidates-v2"],
+  ["sosonet-nollywood-candidates-all-years-v3"],
   { revalidate: CACHE_SECONDS, tags: ["nollywood-catalog"] },
 );
 
@@ -387,13 +382,13 @@ function toDetail(video: NollywoodCandidate): NollywoodYouTubeDetail {
   };
 }
 
-/** Live 2026 feature films; verified snapshot entries prevent an empty shelf during API outages. */
+/** All-year feature films from trusted Nollywood channels; curated verified titles remain available during API outages. */
 export async function getTrendingNollywoodVideos(limit = 20): Promise<MediaSummary[]> {
   const apiKey = getApiKey();
   const merged = new Map(CURATED_2026_CANDIDATES.map((video) => [video.id, video]));
 
   if (!apiKey) {
-    console.error("[Nollywood YouTube] Server-side YOUTUBE_API_KEY is unavailable; using verified 2026 snapshot.");
+    console.error("[Nollywood YouTube] Server-side YOUTUBE_API_KEY is unavailable; using verified curated snapshot.");
   } else {
     try {
       const liveCandidates = await getCachedNollywoodCandidates(apiKey);
@@ -418,7 +413,7 @@ export async function getTrendingNollywoodVideos(limit = 20): Promise<MediaSumma
 
   const now = Date.now();
   return [...merged.values()]
-    .filter(isVerified2026FullMovie)
+    .filter(isVerifiedNollywoodFullMovie)
     .sort((a, b) => rankScore(b, now) - rankScore(a, now) || b.views - a.views)
     .slice(0, Math.max(0, limit))
     .map(makeMedia);
@@ -480,7 +475,7 @@ export async function getNollywoodYouTubeDetail(
       likes: Number(item.statistics?.likeCount ?? 0),
       comments: Number(item.statistics?.commentCount ?? 0),
     };
-    if (!isVerified2026FullMovie(candidate)) return fallback ? toDetail(fallback) : null;
+    if (!isVerifiedNollywoodFullMovie(candidate)) return fallback ? toDetail(fallback) : null;
     const mergedCandidate = fallback?.synopsis
       ? {
           ...candidate,
