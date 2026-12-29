@@ -135,7 +135,7 @@ export async function BrowseCatalogPage({
   if (catalogResult.status === "rejected") {
     console.error(`[browse] Failed to load ${type} catalog (${tmdbLanguage}):`, catalogResult.reason instanceof Error ? catalogResult.reason.message : "unknown error");
   }
-  const catalog =
+  let catalog =
     catalogResult.status === "fulfilled"
       ? catalogResult.value
       : { page: filters.page ?? 1, totalPages: 1, totalResults: 0, results: [] };
@@ -143,14 +143,14 @@ export async function BrowseCatalogPage({
   if (isNollywoodArchive && catalogResult.status === "fulfilled" && (filters.page ?? 1) === 1) {
     try {
       const youtubeMovies = await getTrendingNollywoodVideos(200);
-      const seen = new Set(catalogResult.value.results.map((item) => `${item.mediaType}-${item.id}`));
-      catalogResult.value = {
-        ...catalogResult.value,
+      const seen = new Set(catalog.results.map((item) => `${item.mediaType}-${item.id}`));
+      catalog = {
+        ...catalog,
         results: [
           ...youtubeMovies.filter((item) => !seen.has(`${item.mediaType}-${item.id}`)),
           ...catalogResult.value.results,
         ],
-        totalResults: catalogResult.value.totalResults + youtubeMovies.length,
+        totalResults: catalog.totalResults + youtubeMovies.length,
       };
     } catch (error) {
       console.error("[browse] YouTube Nollywood catalogue enrichment failed:", error);
