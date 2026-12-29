@@ -40,6 +40,8 @@ export async function BrowseCatalogPage({
   const defaultSortBy: SortOption = "popularity.desc";
 
   const todayIso = new Date().toISOString().slice(0, 10);
+  // Nollywood is a full historical catalogue, not a 2026-only homepage shelf.
+  const isNollywoodArchive = type === "movie" && pick("originCountry") === "NG";
   const parsed = discoverQuerySchema.safeParse({
     type,
     page: pick("page") ?? 1,
@@ -52,7 +54,7 @@ export async function BrowseCatalogPage({
     language: pick("language") || undefined,
     originCountry: pick("originCountry") || undefined,
     releaseDateGte: pick("releaseDateGte") || undefined,
-    releaseDateLte: pick("releaseDateLte") || todayIso,
+    releaseDateLte: pick("releaseDateLte") || (isNollywoodArchive ? undefined : todayIso),
     voteCountGte: pick("voteCountGte") || undefined,
     minRating: pick("minRating") || undefined,
     sortBy: pick("sortBy") || defaultSortBy,
@@ -153,7 +155,10 @@ export async function BrowseCatalogPage({
     ? "Trending and highly rated released movies, starting with 2026 and moving back year by year as you scroll."
     : t.exploreSubtitle;
 
-  if (isKDrama) {
+  if (isNollywoodArchive) {
+    heading = activeGenreName ? `Nollywood · ${activeGenreName}` : "Nollywood Movies";
+    subtitle = "Explore Nigerian cinema across release years. Keep scrolling to discover more films.";
+  } else if (isKDrama) {
     heading = activeGenreName ? `${t.kDramaBadge} · ${activeGenreName}` : t.homeTrendingKDramaTitle;
     subtitle = t.kDramaSubtitle;
   } else if (isTvShowsFilter) {
@@ -172,6 +177,7 @@ export async function BrowseCatalogPage({
     ? catalog.results.map((item) => ({ ...item, badgeLabel: item.badgeLabel ?? "K-Drama" }))
     : catalog.results;
   const continuePreviousYears =
+    !isNollywoodArchive &&
     (type === "movie" || type === "tv") &&
     !pick("year") &&
     !pick("releaseDateGte") &&
