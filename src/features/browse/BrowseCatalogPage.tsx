@@ -3,6 +3,7 @@ import { EmptyState, SetupNotice } from "@/components/ui/States";
 import { BrowseFilters } from "@/features/browse/BrowseFilters";
 import { InfiniteCatalogGrid } from "@/features/browse/InfiniteCatalogGrid";
 import { getCountryName, MIN_HOMEPAGE_MOVIE_DATE } from "@/lib/format";
+import { getTrendingNollywoodVideos } from "@/lib/nollywood/youtube-discovery";
 import { getServerI18n } from "@/lib/i18n/server";
 import { getMediaProvider, type DiscoverFilters, type MediaType, type SortOption } from "@/lib/media-provider";
 import { discoverQuerySchema } from "@/lib/security";
@@ -138,6 +139,23 @@ export async function BrowseCatalogPage({
     catalogResult.status === "fulfilled"
       ? catalogResult.value
       : { page: filters.page ?? 1, totalPages: 1, totalResults: 0, results: [] };
+
+  if (isNollywoodArchive && catalogResult.status === "fulfilled" && (filters.page ?? 1) === 1) {
+    try {
+      const youtubeMovies = await getTrendingNollywoodVideos(200);
+      const seen = new Set(catalogResult.value.results.map((item) => `${item.mediaType}-${item.id}`));
+      catalogResult.value = {
+        ...catalogResult.value,
+        results: [
+          ...youtubeMovies.filter((item) => !seen.has(`${item.mediaType}-${item.id}`)),
+          ...catalogResult.value.results,
+        ],
+        totalResults: catalogResult.value.totalResults + youtubeMovies.length,
+      };
+    } catch (error) {
+      console.error("[browse] YouTube Nollywood catalogue enrichment failed:", error);
+    }
+  }
 
   const isKDrama = type === "tv" && filters.originCountry === "KR";
   const isTvShowsFilter = type === "tv" && Boolean(filters.genre?.includes("|"));
