@@ -24,7 +24,7 @@ afterEach(() => {
 });
 
 describe("verified Nollywood YouTube discovery", () => {
-  it("keeps only full-length 2026 movies from allow-listed Nigerian film channels and ranks real views", async () => {
+  it("keeps full-length Nollywood movies across release years from allow-listed Nigerian film channels and ranks real views", async () => {
     vi.stubEnv("YOUTUBE_API_KEY", "test-server-key");
 
     const searchItems = [
@@ -134,7 +134,7 @@ describe("verified Nollywood YouTube discovery", () => {
 
     const results = await getTrendingNollywoodVideos(20);
 
-    expect(results).toHaveLength(11);
+    expect(results).toHaveLength(12);
     const liveResult = results.find((item) => item.href === "/movie/yt-AAAAAAAAAAA");
     expect(liveResult).toMatchObject({
       title: "THE 2026 HIT",
@@ -149,8 +149,8 @@ describe("verified Nollywood YouTube discovery", () => {
       badgeLabel: "Nollywood",
     });
     expect(liveResult?.posterPath).toContain("AAAAAAAAAAA");
-    expect(results.every((item) => item.releaseDate === null && item.sourcePublishedAt?.startsWith("2026-"))).toBe(true);
-    expect(results.some((item) => item.href === "/movie/yt-BBBBBBBBBBB")).toBe(false);
+    expect(results.every((item) => item.releaseDate === null && Boolean(item.sourcePublishedAt))).toBe(true);
+    expect(results.some((item) => item.href === "/movie/yt-BBBBBBBBBBB")).toBe(true);
     expect(fetchMock).toHaveBeenCalled();
   });
 
@@ -202,7 +202,7 @@ describe("verified Nollywood YouTube discovery", () => {
     const results = await getTrendingNollywoodVideos(20);
     expect(results).toHaveLength(10);
     expect(new Set(results.map((item) => item.href)).size).toBe(results.length);
-    expect(results.every((item) => item.releaseDate === null && item.sourcePublishedAt?.startsWith("2026-"))).toBe(true);
+    expect(results.every((item) => item.releaseDate === null && Boolean(item.sourcePublishedAt))).toBe(true);
     expect(results.every((item) => item.href?.startsWith("/movie/yt-"))).toBe(true);
     expect(results.every((item) => item.artworkType === "landscape_thumbnail")).toBe(true);
     expect(results.every((item) => item.posterPath?.startsWith("https://i.ytimg.com/"))).toBe(true);

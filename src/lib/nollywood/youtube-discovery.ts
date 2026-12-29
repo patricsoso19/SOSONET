@@ -3,9 +3,6 @@ import "server-only";
 import { unstable_cache } from "next/cache";
 import type { MediaSummary } from "@/lib/media-provider/types";
 
-const RELEASE_YEAR = "2026";
-const PUBLISHED_AFTER = "2026-01-01T00:00:00Z";
-const PUBLISHED_BEFORE = "2027-01-01T00:00:00Z";
 const CACHE_SECONDS = 21_600;
 
 const TRUSTED_NOLLYWOOD_CHANNELS = [
@@ -39,7 +36,7 @@ interface YouTubeVideoItem {
   statistics?: { viewCount?: string; likeCount?: string; commentCount?: string; };
   contentDetails?: { duration?: string };
 }
-interface YouTubeSearchResponse { items?: YouTubeSearchItem[]; }
+interface YouTubeSearchResponse { items?: YouTubeSearchItem[]; nextPageToken?: string; }
 interface YouTubeVideoResponse { items?: YouTubeVideoItem[]; }
 interface NollywoodCandidate {
   id: string;
@@ -166,8 +163,8 @@ export interface NollywoodYouTubeDetail {
 }
 
 const EXCLUDED_TITLE =
-  /\b(trailer|teaser|official video|music video|soundtrack|behind the scenes|review|reaction|recap|clip|short film|episode|part\s*[2-9])\b/i;
-const MOVIE_TITLE = /\bmovies?\b/i;
+  /\b(trailer|teaser|official video|music video|soundtrack|behind the scenes|review|reaction|recap|clip|short film|episode|part\s*[2-9]|promo|announcement)\b/i;
+const MOVIE_TITLE = /\b(?:full\s+)?movies?\b/i;
 
 function parseDurationMinutes(value: string | undefined): number {
   if (!value) return 0;
@@ -189,7 +186,7 @@ function stableVideoId(videoId: string): number {
 
 function cleanMovieTitle(title: string): string {
   return title
-    .replace(/\s*(?:\||-)\s*.*\b2026\b.*\bmovies?\b.*$/i, "")
+    .replace(/\s*(?:\||-)\s*.*\b(?:19|20)\d{2}\b.*\bmovies?\b.*$/i, "")
     .replace(/\s*\(Full Movie\)$/i, "")
     .trim();
 }
@@ -223,11 +220,10 @@ function makeMedia(video: NollywoodCandidate): MediaSummary {
   };
 }
 
-function isVerified2026FullMovie(video: NollywoodCandidate): boolean {
+function isVerifiedNollywoodFullMovie(video: NollywoodCandidate): boolean {
   const publishedDate = video.publishedAt.slice(0, 10);
   return (
     /^\d{4}-\d{2}-\d{2}$/.test(publishedDate) &&
-    publishedDate.startsWith(RELEASE_YEAR + "-") &&
     TRUSTED_NOLLYWOOD_CHANNELS.some((channel) => channel.id === video.channelId) &&
     MOVIE_TITLE.test(video.title) &&
     !EXCLUDED_TITLE.test(video.title) &&
@@ -276,42 +272,50 @@ function getApiKey(): string | null {
 async function discoverCandidates(apiKey: string): Promise<NollywoodCandidate[]> {
   const searches = await Promise.allSettled(
     TRUSTED_NOLLYWOOD_CHANNELS.map(async (channel) => {
-      const url = new URL("https://www.googleapis.com/youtube/v3/search");
-      url.searchParams.set("part", "snippet");
-      url.searchParams.set("type", "video");
-      url.searchParams.set("channelId", channel.id);
-      url.searchParams.set("q", "2026 Nigerian movie");
-      url.searchParams.set("publishedAfter", PUBLISHED_AFTER);
-      url.searchParams.set("publishedBefore", PUBLISHED_BEFORE);
-      url.searchParams.set("videoDuration", "long");
-      url.searchParams.set("order", "viewCount");
-      url.searchParams.set("maxResults", "50");
-      url.searchParams.set("key", apiKey);
+      const channelItems: NollywoodCandidate[] = [];
+      let pageToken: string | undefined;
+      // Search up to 10 pages per established channel (up to 500 uploads),
+      // rather than silently limiting the catalogue to YouTube's first 50 hits.
+      for (let page = 0; page < 10; page += 1) {
+        const url = new URL("https://www.googleapis.com/youtube/v3/search");
+        url.searchParams.set("part", "snippet");
+        url.searchParams.set("type", "video");
+        url.searchParams.set("channelId", channel.id);
+        url.searchParams.set("q", "Nigerian full movie Nollywood");
+        url.searchParams.set("videoDuration", "long");
+        url.searchParams.set("order", "viewCount");
+        url.searchParams.set("maxResults", "50");
+        if (pageToken) url.searchParams.set("pageToken", pageToken);
+        url.searchParams.set("key", apiKey);
 
-      const result = await youtubeRequest<YouTubeSearchResponse>(url);
-      return (result.items ?? []).flatMap((item) => {
-        const id = item.id?.videoId ?? "";
-        const snippet = item.snippet;
-        if (!/^[A-Za-z0-9_-]{11}$/.test(id) || !snippet?.title) return [];
-        return [{
-          id,
-          title: snippet.title.trim(),
-          description: snippet.description ?? "",
-          publishedAt: snippet.publishedAt ?? "",
-          channelId: snippet.channelId ?? channel.id,
-          channelTitle: snippet.channelTitle ?? channel.name,
-          thumbnail:
-            snippet.thumbnails?.maxres?.url ??
-            snippet.thumbnails?.high?.url ??
-            snippet.thumbnails?.medium?.url ??
-            snippet.thumbnails?.default?.url ??
-            "https://i.ytimg.com/vi/" + id + "/hqdefault.jpg",
-          durationMinutes: 0,
-          views: 0,
-          likes: 0,
-          comments: 0,
-        }];
-      });
+        const result = await youtubeRequest<YouTubeSearchResponse>(url);
+        channelItems.push(...(result.items ?? []).flatMap((item) => {
+          const id = item.id?.videoId ?? "";
+          const snippet = item.snippet;
+          if (!/^[A-Za-z0-9_-]{11}$/.test(id) || !snippet?.title) return [];
+          return [{
+            id,
+            title: snippet.title.trim(),
+            description: snippet.description ?? "",
+            publishedAt: snippet.publishedAt ?? "",
+            channelId: snippet.channelId ?? channel.id,
+            channelTitle: snippet.channelTitle ?? channel.name,
+            thumbnail:
+              snippet.thumbnails?.maxres?.url ??
+              snippet.thumbnails?.high?.url ??
+              snippet.thumbnails?.medium?.url ??
+              snippet.thumbnails?.default?.url ??
+              "https://i.ytimg.com/vi/" + id + "/hqdefault.jpg",
+            durationMinutes: 0,
+            views: 0,
+            likes: 0,
+            comments: 0,
+          }];
+        }));
+        pageToken = result.nextPageToken;
+        if (!pageToken) break;
+      }
+      return channelItems;
     }),
   );
 
@@ -364,13 +368,13 @@ async function discoverCandidates(apiKey: string): Promise<NollywoodCandidate[]>
       likes: Number(item.statistics?.likeCount ?? 0),
       comments: Number(item.statistics?.commentCount ?? 0),
     };
-    return isVerified2026FullMovie(candidate) ? [candidate] : [];
+    return isVerifiedNollywoodFullMovie(candidate) ? [candidate] : [];
   });
 }
 
 const getCachedNollywoodCandidates = unstable_cache(
   async (apiKey: string) => discoverCandidates(apiKey),
-  ["sosonet-nollywood-candidates-v2"],
+  ["sosonet-nollywood-candidates-all-years-v3"],
   { revalidate: CACHE_SECONDS, tags: ["nollywood-catalog"] },
 );
 
@@ -387,13 +391,13 @@ function toDetail(video: NollywoodCandidate): NollywoodYouTubeDetail {
   };
 }
 
-/** Live 2026 feature films; verified snapshot entries prevent an empty shelf during API outages. */
+/** All-year feature films from trusted Nollywood channels; curated verified titles remain available during API outages. */
 export async function getTrendingNollywoodVideos(limit = 20): Promise<MediaSummary[]> {
   const apiKey = getApiKey();
   const merged = new Map(CURATED_2026_CANDIDATES.map((video) => [video.id, video]));
 
   if (!apiKey) {
-    console.error("[Nollywood YouTube] Server-side YOUTUBE_API_KEY is unavailable; using verified 2026 snapshot.");
+    console.error("[Nollywood YouTube] Server-side YOUTUBE_API_KEY is unavailable; using verified curated snapshot.");
   } else {
     try {
       const liveCandidates = await getCachedNollywoodCandidates(apiKey);
@@ -418,7 +422,7 @@ export async function getTrendingNollywoodVideos(limit = 20): Promise<MediaSumma
 
   const now = Date.now();
   return [...merged.values()]
-    .filter(isVerified2026FullMovie)
+    .filter(isVerifiedNollywoodFullMovie)
     .sort((a, b) => rankScore(b, now) - rankScore(a, now) || b.views - a.views)
     .slice(0, Math.max(0, limit))
     .map(makeMedia);
@@ -480,7 +484,7 @@ export async function getNollywoodYouTubeDetail(
       likes: Number(item.statistics?.likeCount ?? 0),
       comments: Number(item.statistics?.commentCount ?? 0),
     };
-    if (!isVerified2026FullMovie(candidate)) return fallback ? toDetail(fallback) : null;
+    if (!isVerifiedNollywoodFullMovie(candidate)) return fallback ? toDetail(fallback) : null;
     const mergedCandidate = fallback?.synopsis
       ? {
           ...candidate,
