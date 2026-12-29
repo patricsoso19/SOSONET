@@ -553,7 +553,7 @@ export default async function HomePage() {
           title="Trending Nollywood"
           subtitle="Popular full-length Nollywood uploads from trusted film channels"
           items={feeds.trendingNollywoodMovies}
-          seeAllHref={`/movies?originCountry=NG&releaseDateGte=${MIN_HOMEPAGE_MOVIE_DATE}&releaseDateLte=${feeds.todayIso}&sortBy=popularity.desc`}
+          seeAllHref="/nollywood"
         />
       ) : (
         <section className="space-y-2" aria-live="polite">
