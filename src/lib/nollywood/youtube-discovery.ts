@@ -163,8 +163,8 @@ export interface NollywoodYouTubeDetail {
 }
 
 const EXCLUDED_TITLE =
-  /\b(trailer|teaser|official video|music video|soundtrack|behind the scenes|review|reaction|recap|clip|short film|episode|part\s*[2-9])\b/i;
-const MOVIE_TITLE = /\bmovies?\b/i;
+  /\b(trailer|teaser|official video|music video|soundtrack|behind the scenes|review|reaction|recap|clip|short film|episode|part\s*[2-9]|promo|announcement)\b/i;
+const MOVIE_TITLE = /\b(?:full\s+)?movies?\b/i;
 
 function parseDurationMinutes(value: string | undefined): number {
   if (!value) return 0;
@@ -186,7 +186,7 @@ function stableVideoId(videoId: string): number {
 
 function cleanMovieTitle(title: string): string {
   return title
-    .replace(/\s*(?:\||-)\s*.*\b2026\b.*\bmovies?\b.*$/i, "")
+    .replace(/\s*(?:\||-)\s*.*\b(?:19|20)\d{2}\b.*\bmovies?\b.*$/i, "")
     .replace(/\s*\(Full Movie\)$/i, "")
     .trim();
 }
@@ -220,11 +220,10 @@ function makeMedia(video: NollywoodCandidate): MediaSummary {
   };
 }
 
-function isVerified2026FullMovie(video: NollywoodCandidate): boolean {
+function isVerifiedNollywoodFullMovie(video: NollywoodCandidate): boolean {
   const publishedDate = video.publishedAt.slice(0, 10);
   return (
     /^\d{4}-\d{2}-\d{2}$/.test(publishedDate) &&
-    publishedDate.startsWith(RELEASE_YEAR + "-") &&
     TRUSTED_NOLLYWOOD_CHANNELS.some((channel) => channel.id === video.channelId) &&
     MOVIE_TITLE.test(video.title) &&
     !EXCLUDED_TITLE.test(video.title) &&
