@@ -36,7 +36,7 @@ interface YouTubeVideoItem {
   statistics?: { viewCount?: string; likeCount?: string; commentCount?: string; };
   contentDetails?: { duration?: string };
 }
-interface YouTubeSearchResponse { items?: YouTubeSearchItem[]; }
+interface YouTubeSearchResponse { items?: YouTubeSearchItem[]; nextPageToken?: string; }
 interface YouTubeVideoResponse { items?: YouTubeVideoItem[]; }
 interface NollywoodCandidate {
   id: string;
@@ -272,40 +272,50 @@ function getApiKey(): string | null {
 async function discoverCandidates(apiKey: string): Promise<NollywoodCandidate[]> {
   const searches = await Promise.allSettled(
     TRUSTED_NOLLYWOOD_CHANNELS.map(async (channel) => {
-      const url = new URL("https://www.googleapis.com/youtube/v3/search");
-      url.searchParams.set("part", "snippet");
-      url.searchParams.set("type", "video");
-      url.searchParams.set("channelId", channel.id);
-      url.searchParams.set("q", "Nigerian full movie Nollywood");
-      url.searchParams.set("videoDuration", "long");
-      url.searchParams.set("order", "viewCount");
-      url.searchParams.set("maxResults", "50");
-      url.searchParams.set("key", apiKey);
+      const channelItems: NollywoodCandidate[] = [];
+      let pageToken: string | undefined;
+      // Search up to 10 pages per established channel (up to 500 uploads),
+      // rather than silently limiting the catalogue to YouTube's first 50 hits.
+      for (let page = 0; page < 10; page += 1) {
+        const url = new URL("https://www.googleapis.com/youtube/v3/search");
+        url.searchParams.set("part", "snippet");
+        url.searchParams.set("type", "video");
+        url.searchParams.set("channelId", channel.id);
+        url.searchParams.set("q", "Nigerian full movie Nollywood");
+        url.searchParams.set("videoDuration", "long");
+        url.searchParams.set("order", "viewCount");
+        url.searchParams.set("maxResults", "50");
+        if (pageToken) url.searchParams.set("pageToken", pageToken);
+        url.searchParams.set("key", apiKey);
 
-      const result = await youtubeRequest<YouTubeSearchResponse>(url);
-      return (result.items ?? []).flatMap((item) => {
-        const id = item.id?.videoId ?? "";
-        const snippet = item.snippet;
-        if (!/^[A-Za-z0-9_-]{11}$/.test(id) || !snippet?.title) return [];
-        return [{
-          id,
-          title: snippet.title.trim(),
-          description: snippet.description ?? "",
-          publishedAt: snippet.publishedAt ?? "",
-          channelId: snippet.channelId ?? channel.id,
-          channelTitle: snippet.channelTitle ?? channel.name,
-          thumbnail:
-            snippet.thumbnails?.maxres?.url ??
-            snippet.thumbnails?.high?.url ??
-            snippet.thumbnails?.medium?.url ??
-            snippet.thumbnails?.default?.url ??
-            "https://i.ytimg.com/vi/" + id + "/hqdefault.jpg",
-          durationMinutes: 0,
-          views: 0,
-          likes: 0,
-          comments: 0,
-        }];
-      });
+        const result = await youtubeRequest<YouTubeSearchResponse>(url);
+        channelItems.push(...(result.items ?? []).flatMap((item) => {
+          const id = item.id?.videoId ?? "";
+          const snippet = item.snippet;
+          if (!/^[A-Za-z0-9_-]{11}$/.test(id) || !snippet?.title) return [];
+          return [{
+            id,
+            title: snippet.title.trim(),
+            description: snippet.description ?? "",
+            publishedAt: snippet.publishedAt ?? "",
+            channelId: snippet.channelId ?? channel.id,
+            channelTitle: snippet.channelTitle ?? channel.name,
+            thumbnail:
+              snippet.thumbnails?.maxres?.url ??
+              snippet.thumbnails?.high?.url ??
+              snippet.thumbnails?.medium?.url ??
+              snippet.thumbnails?.default?.url ??
+              "https://i.ytimg.com/vi/" + id + "/hqdefault.jpg",
+            durationMinutes: 0,
+            views: 0,
+            likes: 0,
+            comments: 0,
+          }];
+        }));
+        pageToken = result.nextPageToken;
+        if (!pageToken) break;
+      }
+      return channelItems;
     }),
   );
 
