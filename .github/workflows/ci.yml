@@ -46,3 +46,24 @@ jobs:
           NEXT_PUBLIC_SITE_URL: http://localhost:3000
           NEXT_PUBLIC_DEFAULT_REGION: US
           NEXT_PUBLIC_DEFAULT_LANGUAGE: en-US
+
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: End-to-end browser tests
+        run: npm run test:e2e
+        env:
+          # A placeholder enables the configured-provider code path; the curated Nollywood
+          # fallback keeps the browser test independent of private TMDB credentials.
+          TMDB_API_KEY: ci-placeholder-invalid-key
+          NEXT_PUBLIC_SITE_URL: http://localhost:3000
+          NEXT_PUBLIC_DEFAULT_REGION: US
+          NEXT_PUBLIC_DEFAULT_LANGUAGE: en-US
+
+      - name: Upload browser QA screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nollywood-browser-qa
+          path: test-results/
+          if-no-files-found: ignore

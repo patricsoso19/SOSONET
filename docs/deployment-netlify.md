@@ -8,11 +8,12 @@
 - `NEXT_PUBLIC_DEFAULT_REGION` (default: `US`)
 - `NEXT_PUBLIC_DEFAULT_LANGUAGE` (default: `en-US`)
 
-### Authentication & Persistent Storage (Required for permanent production data)
-- `AUTH_SECRET` — strong random secret (32+ characters)
-- `DATABASE_URL` — PostgreSQL / Supabase / Neon connection string (apply `docs/database/schema.sql`)
+### Authentication & Durable Serverless Storage
+- `AUTH_SECRET` — strong random secret (32+ characters).
+- `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` — required by the current server-only Supabase PostgREST adapter for durable Reels and Nollywood catalog documents; apply `docs/database/schema.sql`.
+- `DATABASE_URL` is not used by the current Reels/Nollywood REST storage adapter.
 
-> Note: Without `DATABASE_URL`, local development uses JSON files in `./data`. On Netlify serverless functions, local filesystem writes are **ephemeral** and must not be relied on for permanent production accounts, likes, comments, or saved Reels.
+> Note: Without the Supabase variables, the application falls back to local JSON where supported. On Netlify serverless functions, local filesystem writes are **ephemeral** and must not be relied on for durable catalog or user data.
 
 ### SosoNet AI Assistant (Optional — falls back to honest catalog assistant mode if unset)
 - `GEMINI_API_KEY` (and optional `GEMINI_MODEL=gemini-2.5-flash`)
@@ -24,11 +25,19 @@
 - Sign in with Apple: `APPLE_CLIENT_ID`, `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY`
 - Phone OTP (choose one): `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM_NUMBER` OR `AFRICASTALKING_API_KEY`, `AFRICASTALKING_USERNAME`
 
+### Durable Nollywood Catalog & Reels Storage
+- `SUPABASE_URL` — Supabase project URL.
+- `SUPABASE_SERVICE_ROLE_KEY` — server-only service-role key used through Supabase PostgREST.
+- Apply `docs/database/schema.sql` before enabling durable storage. Nollywood discovery records and field-level enriched movie details are checkpointed in `reel_storage_documents` under `nollywood-catalog-v1` and `nollywood-enriched-details-v1`.
+- Without both Supabase variables, the audit reports non-durable storage and cannot promise catalog persistence or resumable enrichment across Netlify invocations.
+- `DATABASE_URL` is not used by the current Supabase REST storage adapter.
+- The machine-readable `GET /api/nollywood/metadata-audit` endpoint requires an authenticated admin session and is rate-limited because it performs provider lookups and durable checkpoints.
+
 ### Admin Panel & Reels Discovery Engine (Optional / Required for automated Reels)
 - `ADMIN_PASSWORD` (6+ chars) — protects `/admin/reels` and all `/api/admin/**` routes
 - `ADMIN_SESSION_SECRET` (16+ chars) — HMAC signing secret for admin session cookie
 - `CRON_SECRET` (16+ chars) — Bearer token required for scheduled `POST /api/admin/reels/discover`
-- `YOUTUBE_API_KEY` — YouTube Data API v3 (embed-only `youtube-nocookie.com` short scenes)
+- `YOUTUBE_API_KEY` — YouTube Data API v3 for configured trusted-channel Nollywood discovery and supported Reels sources
 - `LICENSED_VIDEO_FEED_URL` / `LICENSED_VIDEO_FEED_TOKEN` — optional partner-licensed HTTPS JSON feed
 - `TIKTOK_CLIENT_KEY` / `TIKTOK_CLIENT_SECRET` — approved TikTok Developer API (embeds work manually)
 - `INSTAGRAM_GRAPH_ACCESS_TOKEN` / `INSTAGRAM_IG_USER_ID` — authorized Instagram business/creator accounts
