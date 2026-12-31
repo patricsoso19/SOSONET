@@ -7,6 +7,8 @@ test("translated movies supports mobile search, genre filtering, details and inf
 
   await expect(page.getByRole("heading", { name: "Movies za Kutafsiriwa" })).toBeVisible();
   await expect(page.getByText("440 kati ya 440 movies")).toBeVisible();
+  const firstPoster = page.locator("article img").first();
+  await expect.poll(() => firstPoster.evaluate((image) => (image as HTMLImageElement).naturalWidth), { timeout: 15000 }).toBeGreaterThan(0);
   await page.screenshot({ path: testInfo.outputPath("translated-movies-mobile.png"), fullPage: false });
   await expect(page.getByRole("link", { name: "Tafsiri" })).toBeVisible();
 
