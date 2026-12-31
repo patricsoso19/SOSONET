@@ -24,7 +24,7 @@ export interface MediaSummary {
   posterPath: string | null;
   backdropPath: string | null;
   /** Describes non-poster artwork so UI never labels a landscape thumbnail as a portrait poster. */
-  artworkType?: "portrait_poster" | "landscape_thumbnail";
+  artworkType?: "portrait_poster" | "landscape_thumbnail" | "source_artwork";
   /** Original upload publication date; never treat it as a film's release date. */
   sourcePublishedAt?: string | null;
   /** Marks whether this title has a source-verified, movie-specific synopsis. */
