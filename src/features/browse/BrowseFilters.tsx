@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { RotateCcw, SlidersHorizontal, Sparkles } from "lucide-react";
 import { useI18n } from "@/features/i18n/I18nContext";
@@ -255,6 +256,12 @@ export function BrowseFilters({
 
       {genres.length > 0 ? (
         <div className="no-scrollbar flex gap-2 overflow-x-auto pt-0.5">
+          <Link
+            href="/translated-movies"
+            className="shrink-0 rounded-full border border-accent/50 bg-accent/10 px-3 py-1.5 text-xs font-semibold text-accent transition-colors hover:border-accent hover:bg-accent hover:text-accent-contrast"
+          >
+            ZA KUTAFSIRIWA
+          </Link>
           <button
             type="button"
             onClick={() => pushFilters({ genre: undefined })}
