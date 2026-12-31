@@ -34,7 +34,7 @@ test("translated movies supports mobile search, genre filtering, details and inf
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
 
-test("translated movies grid remains responsive on large desktop and existing movies route remains available", async ({ page }) => {
+test("translated movies grid remains responsive on large desktop and existing movies route remains available", async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1600, height: 900 });
   const response = await page.goto("/translated-movies");
   expect(response?.ok()).toBe(true);
