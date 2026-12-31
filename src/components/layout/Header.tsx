@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Bookmark, Clapperboard, Film, Home, Moon, Sun, Tv } from "lucide-react";
+import { Bookmark, Clapperboard, Film, Home, Languages, Moon, Sun, Tv } from "lucide-react";
 import { useTheme } from "@/components/providers/AppProviders";
 import { useI18n } from "@/features/i18n/I18nContext";
 import { useLibrary } from "@/features/library/LibraryContext";
@@ -24,6 +24,7 @@ export function Header() {
   const navItems = [
     { href: "/", label: t.navDiscover, icon: Home },
     { href: "/movies", label: t.navMovies, icon: Film },
+    { href: "/translated-movies", label: "Movies za Kutafsiriwa", mobileLabel: "Tafsiri", icon: Languages },
     { href: "/tv", label: t.navTv, icon: Tv },
     { href: "/reels", label: t.navReels, icon: Clapperboard },
     { href: "/library", label: t.navLibrary, icon: Bookmark },
@@ -212,8 +213,8 @@ export function Header() {
           paddingBottom: "env(safe-area-inset-bottom, 0px)",
         }}
       >
-        <div className="grid h-16 grid-cols-5 items-stretch px-1">
-          {navItems.map(({ href, label, icon: Icon }) => {
+        <div className="grid h-16 grid-cols-6 items-stretch px-1">
+          {navItems.map(({ href, label, mobileLabel, icon: Icon }) => {
             const active = href === "/" ? pathname === "/" : pathname.startsWith(href);
             return (
               <Link
@@ -240,7 +241,7 @@ export function Header() {
                   ) : null}
                 </span>
                 <span className="max-w-full truncate text-[10px] font-semibold leading-tight tracking-tight">
-                  {label}
+                  {mobileLabel ?? label}
                 </span>
               </Link>
             );
