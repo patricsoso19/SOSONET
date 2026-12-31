@@ -74,6 +74,18 @@ export async function storeAuthorizedMovie(movie: DiscoveredMovie, file: MovieSo
   if (bytes !== file.sizeBytes) throw new Error("STORED_FILE_SIZE_MISMATCH");
   const sha256 = digest.digest("hex");
   const playbackUrl = `${base}/storage/v1/object/public/${encodeURIComponent(bucket)}/${objectPath.split("/").map(encodeURIComponent).join("/")}`;
+  const readback = await fetch(playbackUrl, { signal: AbortSignal.timeout(30 * 60_000), cache: "no-store" });
+  if (!readback.ok || !readback.body) throw new Error(`STORAGE_READBACK_FAILED_${readback.status}`);
+  const readbackHash = createHash("sha256");
+  let readbackBytes = 0;
+  for await (const chunk of Readable.fromWeb(readback.body as import("node:stream/web").ReadableStream<Uint8Array>)) {
+    const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+    readbackBytes += buffer.length;
+    readbackHash.update(buffer);
+  }
+  if (readbackBytes !== bytes || readbackHash.digest("hex") !== sha256) {
+    throw new Error("STORAGE_READBACK_CHECKSUM_MISMATCH");
+  }
   const id = randomUUID();
   const verifiedAt = new Date().toISOString();
   return {
