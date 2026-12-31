@@ -65,7 +65,7 @@ export function MediaCard({
           <h3 className="line-clamp-1 text-[13px] font-semibold leading-snug text-text transition-colors group-hover:text-accent sm:text-sm">
             {media.title}
           </h3>
-          <p className="text-xs text-text-muted">{formatYear(media.releaseDate)}</p>
+          <p className="text-xs text-text-muted">{(formatYear(media.releaseDate) || media.releaseYear || "")}</p>
         </Link>
       </article>
     );
@@ -136,7 +136,7 @@ export function MediaCard({
           {media.title}
         </h3>
         <p className="flex items-center gap-1.5 text-xs text-text-muted">
-          <span>{formatYear(media.releaseDate)}</span>
+          <span>{(formatYear(media.releaseDate) || media.releaseYear || "")}</span>
           {isYouTubeVideo && !isNollywoodMovie ? (
             <>
               <span aria-hidden="true">•</span>
