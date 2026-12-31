@@ -21,7 +21,8 @@ async function assertSourceFile(file: MovieSourceFile): Promise<void> {
   }
   const response = await fetch(file.downloadUrl, { method: "HEAD", redirect: "follow", signal: AbortSignal.timeout(20_000) });
   if (!response.ok) throw new Error(`SOURCE_FILE_UNAVAILABLE_${response.status}`);
-  const finalHost = new URL(response.url).hostname.toLowerCase();\n  if (new URL(response.url).protocol !== "https:" || (finalHost !== "archive.org" && !finalHost.endsWith(".archive.org"))) throw new Error("SOURCE_REDIRECT_HOST_NOT_ALLOWED");
+  const finalHost = new URL(response.url).hostname.toLowerCase();
+  if (new URL(response.url).protocol !== "https:" || (finalHost !== "archive.org" && !finalHost.endsWith(".archive.org"))) throw new Error("SOURCE_REDIRECT_HOST_NOT_ALLOWED");
   const length = Number(response.headers.get("content-length") || 0);
   if (!length || length !== file.sizeBytes) throw new Error("SOURCE_FILE_SIZE_MISMATCH");
   const type = (response.headers.get("content-type") || "").toLowerCase();
@@ -33,7 +34,8 @@ export async function storeAuthorizedMovie(movie: DiscoveredMovie, file: MovieSo
   await assertSourceFile(file);
   const source = await fetch(file.downloadUrl, { redirect: "follow", signal: AbortSignal.timeout(30 * 60_000) });
   if (!source.ok || !source.body) throw new Error(`SOURCE_DOWNLOAD_FAILED_${source.status}`);
-  const finalHost = new URL(source.url).hostname.toLowerCase();\n  if (new URL(source.url).protocol !== "https:" || (finalHost !== "archive.org" && !finalHost.endsWith(".archive.org"))) throw new Error("SOURCE_REDIRECT_HOST_NOT_ALLOWED");
+  const finalHost = new URL(source.url).hostname.toLowerCase();
+  if (new URL(source.url).protocol !== "https:" || (finalHost !== "archive.org" && !finalHost.endsWith(".archive.org"))) throw new Error("SOURCE_REDIRECT_HOST_NOT_ALLOWED");
   const declared = Number(source.headers.get("content-length") || 0);
   if (!declared || declared !== file.sizeBytes) throw new Error("DOWNLOAD_LENGTH_MISMATCH");
 
