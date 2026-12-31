@@ -57,3 +57,11 @@ jobs:
           NEXT_PUBLIC_SITE_URL: http://localhost:3000
           NEXT_PUBLIC_DEFAULT_REGION: US
           NEXT_PUBLIC_DEFAULT_LANGUAGE: en-US
+
+      - name: Upload translated movies screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: translated-movies-browser-screenshots
+          path: test-results/
+          if-no-files-found: ignore
