@@ -100,7 +100,7 @@ export function Header() {
             aria-label={t.primaryNavAria}
             className="hidden items-center gap-1 border-t border-border/60 pt-2 md:flex"
           >
-            {navItems.map(({ href, label, mobileLabel, icon: Icon }) => {
+            {navItems.map(({ href, label, icon: Icon }) => {
               const active = href === "/" ? pathname === "/" : pathname.startsWith(href);
               return (
                 <Link
@@ -171,7 +171,7 @@ export function Header() {
                     {href === "/reels" ? (
                       <Clapperboard className="h-3.5 w-3.5 shrink-0 text-accent" aria-hidden="true" />
                     ) : null}
-                    <span>{label}</span>
+                    <span>{mobileLabel ?? label}</span>
                     {href === "/library" && hydrated && watchlist.length > 0 ? (
                       <span className="rounded-full bg-accent/15 px-1.5 py-0.5 text-[10px] font-bold text-accent">
                         {watchlist.length}
@@ -214,7 +214,7 @@ export function Header() {
         }}
       >
         <div className="grid h-16 grid-cols-6 items-stretch px-1">
-          {navItems.map(({ href, label, icon: Icon }) => {
+          {navItems.map(({ href, label, mobileLabel, icon: Icon }) => {
             const active = href === "/" ? pathname === "/" : pathname.startsWith(href);
             return (
               <Link
