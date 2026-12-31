@@ -1,10 +1,10 @@
 import Link from "next/link";
-import { listStoredMovieAssets } from "@/lib/movie-library/repository";
+import { listStoredMovieAssets } from "@/lib/movie-library/repository";\nimport type { StoredMovieAsset } from "@/lib/movie-library/types";
 
 export const dynamic = "force-dynamic";
 
 export default async function OpenMoviesPage() {
-  let movies = [];
+  let movies: StoredMovieAsset[] = [];
   let unavailable = false;
   try { movies = await listStoredMovieAssets(200); } catch { unavailable = true; }
   return (
