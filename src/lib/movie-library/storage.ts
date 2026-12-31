@@ -30,7 +30,7 @@ async function assertSourceFile(file: MovieSourceFile): Promise<void> {
 export async function storeAuthorizedMovie(movie: DiscoveredMovie, file: MovieSourceFile): Promise<StoredMovieAsset> {
   const { base, key, bucket } = config();
   await assertSourceFile(file);
-  const source = await fetch(file.downloadUrl, { redirect: "follow", signal: AbortSignal.timeout(120_000) });
+  const source = await fetch(file.downloadUrl, { redirect: "follow", signal: AbortSignal.timeout(30 * 60_000) });
   if (!source.ok || !source.body) throw new Error(`SOURCE_DOWNLOAD_FAILED_${source.status}`);\n  const finalHost = new URL(source.url).hostname.toLowerCase();\n  if (new URL(source.url).protocol !== "https:" || (finalHost !== "archive.org" && !finalHost.endsWith(".archive.org"))) throw new Error("SOURCE_REDIRECT_HOST_NOT_ALLOWED");
   const declared = Number(source.headers.get("content-length") || 0);
   if (!declared || declared !== file.sizeBytes) throw new Error("DOWNLOAD_LENGTH_MISMATCH");
@@ -55,7 +55,7 @@ export async function storeAuthorizedMovie(movie: DiscoveredMovie, file: MovieSo
       apikey: key,
       Authorization: `Bearer ${key}`,
       "Content-Type": file.mimeType,
-      "x-upsert": "false",
+      "x-upsert": "true",
       "Cache-Control": "public, max-age=31536000, immutable",
     },
     body: stream as unknown as BodyInit,
