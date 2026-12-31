@@ -34,7 +34,8 @@ import { getNollywoodYouTubeDetail } from "@/lib/nollywood/youtube-discovery";
 import { normalizeNollywoodYouTubeMovie } from "@/lib/nollywood/standard-detail";
 import { getPersistedNollywoodMovieDetail, mergeVerifiedMovieDetail } from "@/lib/nollywood/persisted-details";
 import { getRelatedReelsForMedia } from "@/lib/reels/feed";
-import { parsePositiveInt } from "@/lib/security";\nimport { findStoredMovieAsset } from "@/lib/movie-library/repository";
+import { parsePositiveInt } from "@/lib/security";
+import { findStoredMovieAsset } from "@/lib/movie-library/repository";
 
 export const dynamic = "force-dynamic";
 
