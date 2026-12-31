@@ -25,7 +25,7 @@ export function MediaCard({
   const isYouTubeVideo = isExternalYouTubeVideo || href.startsWith("/movie/yt-");
   const isNollywoodMovie = media.badgeLabel === "Nollywood";
   // Nollywood always uses the shared 2:3 poster crop, even when its only source is a 16:9 video thumbnail.
-  const usesContainArtwork = !isNollywoodMovie && (media.artworkType ? media.artworkType === "landscape_thumbnail" : isYouTubeVideo);
+  const usesContainArtwork = !isNollywoodMovie && (media.artworkType === "landscape_thumbnail" || media.artworkType === "source_artwork" || (!media.artworkType && isYouTubeVideo));
   const badgeText =
     media.badgeLabel === "K-Drama"
       ? t.kDramaBadge
