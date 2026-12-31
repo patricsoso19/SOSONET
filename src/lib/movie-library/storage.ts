@@ -19,8 +19,8 @@ async function assertSourceFile(file: MovieSourceFile): Promise<void> {
   if (url.protocol !== "https:" || (url.hostname !== "archive.org" && !url.hostname.endsWith(".archive.org"))) {
     throw new Error("SOURCE_HOST_NOT_ALLOWED");
   }
-  const response = await fetch(file.downloadUrl, { method: "HEAD", redirect: "error", signal: AbortSignal.timeout(20_000) });
-  if (!response.ok) throw new Error(`SOURCE_FILE_UNAVAILABLE_${response.status}`);
+  const response = await fetch(file.downloadUrl, { method: "HEAD", redirect: "follow", signal: AbortSignal.timeout(20_000) });
+  if (!response.ok) throw new Error(`SOURCE_FILE_UNAVAILABLE_${response.status}`);\n  const finalHost = new URL(response.url).hostname.toLowerCase();\n  if (new URL(response.url).protocol !== "https:" || (finalHost !== "archive.org" && !finalHost.endsWith(".archive.org"))) throw new Error("SOURCE_REDIRECT_HOST_NOT_ALLOWED");
   const length = Number(response.headers.get("content-length") || 0);
   if (!length || length !== file.sizeBytes) throw new Error("SOURCE_FILE_SIZE_MISMATCH");
   const type = (response.headers.get("content-type") || "").toLowerCase();
@@ -30,8 +30,8 @@ async function assertSourceFile(file: MovieSourceFile): Promise<void> {
 export async function storeAuthorizedMovie(movie: DiscoveredMovie, file: MovieSourceFile): Promise<StoredMovieAsset> {
   const { base, key, bucket } = config();
   await assertSourceFile(file);
-  const source = await fetch(file.downloadUrl, { redirect: "error", signal: AbortSignal.timeout(120_000) });
-  if (!source.ok || !source.body) throw new Error(`SOURCE_DOWNLOAD_FAILED_${source.status}`);
+  const source = await fetch(file.downloadUrl, { redirect: "follow", signal: AbortSignal.timeout(120_000) });
+  if (!source.ok || !source.body) throw new Error(`SOURCE_DOWNLOAD_FAILED_${source.status}`);\n  const finalHost = new URL(source.url).hostname.toLowerCase();\n  if (new URL(source.url).protocol !== "https:" || (finalHost !== "archive.org" && !finalHost.endsWith(".archive.org"))) throw new Error("SOURCE_REDIRECT_HOST_NOT_ALLOWED");
   const declared = Number(source.headers.get("content-length") || 0);
   if (!declared || declared !== file.sizeBytes) throw new Error("DOWNLOAD_LENGTH_MISMATCH");
 
