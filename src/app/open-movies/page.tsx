@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { listStoredMovieAssets } from "@/lib/movie-library/repository";\nimport type { StoredMovieAsset } from "@/lib/movie-library/types";
+import { listStoredMovieAssets } from "@/lib/movie-library/repository";
+import type { StoredMovieAsset } from "@/lib/movie-library/types";
 
 export const dynamic = "force-dynamic";
 
