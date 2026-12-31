@@ -171,7 +171,7 @@ export function Header() {
                     {href === "/reels" ? (
                       <Clapperboard className="h-3.5 w-3.5 shrink-0 text-accent" aria-hidden="true" />
                     ) : null}
-                    <span>{mobileLabel ?? label}</span>
+                    <span>{label}</span>
                     {href === "/library" && hydrated && watchlist.length > 0 ? (
                       <span className="rounded-full bg-accent/15 px-1.5 py-0.5 text-[10px] font-bold text-accent">
                         {watchlist.length}
@@ -241,7 +241,7 @@ export function Header() {
                   ) : null}
                 </span>
                 <span className="max-w-full truncate text-[10px] font-semibold leading-tight tracking-tight">
-                  {label}
+                  {mobileLabel ?? label}
                 </span>
               </Link>
             );
