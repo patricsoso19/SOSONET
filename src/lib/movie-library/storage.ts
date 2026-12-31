@@ -76,7 +76,7 @@ export async function storeAuthorizedMovie(movie: DiscoveredMovie, file: MovieSo
     id, source: movie.source, sourceId: movie.sourceId, title: movie.title,
     sourcePageUrl: movie.sourcePageUrl, licenseUrl: movie.licenseUrl, licenseKind: movie.licenseKind,
     sourceFileName: file.name, mimeType: file.mimeType, sizeBytes: bytes, sha256,
-    storageBucket: bucket, storagePath: objectPath, playbackUrl, downloadUrl: playbackUrl,
+    storageBucket: bucket, storagePath: objectPath, playbackUrl, downloadUrl: `${playbackUrl}?download=${encodeURIComponent(file.name.split("/").pop() || movie.title)}`,
     status: "stored", verifiedAt,
   };
 }
