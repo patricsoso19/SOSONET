@@ -24,7 +24,7 @@ export function Header() {
   const navItems = [
     { href: "/", label: t.navDiscover, icon: Home },
     { href: "/movies", label: t.navMovies, icon: Film },
-    { href: "/translated-movies", label: "Movies za Kutafsiriwa", icon: Languages },
+    { href: "/translated-movies", label: "Movies za Kutafsiriwa", mobileLabel: "Tafsiri", icon: Languages },
     { href: "/tv", label: t.navTv, icon: Tv },
     { href: "/reels", label: t.navReels, icon: Clapperboard },
     { href: "/library", label: t.navLibrary, icon: Bookmark },
@@ -100,7 +100,7 @@ export function Header() {
             aria-label={t.primaryNavAria}
             className="hidden items-center gap-1 border-t border-border/60 pt-2 md:flex"
           >
-            {navItems.map(({ href, label, icon: Icon }) => {
+            {navItems.map(({ href, label, mobileLabel, icon: Icon }) => {
               const active = href === "/" ? pathname === "/" : pathname.startsWith(href);
               return (
                 <Link
@@ -213,7 +213,7 @@ export function Header() {
           paddingBottom: "env(safe-area-inset-bottom, 0px)",
         }}
       >
-        <div className="grid h-16 grid-cols-5 items-stretch px-1">
+        <div className="grid h-16 grid-cols-6 items-stretch px-1">
           {navItems.map(({ href, label, icon: Icon }) => {
             const active = href === "/" ? pathname === "/" : pathname.startsWith(href);
             return (
