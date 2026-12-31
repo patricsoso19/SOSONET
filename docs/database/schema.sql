@@ -275,9 +275,9 @@ CREATE TABLE IF NOT EXISTS reel_comments (
 CREATE INDEX IF NOT EXISTS idx_reel_comments_reel ON reel_comments(reel_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_reel_comments_user ON reel_comments(user_id);
 
--- 5. Durable JSON documents for the current Reels jobs and engagement repositories.
--- These documents preserve the existing application data shape while moving it off
--- ephemeral Netlify function storage. Access only through server-side service-role calls.
+-- 5. Durable JSON documents for Reels jobs/engagement and the Nollywood source/enriched catalog.
+-- These documents preserve application data shapes while moving them off ephemeral
+-- Netlify function storage. Access only through server-side service-role calls.
 CREATE TABLE IF NOT EXISTS reel_storage_documents (
   document_key TEXT PRIMARY KEY CHECK (char_length(document_key) BETWEEN 1 AND 80),
   document_value JSONB NOT NULL,
@@ -288,3 +288,52 @@ CREATE TABLE IF NOT EXISTS reel_storage_documents (
 -- Always access this schema via server-only API routes using parameterized queries.
 -- If exposing via Supabase PostgREST, enable Row Level Security (RLS) on all user
 -- tables and restrict INSERT/UPDATE/DELETE policies to auth.uid() = user_id.
+
+
+-- 6. SosoNet authorized full-movie library.
+-- Video bytes live in a dedicated Supabase Storage bucket; this table stores verified metadata only.
+CREATE TABLE IF NOT EXISTS sosonet_movie_assets (
+  id UUID PRIMARY KEY,
+  source TEXT NOT NULL CHECK (source IN ('internet_archive', 'creative_commons', 'official_distributor', 'government_archive', 'licensed_partner')),
+  source_id TEXT NOT NULL,
+  title TEXT NOT NULL,
+  source_page_url TEXT NOT NULL,
+  license_url TEXT NOT NULL,
+  license_kind TEXT NOT NULL CHECK (license_kind IN ('public_domain', 'cc0', 'cc_by', 'cc_by_sa', 'cc_by_nd')),
+  source_file_name TEXT NOT NULL,
+  mime_type TEXT NOT NULL,
+  size_bytes BIGINT NOT NULL CHECK (size_bytes > 0),
+  sha256 TEXT NOT NULL CHECK (sha256 ~ '^[a-f0-9]{64}$'),
+  storage_bucket TEXT NOT NULL,
+  storage_path TEXT NOT NULL,
+  playback_url TEXT NOT NULL,
+  download_url TEXT NOT NULL,
+  status TEXT NOT NULL CHECK (status IN ('stored', 'failed', 'needs_review')),
+  verified_at TIMESTAMPTZ NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (source, source_id)
+);
+CREATE INDEX IF NOT EXISTS idx_sosonet_movie_assets_status ON sosonet_movie_assets(status, verified_at DESC);
+CREATE INDEX IF NOT EXISTS idx_sosonet_movie_assets_sha256 ON sosonet_movie_assets(sha256);
+ALTER TABLE sosonet_movie_assets ENABLE ROW LEVEL SECURITY;
+-- No anon/authenticated policies: only server-side service-role requests may access this table.
+
+CREATE TABLE IF NOT EXISTS sosonet_movie_ingestion_jobs (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  source TEXT NOT NULL,
+  query TEXT NOT NULL,
+  page INTEGER NOT NULL DEFAULT 1,
+  status TEXT NOT NULL CHECK (status IN ('queued', 'running', 'completed', 'partial', 'failed')),
+  discovered_count INTEGER NOT NULL DEFAULT 0,
+  eligible_count INTEGER NOT NULL DEFAULT 0,
+  acquired_count INTEGER NOT NULL DEFAULT 0,
+  verified_count INTEGER NOT NULL DEFAULT 0,
+  failed_count INTEGER NOT NULL DEFAULT 0,
+  skipped_duplicate_count INTEGER NOT NULL DEFAULT 0,
+  cursor JSONB NOT NULL DEFAULT '{}'::jsonb,
+  errors JSONB NOT NULL DEFAULT '[]'::jsonb,
+  started_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  completed_at TIMESTAMPTZ
+);
+CREATE INDEX IF NOT EXISTS idx_sosonet_movie_ingestion_jobs_status ON sosonet_movie_ingestion_jobs(status, updated_at DESC);

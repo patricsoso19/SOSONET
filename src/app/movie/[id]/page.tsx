@@ -6,6 +6,7 @@ import { Calendar, Clock, Globe, Layers, MapPin, Play, Star } from "lucide-react
 import { Badge } from "@/components/ui/Badge";
 import { SetupNotice } from "@/components/ui/States";
 import { LibraryActionButtons } from "@/components/media/LibraryActionButtons";
+import { PosterArtwork } from "@/components/media/PosterArtwork";
 import { MediaCarousel } from "@/components/media/MediaCarousel";
 import { RelatedReelsSection } from "@/components/reels/RelatedReelsSection";
 import { CastGrid } from "@/features/details/CastGrid";
@@ -31,8 +32,10 @@ import { getServerI18n } from "@/lib/i18n/server";
 import { getMediaProvider, MediaProviderError, type MovieDetail } from "@/lib/media-provider";
 import { getNollywoodYouTubeDetail } from "@/lib/nollywood/youtube-discovery";
 import { normalizeNollywoodYouTubeMovie } from "@/lib/nollywood/standard-detail";
+import { getPersistedNollywoodMovieDetail, mergeVerifiedMovieDetail } from "@/lib/nollywood/persisted-details";
 import { getRelatedReelsForMedia } from "@/lib/reels/feed";
 import { parsePositiveInt } from "@/lib/security";
+import { findStoredMovieAsset } from "@/lib/movie-library/repository";
 
 export const dynamic = "force-dynamic";
 
@@ -44,6 +47,15 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { id } = await params;
   const { tmdbLanguage } = await getServerI18n();
+
+  if (id.startsWith("ia-")) {
+    try {
+      const asset = await findStoredMovieAsset(id.slice(3));
+      return asset ? { title: asset.title, description: `Verified full-length movie. Licence: ${asset.licenseKind.replaceAll("_", " ")}.` } : { title: "Movie" };
+    } catch {
+      return { title: "Movie" };
+    }
+  }
 
   if (id.startsWith("yt-")) {
     const video = await getNollywoodYouTubeDetail(id.slice(3));
@@ -99,10 +111,48 @@ export default async function MovieDetailPage({
   const { id } = await params;
   const { t, tmdbLanguage } = await getServerI18n();
 
+  if (id.startsWith("ia-")) {
+    let asset;
+    try {
+      asset = await findStoredMovieAsset(id.slice(3));
+    } catch {
+      notFound();
+    }
+    if (!asset) notFound();
+    return (
+      <main className="mx-auto w-full max-w-6xl space-y-6 px-4 py-8 sm:px-6">
+        <ScrollToTopOnMount />
+        <div className="space-y-2">
+          <p className="text-xs font-bold uppercase tracking-[0.2em] text-accent">SosoNet verified movie</p>
+          <h1 className="font-display text-3xl font-bold text-text sm:text-4xl">{asset.title}</h1>
+          <p className="text-sm text-text-muted">Full-length file · {asset.mimeType} · {(asset.sizeBytes / (1024 * 1024)).toFixed(1)} MB</p>
+        </div>
+        <div className="overflow-hidden rounded-2xl border border-border bg-black">
+          <video className="aspect-video w-full" controls playsInline preload="metadata" src={asset.playbackUrl}>
+            Your browser does not support HTML video playback.
+          </video>
+        </div>
+        <section className="space-y-3 rounded-2xl border border-border bg-surface p-5">
+          <h2 className="font-display text-lg font-bold text-text">Verified source and licence</h2>
+          <p className="text-sm text-text-muted">Licence: {asset.licenseKind.replaceAll("_", " ")}</p>
+          <p className="break-all text-xs text-text-muted">SHA-256: {asset.sha256}</p>
+          <p className="text-xs text-text-muted">Verified: {new Date(asset.verifiedAt).toLocaleString()}</p>
+          <div className="flex flex-wrap gap-4 text-sm font-semibold">
+            <a className="text-accent hover:underline" href={asset.downloadUrl}>Download verified movie</a>
+            <a className="text-text-muted hover:underline" href={asset.sourcePageUrl} target="_blank" rel="noopener noreferrer">Original source record</a>
+          </div>
+        </section>
+      </main>
+    );
+  }
+
   const youtubeVideo = id.startsWith("yt-")
     ? await getNollywoodYouTubeDetail(id.slice(3))
     : null;
   if (id.startsWith("yt-") && !youtubeVideo) notFound();
+  const persistedNollywoodMovie = youtubeVideo
+    ? await getPersistedNollywoodMovieDetail(youtubeVideo.videoId)
+    : null;
 
   if (id.startsWith("custom-")) {
     const entry = await getManagedTitleById(id.slice("custom-".length));
@@ -146,14 +196,11 @@ export default async function MovieDetailPage({
 
           <div className="relative flex flex-col gap-6 p-5 sm:flex-row sm:gap-8 sm:p-8 lg:p-10">
             <div className="relative mx-auto aspect-[2/3] w-44 shrink-0 overflow-hidden rounded-xl border border-white/20 bg-[#090c12] shadow-2xl sm:mx-0 sm:w-56 lg:w-64">
-              <Image
+              <PosterArtwork
                 src={posterUrl}
                 alt={entry.title}
-                fill
-                preload
-                unoptimized={!isTmdbImageUrl(posterUrl)}
+                priority
                 sizes="(max-width: 640px) 176px, (max-width: 1024px) 224px, 256px"
-                className="object-cover opacity-100"
               />
             </div>
 
@@ -278,7 +325,10 @@ export default async function MovieDetailPage({
   let movie: MovieDetail;
   try {
     movie = youtubeVideo
-      ? await normalizeNollywoodYouTubeMovie(youtubeVideo, provider, tmdbLanguage)
+      ? mergeVerifiedMovieDetail(
+          persistedNollywoodMovie ?? undefined,
+          await normalizeNollywoodYouTubeMovie(youtubeVideo, provider, tmdbLanguage),
+        )
       : await provider.getMovieDetail(movieId!, undefined, tmdbLanguage);
   } catch (error) {
     if (error instanceof MediaProviderError && error.code === "NOT_FOUND") {
@@ -299,13 +349,19 @@ export default async function MovieDetailPage({
   const backdropUrl = buildImageUrl(override?.backdropUrl ?? movie.backdropPath ?? (youtubeVideo ? movie.posterPath : null), "original");
   const posterUrl =
     buildImageUrl(override?.posterUrl ?? movie.posterPath, "w500") ?? "/images/poster-fallback.svg";
-  // Nollywood source thumbnails must never change the shared portrait movie-detail poster frame.
-  const isLandscapePoster = !youtubeVideo && !override?.posterUrl && movie.artworkType === "landscape_thumbnail";
+  // Nollywood detail artwork uses a wide rectangular frame and fills it without letterboxing.
+  const isNollywoodDetail = Boolean(youtubeVideo);
+  const isLandscapePoster = !override?.posterUrl && movie.artworkType === "landscape_thumbnail";
   const overview = movie.overview?.trim() || override?.overview?.trim() || "";
   const trailer = pickPrimaryOfficialTrailer(movie.videos, override?.trailerUrl);
   const hasTrailer = Boolean(trailer.youtubeKey || trailer.directVideoUrl);
-  const countries =
-    override?.productionCountry ? [override.productionCountry] : movie.productionCountries;
+  const countries = override?.productionCountry
+    ? [override.productionCountry]
+    : movie.productionCountries.length > 0
+      ? movie.productionCountries
+      : youtubeVideo
+        ? ["Nigeria"]
+        : [];
 
   const jsonLd = {
     "@context": "https://schema.org",
@@ -346,7 +402,7 @@ export default async function MovieDetailPage({
             quality={90}
             unoptimized={!isTmdbImageUrl(backdropUrl)}
             sizes="(max-width: 1600px) 100vw, 1600px"
-            className="object-cover object-[50%_20%] opacity-100"
+            className={`object-cover object-center opacity-100 ${youtubeVideo ? "scale-[1.55] origin-center" : ""}`}
           />
         ) : null}
         <div
@@ -359,26 +415,15 @@ export default async function MovieDetailPage({
         />
 
         <div className="relative flex flex-col gap-6 p-5 sm:flex-row sm:gap-8 sm:p-8 lg:p-10">
-          <div className={`relative mx-auto shrink-0 overflow-hidden rounded-xl border border-white/20 bg-[#090c12] shadow-2xl sm:mx-0 ${isLandscapePoster ? "aspect-video w-full max-w-[560px] sm:w-[360px] lg:w-[440px]" : "aspect-[2/3] w-44 sm:w-56 lg:w-64"}`}>
-            {isLandscapePoster ? (
-              <Image
-                src={posterUrl}
-                alt=""
-                aria-hidden="true"
-                fill
-                unoptimized={!isTmdbImageUrl(posterUrl)}
-                sizes="(max-width: 640px) 100vw, 440px"
-                className="scale-110 object-cover opacity-45 blur-xl"
-              />
-            ) : null}
-            <Image
+          <div className={`relative mx-auto ${isNollywoodDetail ? "aspect-video w-full max-w-[420px] shrink-0 border-0" : "aspect-[2/3] w-44 shrink-0 border border-white/20 sm:w-56 lg:w-64"} overflow-hidden rounded-xl shadow-2xl sm:mx-0`}>
+            <PosterArtwork
               src={posterUrl}
               alt={movie.title}
-              fill
-              preload
-              unoptimized={!isTmdbImageUrl(posterUrl)}
-              sizes={isLandscapePoster ? "(max-width: 640px) 100vw, 440px" : "(max-width: 640px) 176px, (max-width: 1024px) 224px, 256px"}
-              className={isLandscapePoster ? "relative z-[1] object-contain opacity-100 drop-shadow-[0_10px_24px_rgba(0,0,0,0.6)]" : "object-cover opacity-100"}
+              isLandscape={isLandscapePoster}
+              fit={isNollywoodDetail ? "cover" : "contain"}
+              coverZoom={isNollywoodDetail}
+              priority
+              sizes="(max-width: 640px) 176px, (max-width: 1024px) 224px, 256px"
             />
           </div>
 
@@ -403,10 +448,16 @@ export default async function MovieDetailPage({
                   </span>
                 </span>
               ) : null}
-              {formatYear(movie.releaseDate) ? (
+              {(formatYear(movie.releaseDate) || movie.releaseYear) ? (
                 <span className="inline-flex items-center gap-1.5">
                   <Calendar className="h-4 w-4 text-slate-200" />
-                  {formatYear(movie.releaseDate)}
+                  {formatYear(movie.releaseDate) || movie.releaseYear || ""}
+                </span>
+              ) : null}
+              {youtubeVideo && countries.length > 0 ? (
+                <span className="inline-flex items-center gap-1.5">
+                  <MapPin className="h-4 w-4 text-slate-200" />
+                  {countries.slice(0, 2).join(", ")}
                 </span>
               ) : null}
               {movie.runtime && movie.runtime > 0 ? (
@@ -421,7 +472,7 @@ export default async function MovieDetailPage({
                   {getLanguageName(movie.originalLanguage)}
                 </span>
               ) : null}
-              {countries.length > 0 ? (
+              {!youtubeVideo && countries.length > 0 ? (
                 <span className="inline-flex items-center gap-1.5">
                   <MapPin className="h-4 w-4 text-slate-200" />
                   {countries.slice(0, 2).join(", ")}
@@ -432,7 +483,7 @@ export default async function MovieDetailPage({
             <div className="flex flex-wrap gap-2">
               {movie.genres.map((genre) => (
                 <Link key={genre.id} href={`/movies?genre=${genre.id}`}>
-                  <Badge className="border-white/25 bg-black/40 text-white backdrop-blur-md hover:bg-black/65">
+                  <Badge variant="accent" className="border-accent/40 bg-accent/15 text-amber-100 hover:bg-accent/25">
                     {genre.name}
                   </Badge>
                 </Link>
@@ -471,8 +522,9 @@ export default async function MovieDetailPage({
       <TitleActions
         title={movie.title}
         mediaType="movie"
-        watchNowUrl={override?.watchNowUrl ?? null}
+        watchNowUrl={override?.watchNowUrl ?? movie.watchProviders?.link ?? null}
         downloadUrl={override?.downloadUrl ?? null}
+        youtubeVideoId={youtubeVideo?.videoId ?? null}
       />
 
       {/* 4. Full Movie Information & Crew */}

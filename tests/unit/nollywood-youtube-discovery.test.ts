@@ -4,6 +4,7 @@ vi.mock("server-only", () => ({}));
 vi.mock("next/cache", () => ({ unstable_cache: (fn: (...args: unknown[]) => unknown) => fn }));
 
 import {
+  getNollywoodDiscoveryAudit,
   getNollywoodYouTubeDetail,
   getTrendingNollywoodVideos,
 } from "@/lib/nollywood/youtube-discovery";
@@ -24,7 +25,7 @@ afterEach(() => {
 });
 
 describe("verified Nollywood YouTube discovery", () => {
-  it("keeps only full-length 2026 movies from allow-listed Nigerian film channels and ranks real views", async () => {
+  it("includes full-length uploads from every year on allow-listed film channels and ranks by current engagement", async () => {
     vi.stubEnv("YOUTUBE_API_KEY", "test-server-key");
 
     const searchItems = [
@@ -134,7 +135,7 @@ describe("verified Nollywood YouTube discovery", () => {
 
     const results = await getTrendingNollywoodVideos(20);
 
-    expect(results).toHaveLength(11);
+    expect(results).toHaveLength(12);
     const liveResult = results.find((item) => item.href === "/movie/yt-AAAAAAAAAAA");
     expect(liveResult).toMatchObject({
       title: "THE 2026 HIT",
@@ -142,15 +143,18 @@ describe("verified Nollywood YouTube discovery", () => {
       sourcePublishedAt: "2026-12-10T18:00:00Z",
       artworkType: "landscape_thumbnail",
       overview: "",
-      originCountry: ["NG"],
+      releaseYear: null,
       rating: 0,
+      runtime: null,
+      runtimeSourceUrl: null,
       popularity: 2_500_000,
       href: "/movie/yt-AAAAAAAAAAA",
       badgeLabel: "Nollywood",
     });
     expect(liveResult?.posterPath).toContain("AAAAAAAAAAA");
-    expect(results.every((item) => item.releaseDate === null && item.sourcePublishedAt?.startsWith("2026-"))).toBe(true);
-    expect(results.some((item) => item.href === "/movie/yt-BBBBBBBBBBB")).toBe(false);
+    expect(liveResult).not.toHaveProperty("originCountry");
+    expect(results.every((item) => item.releaseDate == null || Boolean(item.releaseDateSourceUrl && item.releaseYear === item.releaseDate.slice(0, 4)))).toBe(true);
+    expect(results.some((item) => item.href === "/movie/yt-BBBBBBBBBBB")).toBe(true);
     expect(fetchMock).toHaveBeenCalled();
   });
 
@@ -187,11 +191,11 @@ describe("verified Nollywood YouTube discovery", () => {
       likes: 45_000,
       durationMinutes: 130,
       watchUrl: "https://www.youtube.com/watch?v=AAAAAAAAAAA",
-      media: { releaseDate: null, sourcePublishedAt: "2026-12-10T18:00:00Z", artworkType: "landscape_thumbnail", overview: "", href: "/movie/yt-AAAAAAAAAAA" },
+      media: { releaseDate: null, sourcePublishedAt: "2026-12-10T18:00:00Z", artworkType: "landscape_thumbnail", overview: "", runtime: null, runtimeSourceUrl: null, href: "/movie/yt-AAAAAAAAAAA" },
     });
   });
 
-  it("keeps ten verified 2026 titles available when YouTube API requests fail", async () => {
+  it("keeps ten curated full-length upload records available when YouTube API requests fail", async () => {
     vi.stubEnv("YOUTUBE_API_KEY", "test-server-key");
     vi.spyOn(console, "error").mockImplementation(() => {});
     vi.stubGlobal(
@@ -202,12 +206,15 @@ describe("verified Nollywood YouTube discovery", () => {
     const results = await getTrendingNollywoodVideos(20);
     expect(results).toHaveLength(10);
     expect(new Set(results.map((item) => item.href)).size).toBe(results.length);
-    expect(results.every((item) => item.releaseDate === null && item.sourcePublishedAt?.startsWith("2026-"))).toBe(true);
+    expect(results.every((item) => item.sourcePublishedAt?.startsWith("2026-") && (item.releaseDate == null || Boolean(item.releaseDateSourceUrl && item.releaseYear === item.releaseDate.slice(0, 4))))).toBe(true);
     expect(results.every((item) => item.href?.startsWith("/movie/yt-"))).toBe(true);
     expect(results.every((item) => item.artworkType === "landscape_thumbnail")).toBe(true);
     expect(results.every((item) => item.posterPath?.startsWith("https://i.ytimg.com/"))).toBe(true);
     expect(results.every((item) => item.metadataEnrichmentStatus === "verified" && Boolean(item.synopsisSourceUrl) && item.overview.trim().length > 100)).toBe(true);
     expect(results.every((item) => item.rating === 0)).toBe(true);
+    expect(results.every((item) => item.runtime === null && item.runtimeSourceUrl == null)).toBe(true);
+    const okosisi = results.find((item) => item.title === "OKOSISI");
+    expect(okosisi?.genreIds).toEqual([18, 10751]);
   });
 
   it("serves a verified cached detail page if YouTube is temporarily unavailable", async () => {
@@ -221,11 +228,46 @@ describe("verified Nollywood YouTube discovery", () => {
     const detail = await getNollywoodYouTubeDetail("CKkuFOL0LSk");
     expect(detail).toMatchObject({
       videoId: "CKkuFOL0LSk",
-      media: { title: "OKOSISI", releaseDate: null, sourcePublishedAt: "2026-12-12", artworkType: "landscape_thumbnail", metadataEnrichmentStatus: "verified", synopsisSourceUrl: "https://www.nollywood.com/movies/okosisi-2026" },
+      media: { title: "OKOSISI", releaseDate: "2026-12-12", releaseYear: "2026", releaseDateSourceUrl: "https://www.nollywood.com/movies/okosisi-2026", sourcePublishedAt: "2026-12-12", artworkType: "landscape_thumbnail", metadataEnrichmentStatus: "verified", synopsisSourceUrl: "https://www.nollywood.com/movies/okosisi-2026" },
       channelTitle: "Uche Montana TV",
       watchUrl: "https://www.youtube.com/watch?v=CKkuFOL0LSk",
     });
     expect(detail?.media.overview).toContain("traditional title places growing pressure");
+  });
+
+  it("follows YouTube continuation tokens until each configured channel is exhausted", async () => {
+    vi.stubEnv("YOUTUBE_API_KEY", "test-server-key");
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = new URL(String(input));
+      if (!url.pathname.endsWith("/search")) return jsonResponse({ items: [] });
+      if (url.searchParams.get("channelId") === TRUSTED_CHANNEL && !url.searchParams.has("pageToken")) {
+        return jsonResponse({ items: [], nextPageToken: "CONTINUATION_PAGE_2" });
+      }
+      return jsonResponse({ items: [] });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const audit = await getNollywoodDiscoveryAudit();
+    const trustedSource = audit.sources.find((source) => source.channelId === TRUSTED_CHANNEL);
+
+    expect(trustedSource).toMatchObject({
+      pagesFetched: 2,
+      exhausted: true,
+      failedPages: 0,
+    });
+    expect(fetchMock.mock.calls.some(([input]) =>
+      new URL(String(input)).searchParams.get("pageToken") === "CONTINUATION_PAGE_2",
+    )).toBe(true);
+  });
+
+  it("reports live discovery as blocked rather than complete when the YouTube API key is absent", async () => {
+    vi.stubEnv("YOUTUBE_API_KEY", "");
+    const audit = await getNollywoodDiscoveryAudit();
+
+    expect(audit.configured).toBe(false);
+    expect(audit.sources).toHaveLength(4);
+    expect(audit.sources.every((source) => source.exhausted === false && source.failedPages === 1)).toBe(true);
+    expect(audit.rawSearchResultCount).toBe(0);
   });
 
   it("rejects malformed video IDs before calling YouTube", async () => {
