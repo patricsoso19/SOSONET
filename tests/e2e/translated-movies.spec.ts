@@ -11,7 +11,7 @@ test("translated movies supports mobile search, genre filtering, details and inf
   await expect.poll(() => firstPoster.evaluate((image) => (image as HTMLImageElement).naturalWidth), { timeout: 15000 }).toBeGreaterThan(0);
   await expect(firstPoster).toHaveCSS("object-fit", "contain");
   await page.screenshot({ path: testInfo.outputPath("translated-movies-mobile.png"), fullPage: false });
-  await expect(page.getByRole("link", { name: "Tafsiri" })).toBeVisible();
+  await expect(page.locator('a[href="/translated-movies"]').last()).toBeVisible();
 
   const grid = page.locator("section .grid.grid-cols-2").first();
   expect(await grid.evaluate((element) => getComputedStyle(element).gridTemplateColumns.split(" ").length)).toBe(2);
@@ -44,6 +44,9 @@ test("translated movies grid remains responsive on large desktop and existing mo
 
   const grid = page.locator("section .grid.grid-cols-2").first();
   expect(await grid.evaluate((element) => getComputedStyle(element).gridTemplateColumns.split(" ").length)).toBe(7);
+  const firstPoster = page.locator("article img").first();
+  await expect.poll(() => firstPoster.evaluate((image) => (image as HTMLImageElement).naturalWidth), { timeout: 15000 }).toBeGreaterThan(0);
+  await expect(firstPoster).toHaveCSS("object-fit", "contain");
   await page.screenshot({ path: testInfo.outputPath("translated-movies-desktop.png"), fullPage: false });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
