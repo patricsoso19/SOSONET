@@ -4,9 +4,9 @@ export interface TranslatedMovie {
  id:string; source:string; sourceId:string; title:string; description:string; alternateTitles:string[];
  posterUrl:string; releaseYear:string|null; genres:string[]; genreEvidence:"description"|"unverified";
  country:string; director:string; cast:string; runtime:string;
- sourceMetadata:Record<string,string|number|boolean|string[]|number[]>;
+ sourceMetadata:Record<string,unknown>;
 }
-const records=(catalog as {records:TranslatedMovie[]}).records;
+const records=(catalog as unknown as {records:TranslatedMovie[]}).records;
 const genreRules: Array<[string, RegExp]> = [
  ["Action", /\b(action|fight|fighting|battle|combat|assassin|warrior|mission|revenge|chase|explosion|heist|rescue)\b/i],
  ["Adventure", /\b(adventure|journey|quest|expedition|explore|treasure|survival)\b/i],
