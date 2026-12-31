@@ -7,7 +7,7 @@ test("translated movies supports mobile search, genre filtering, details and inf
 
   await expect(page.getByRole("heading", { name: "Movies za Kutafsiriwa" })).toBeVisible();
   await expect(page.getByText("440 kati ya 440 movies")).toBeVisible();
-  const firstPoster = page.locator("article img").first();
+  const firstPoster = page.locator("article img[alt]").first();
   await expect.poll(() => firstPoster.evaluate((image) => (image as HTMLImageElement).naturalWidth), { timeout: 15000 }).toBeGreaterThan(0);
   await expect(firstPoster).toHaveCSS("object-fit", "contain");
   await page.screenshot({ path: testInfo.outputPath("translated-movies-mobile.png"), fullPage: false });
@@ -44,7 +44,7 @@ test("translated movies grid remains responsive on large desktop and existing mo
 
   const grid = page.locator("section .grid.grid-cols-2").first();
   expect(await grid.evaluate((element) => getComputedStyle(element).gridTemplateColumns.split(" ").length)).toBe(7);
-  const firstPoster = page.locator("article img").first();
+  const firstPoster = page.locator("article img[alt]").first();
   await expect.poll(() => firstPoster.evaluate((image) => (image as HTMLImageElement).naturalWidth), { timeout: 15000 }).toBeGreaterThan(0);
   await expect(firstPoster).toHaveCSS("object-fit", "contain");
   await page.screenshot({ path: testInfo.outputPath("translated-movies-desktop.png"), fullPage: false });
