@@ -55,5 +55,5 @@ export function filterTranslatedMovies(input:{genre?:string;query?:string}={}):T
 }
 export function paginateTranslatedMovies<T>(items:T[],page:number,pageSize:number):T[]{const safePage=Math.max(1,Math.floor(page));const size=Math.max(1,Math.min(100,Math.floor(pageSize)));return items.slice((safePage-1)*size,safePage*size);}
 export function toTranslatedMediaSummary(movie:TranslatedMovie,index:number):MediaSummary{
- return {id:index+1,mediaType:"movie",title:movie.title,originalTitle:movie.title,overview:movie.description,posterPath:getTranslatedMoviePoster(movie),backdropPath:null,releaseDate:null,releaseYear:movie.releaseYear,rating:0,voteCount:0,popularity:0,originalLanguage:"und",genreIds:[],adult:false,href:`/translated-movies/${encodeURIComponent(movie.id)}`,badgeLabel:"Movies za Kutafsiriwa"};
+ return {id:index+1,mediaType:"movie",title:movie.title,originalTitle:movie.title,overview:movie.description,posterPath:getTranslatedMoviePoster(movie),backdropPath:null,releaseDate:null,releaseYear:movie.releaseYear,artworkType:"source_artwork",rating:0,voteCount:0,popularity:0,originalLanguage:"und",genreIds:[],adult:false,href:`/translated-movies/${encodeURIComponent(movie.id)}`,badgeLabel:"Movies za Kutafsiriwa"};
 }
