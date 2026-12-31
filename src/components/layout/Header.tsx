@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Bookmark, Clapperboard, Film, Home, Moon, Sun, Tv } from "lucide-react";
+import { Bookmark, Clapperboard, Film, Home, Languages, Moon, Sun, Tv } from "lucide-react";
 import { useTheme } from "@/components/providers/AppProviders";
 import { useI18n } from "@/features/i18n/I18nContext";
 import { useLibrary } from "@/features/library/LibraryContext";
@@ -24,6 +24,7 @@ export function Header() {
   const navItems = [
     { href: "/", label: t.navDiscover, icon: Home },
     { href: "/movies", label: t.navMovies, icon: Film },
+    { href: "/translated-movies", label: "Movies za Kutafsiriwa", icon: Languages },
     { href: "/tv", label: t.navTv, icon: Tv },
     { href: "/reels", label: t.navReels, icon: Clapperboard },
     { href: "/library", label: t.navLibrary, icon: Bookmark },
