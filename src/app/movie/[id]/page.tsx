@@ -48,6 +48,15 @@ export async function generateMetadata({
   const { id } = await params;
   const { tmdbLanguage } = await getServerI18n();
 
+  if (id.startsWith("ia-")) {
+    try {
+      const asset = await findStoredMovieAsset(id.slice(3));
+      return asset ? { title: asset.title, description: `Verified full-length movie. Licence: ${asset.licenseKind.replaceAll("_", " ")}.` } : { title: "Movie" };
+    } catch {
+      return { title: "Movie" };
+    }
+  }
+
   if (id.startsWith("yt-")) {
     const video = await getNollywoodYouTubeDetail(id.slice(3));
     return video ? { title: video.media.title } : { title: "Movie" };
@@ -101,6 +110,41 @@ export default async function MovieDetailPage({
 }) {
   const { id } = await params;
   const { t, tmdbLanguage } = await getServerI18n();
+
+  if (id.startsWith("ia-")) {
+    let asset;
+    try {
+      asset = await findStoredMovieAsset(id.slice(3));
+    } catch {
+      notFound();
+    }
+    if (!asset) notFound();
+    return (
+      <main className="mx-auto w-full max-w-6xl space-y-6 px-4 py-8 sm:px-6">
+        <ScrollToTopOnMount />
+        <div className="space-y-2">
+          <p className="text-xs font-bold uppercase tracking-[0.2em] text-accent">SosoNet verified movie</p>
+          <h1 className="font-display text-3xl font-bold text-text sm:text-4xl">{asset.title}</h1>
+          <p className="text-sm text-text-muted">Full-length file · {asset.mimeType} · {(asset.sizeBytes / (1024 * 1024)).toFixed(1)} MB</p>
+        </div>
+        <div className="overflow-hidden rounded-2xl border border-border bg-black">
+          <video className="aspect-video w-full" controls playsInline preload="metadata" src={asset.playbackUrl}>
+            Your browser does not support HTML video playback.
+          </video>
+        </div>
+        <section className="space-y-3 rounded-2xl border border-border bg-surface p-5">
+          <h2 className="font-display text-lg font-bold text-text">Verified source and licence</h2>
+          <p className="text-sm text-text-muted">Licence: {asset.licenseKind.replaceAll("_", " ")}</p>
+          <p className="break-all text-xs text-text-muted">SHA-256: {asset.sha256}</p>
+          <p className="text-xs text-text-muted">Verified: {new Date(asset.verifiedAt).toLocaleString()}</p>
+          <div className="flex flex-wrap gap-4 text-sm font-semibold">
+            <a className="text-accent hover:underline" href={asset.downloadUrl}>Download verified movie</a>
+            <a className="text-text-muted hover:underline" href={asset.sourcePageUrl} target="_blank" rel="noopener noreferrer">Original source record</a>
+          </div>
+        </section>
+      </main>
+    );
+  }
 
   const youtubeVideo = id.startsWith("yt-")
     ? await getNollywoodYouTubeDetail(id.slice(3))
