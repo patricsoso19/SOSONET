@@ -14,6 +14,7 @@ import { ScrollToTopOnMount } from "@/components/layout/ScrollToTopOnMount";
 import { InlineTrailerSection } from "@/features/details/InlineTrailerSection";
 import { TitleActions } from "@/features/details/TitleActions";
 import { HistoryTracker } from "@/features/library/HistoryTracker";
+import { MoviePurchaseGate } from "@/components/payments/MoviePurchaseGate";
 import { findOverrideByTmdb, getManagedTitleById } from "@/lib/catalog/store";
 import { managedTitleToSummary } from "@/lib/catalog/types";
 import {
@@ -230,12 +231,14 @@ export default async function MovieDetailPage({
         />
 
         {/* 3. Direct Watch Now & Download Movie */}
-        <TitleActions
-          title={entry.title}
-          mediaType="movie"
-          watchNowUrl={entry.watchNowUrl}
-          downloadUrl={entry.downloadUrl}
-        />
+        <MoviePurchaseGate movieKey={`custom-${entry.id}`}>
+          <TitleActions
+            title={entry.title}
+            mediaType="movie"
+            watchNowUrl={entry.watchNowUrl}
+            downloadUrl={entry.downloadUrl}
+          />
+        </MoviePurchaseGate>
 
         {/* 4. Movie Information */}
         <section className="rounded-2xl border border-border bg-surface p-5 sm:p-6">
@@ -474,13 +477,15 @@ export default async function MovieDetailPage({
       />
 
       {/* 3. Direct Watch Now & Download Movie */}
-      <TitleActions
-        title={movie.title}
-        mediaType="movie"
-        watchNowUrl={override?.watchNowUrl ?? movie.watchProviders?.link ?? null}
-        downloadUrl={override?.downloadUrl ?? null}
-        youtubeVideoId={youtubeVideo?.videoId ?? null}
-      />
+      <MoviePurchaseGate movieKey={youtubeVideo ? `yt-${youtubeVideo.videoId}` : String(movie.id)}>
+        <TitleActions
+          title={movie.title}
+          mediaType="movie"
+          watchNowUrl={override?.watchNowUrl ?? movie.watchProviders?.link ?? null}
+          downloadUrl={override?.downloadUrl ?? null}
+          youtubeVideoId={youtubeVideo?.videoId ?? null}
+        />
+      </MoviePurchaseGate>
 
       {/* 4. Full Movie Information & Crew */}
       <section className="rounded-2xl border border-border bg-surface p-5 sm:p-6">
