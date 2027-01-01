@@ -46,6 +46,7 @@ jobs:
         run: npm run test
 
       - name: Production build
+        if: always()
         run: npm run build
         env:
           NEXT_PUBLIC_SITE_URL: http://localhost:3000
