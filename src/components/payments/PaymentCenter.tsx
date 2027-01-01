@@ -74,7 +74,7 @@ export default function PaymentCenter({ movieKey }: { movieKey?: string | null }
     <header className="mb-7">
       <p className="text-xs font-semibold uppercase tracking-[0.2em] text-red-400">SOSONET PAYMENTS</p>
       <h1 className="mt-2 text-3xl font-bold">Nunua na uanze kutazama</h1>
-      <p className="mt-2 max-w-2xl text-sm text-zinc-400">Lipa kwa Mobile Money. PIN yako inaingizwa kwenye simu kupitia mtandao wako, si kwenye SosoNet.</p>
+      <p className="mt-2 max-w-2xl text-sm text-zinc-400">Lipa kwa Mobile Money. PIN yako inaingizwa kwenye simu kupitia mtandao wako, si kwenye SosoNet. Akaunti lazima iwe na email au namba ya simu iliyothibitishwa.</p>
     </header>
     <section className="mb-8 rounded-2xl border border-white/10 bg-zinc-900 p-4">
       <label className="mb-2 block text-sm font-medium" htmlFor="payment-phone">Namba ya simu ya Mobile Money</label>
