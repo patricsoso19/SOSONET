@@ -29,14 +29,21 @@ Five SQL files exist in `docs/database/migrations`:
 - The security migration duplicates some RLS/grant work already in the main migration. The main migration creates service_role policies; security migration intentionally creates no policies. Service role normally bypasses RLS, so those policies are not needed for its access.
 - The main migration has `DROP POLICY IF EXISTS` for six specifically named policies. On the current database the payment tables do not exist, so there are no existing payment policies to remove; nevertheless, these are DROP operations and should be removed from a clean first-install script where possible.
 
-## Recommended safe path (not yet executed)
+## Canonical first-install migration (prepared; not executed)
 
-1. Do not run all five files.
-2. Reconcile them into one canonical, reviewed first-install migration. Keep the final entitlement function snapshot-based. Include the needed unique/provider indexes explicitly. Use one consistent identity column type.
-3. Validate the canonical SQL against an isolated Supabase branch with no production customer data.
-4. Run schema, RLS, grants, function, duplicate grant and subscription/movie entitlement tests in that branch.
-5. Export and verify a recoverable production backup before any production change.
-6. Obtain separate explicit authorization before applying anything to sosonet-production.
+A consolidated draft now exists at `docs/database/migrations/2027-01-01-sonicpesa-payments-canonical.sql`. It is the only candidate migration for a future first install; do not apply the five legacy files sequentially. The draft uses one consistent UUID payment-owner ID, immutable checkout snapshots, separate subscription and movie entitlements, a unique provider transaction ID index, one atomic entitlement function, and server-only grants with RLS enabled. It avoids `DROP`, `UPDATE` backfills, and changes to existing application tables. The original five files remain as historical review material and are not a deployment sequence.
+
+The application identity resolver was also changed to map the stable SosoNet auth user ID to one payment owner UUID. A verified email or phone remains a checkout eligibility requirement, but mutable email/phone hashes are no longer used as ownership keys. This prevents contact changes or recycled contact details from reassigning another account's purchase history. The updated unit tests cover verified-contact gating and stable ownership across an email change.
+
+## Required validation path (not yet completed)
+
+1. Do not run all five legacy files.
+2. Validate the canonical SQL against an isolated Supabase development branch with no production customer data.
+3. Run schema, RLS, grants, function, duplicate grant, persistence, rollback and subscription/movie entitlement tests in that branch.
+4. Export and verify a recoverable production backup before any production change.
+5. Obtain separate explicit authorization before applying anything to sosonet-production.
+
+Branching blocker: the connected organization was previously verified as Free Plan. Current Supabase documentation states Preview Branching requires the Pro Plan. The current quote remains US$0.01344/hour for Micro branch compute, but additional branch usage (such as egress/storage) may be billed and Preview Branch usage is not covered by Spend Cap. Because this differs from a simple fixed hourly-cost assumption, no branch was created and no cost confirmation was submitted. See https://supabase.com/docs/guides/deployment/branching and https://supabase.com/docs/guides/platform/manage-your-usage/branching.
 
 ## Rollback
 
