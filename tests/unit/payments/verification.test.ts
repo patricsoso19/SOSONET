@@ -13,6 +13,7 @@ describe("SonicPesa transaction verification", () => {
   it("recognizes failed and expired transactions without granting access", () => {
     expect(verifyProviderTransaction(expected,provider({status:"failed"}) as never).result).toBe("failed");
     expect(verifyProviderTransaction(expected,provider({status:"expired"}) as never).result).toBe("failed");
+    expect(verifyProviderTransaction(expected,provider({status:"cancelled"}) as never).result).toBe("failed");
   });
   it("accepts succeeded only when reference, kind, amount, currency and phone match", () => {
     expect(verifyProviderTransaction(expected,provider({status:"succeeded"}) as never).result).toBe("success");
