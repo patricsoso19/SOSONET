@@ -4,6 +4,7 @@ import { getRequestUser } from "@/lib/auth/session";
 import { getPaymentByReference, updatePaymentStatus, grantPaidEntitlement } from "@/lib/payments/supabase";
 import { showPayment, checkPayment } from "@/lib/payments/sonicpesa";
 import { resolvePaymentUserId } from "@/lib/payments/identity";
+import { verifyProviderTransaction } from "@/lib/payments/verification";
 export const dynamic = "force-dynamic";
 const schema = z.object({ reference: z.string().min(8).max(100), refresh: z.boolean().optional() });
 export async function POST(request: NextRequest) {
@@ -20,12 +21,12 @@ export async function POST(request: NextRequest) {
     if (tx.state === "paid") return NextResponse.json({ status: "succeeded" });
     if (tx.state !== "pending") return NextResponse.json({ status: tx.state });
     const provider = parsed.data.refresh ? await checkPayment(tx.reference) : await showPayment(tx.reference);
-    if (provider.reference !== tx.reference || provider.kind !== "collect") return NextResponse.json({ error: "Provider transaction mismatch." }, { status: 502 });
-    if (provider.status === "succeeded") {
-      if (Number(provider.amount) !== Number(tx.amount_tzs) || provider.currency !== "TZS" || provider.account.replace(/^\+/, "") !== tx.phone_e164.replace(/^\+/, "")) {
-        await updatePaymentStatus(tx.reference, "failed", "Provider amount, currency or phone mismatch.");
-        return NextResponse.json({ status: "failed", error: "Payment verification failed." }, { status: 409 });
-      }
+    const verification = verifyProviderTransaction(tx, provider);
+    if (verification.result === "mismatch") {
+      await updatePaymentStatus(tx.reference, "failed", `Provider verification mismatch: ${verification.reason}`);
+      return NextResponse.json({ status: "failed", error: "Payment verification failed." }, { status: 409 });
+    }
+    if (verification.result === "success") {
       await grantPaidEntitlement({ reference: tx.reference, providerPaymentId: provider.id, amountTzs: tx.amount_tzs, currency: provider.currency, phoneE164: tx.phone_e164 });
       return NextResponse.json({ status: "succeeded" });
     }
