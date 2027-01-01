@@ -11,7 +11,7 @@ describe("SonicPesa Gateway client", () => {
       amount:"1500.00",currency:"TZS",account:"255712345678",payment:"provider-payment-1"
     }}),{status:200,headers:{"Content-Type":"application/json"}}));
     vi.stubGlobal("fetch",fetchMock);
-    const result=await collectPayment({reference:"SSN-test-ref",amount:1500,phone:"+255712345678",description:"SosoNet plan"});
+    const result=await collectPayment({reference:"SSN-test-ref",amount:1500,phone:"255712345678",description:"SosoNet plan"});
     expect(result.status).toBe("sent");
     expect(fetchMock).toHaveBeenCalledOnce();
     const [url,init]=fetchMock.mock.calls[0] as [string,RequestInit];
