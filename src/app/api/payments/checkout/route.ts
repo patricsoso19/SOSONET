@@ -33,8 +33,17 @@ export async function POST(request: NextRequest) {
       await updatePaymentStatus(reference, provider.status, provider.detail);
       return NextResponse.json({ reference, status: provider.status, message: provider.status === "sent" ? "Check your phone and approve the Mobile Money prompt." : "Payment request created." }, { status: 202 });
     } catch (error) {
-      await updatePaymentStatus(reference, "failed", error instanceof Error ? error.message : "Provider request failed").catch(() => {});
-      throw error;
+      // A timeout/5xx can happen after the provider accepted the push. Keep the
+      // transaction pending so show()/check() can reconcile it; never guess failure.
+      if (error instanceof Error && error.message.includes("SONICPESA_NOT_CONFIGURED")) {
+        await updatePaymentStatus(reference, "failed", "SonicPesa is not configured.").catch(() => {});
+        throw error;
+      }
+      return NextResponse.json({
+        reference,
+        status: "pending",
+        message: "Ombi limehifadhiwa lakini hatujapata majibu ya mtandao. Angalia simu yako; hali itakaguliwa tena.",
+      }, { status: 202 });
     }
   } catch (error) {
     const code = error instanceof Error ? error.message : "";
