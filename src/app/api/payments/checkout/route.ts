@@ -32,9 +32,9 @@ export async function POST(request: NextRequest) {
       ? await getActiveProduct(parsed.data.productId)
       : await getActiveMovieProduct(parsed.data.movieKey!);
     if (!product) return NextResponse.json({ error: "This product is unavailable or has no configured price." }, { status: 404 });
-    if (product.product_type === "movie" && await userAlreadyOwnsMovie(user.id, product.product_key)) return NextResponse.json({ error: "You already own this movie." }, { status: 409 });
+    if (product.product_type === "movie" && await userAlreadyOwnsMovie(paymentUserId, product.product_key)) return NextResponse.json({ error: "You already own this movie." }, { status: 409 });
     const reference = `SSN-${Date.now().toString(36)}-${randomUUID().replace(/-/g, "").slice(0, 12)}`;
-    const transaction = await createPaymentTransaction({ reference, user_id: paymentUserId, product, phone_e164: phone });
+    await createPaymentTransaction({ reference, user_id: paymentUserId, product, phone_e164: phone });
     try {
       const provider = await collectPayment({ reference, amount: product.price_tzs, phone, description: `SosoNet ${product.display_name}` });
       if (provider.reference !== reference || provider.kind !== "collect") throw new Error("SONICPESA_RESPONSE_MISMATCH");
