@@ -133,3 +133,9 @@ export async function upsertPaymentProduct(input: {
   if (!rows[0]) throw new Error("PAYMENT_PRODUCT_SAVE_FAILED");
   return rows[0];
 }
+
+export async function userAlreadyOwnsMovie(userId: string, movieKey: string): Promise<boolean> {
+  const q = new URLSearchParams({ select: "id", user_id: `eq.${userId}`, movie_key: `eq.${movieKey}`, limit: "1" });
+  const rows = await request<{ id: string }[]>(`user_movie_purchases?${q}`);
+  return rows.length > 0;
+}
