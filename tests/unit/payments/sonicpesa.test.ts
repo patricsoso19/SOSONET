@@ -20,7 +20,7 @@ describe("SonicPesa Gateway client", () => {
     expect((init.headers as Record<string,string>)["Siliconie-Container"]).toBe("business-1");
     expect((init.headers as Record<string,string>)["Idempotency-Key"]).toBe("SSN-test-ref");
     expect(JSON.parse(String(init.body))).toEqual({
-      reference:"SSN-test-ref",amount:"1500",phone:"+255712345678",
+      reference:"SSN-test-ref",amount:"1500",phone:"255712345678",
       method:"mobile_money",description:"SosoNet plan"
     });
   });
