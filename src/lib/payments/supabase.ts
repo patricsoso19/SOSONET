@@ -36,6 +36,7 @@ export interface PaymentTransaction {
   id: string; reference: string; user_id: string; product_id: string;
   product_type: "subscription" | "movie"; product_key: string; amount_tzs: number;
   currency: "TZS"; phone_e164: string; provider_payment_id: string | null;
+  duration_days: number | null; benefits: unknown[]; access_permissions: Record<string, unknown>;
   provider_status: string; state: string;
 }
 export async function listActiveProducts(type?: "subscription" | "movie"): Promise<PaymentProduct[]> {
@@ -62,6 +63,8 @@ export async function createPaymentTransaction(input: {
       reference: input.reference, user_id: input.user_id, product_id: input.product.id,
       product_type: input.product.product_type, product_key: input.product.product_key,
       amount_tzs: input.product.price_tzs, currency: "TZS", phone_e164: input.phone_e164,
+      duration_days: input.product.duration_days, benefits: input.product.benefits,
+      access_permissions: input.product.access_permissions,
       provider: "sonicpesa", provider_status: "created", state: "pending",
     }),
   });
@@ -145,14 +148,13 @@ export async function userHasMovieAccess(userId: string, movieKey: string): Prom
   if (await userAlreadyOwnsMovie(userId, movieKey)) return true;
   const now = new Date().toISOString();
   const q = new URLSearchParams({
-    select: "payment_products(access_permissions)",
+    select: "access_permissions",
     user_id: `eq.${userId}`,
     status: "eq.active",
     ends_at: `gt.${now}`,
   });
-  const subscriptions = await request<{ payment_products: { access_permissions?: Record<string, unknown> } | null }[]>(`user_subscriptions?${q}`);
-  return subscriptions.some(({ payment_products: product }) => {
-    const permissions = product?.access_permissions ?? {};
+  const subscriptions = await request<{ access_permissions?: Record<string, unknown> }[]>(`user_subscriptions?${q}`);
+  return subscriptions.some(({ access_permissions: permissions = {} }) => {
     const keys = Array.isArray(permissions.movie_keys) ? permissions.movie_keys : [];
     return permissions.all_movies === true || permissions.all_content === true || keys.includes(movieKey);
   });
