@@ -2,9 +2,13 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches:
+      - main
+      - feature/translated-movies-preview19-integration-20261231
   pull_request:
-    branches: [main]
+    branches:
+      - main
+      - fix/nollywood-shared-poster-and-release-year-20261228
 
 permissions:
   contents: read
@@ -53,8 +57,6 @@ jobs:
       - name: End-to-end browser tests
         run: npm run test:e2e
         env:
-          # A placeholder enables the configured-provider code path; the curated Nollywood
-          # fallback keeps the browser test independent of private TMDB credentials.
           TMDB_API_KEY: ci-placeholder-invalid-key
           NEXT_PUBLIC_SITE_URL: http://localhost:3000
           NEXT_PUBLIC_DEFAULT_REGION: US
@@ -64,6 +66,6 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: nollywood-browser-qa
+          name: sosonet-browser-qa
           path: test-results/
           if-no-files-found: ignore
