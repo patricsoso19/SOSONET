@@ -8,6 +8,7 @@ type Product = {
   benefits: string[];
 };
 type PaymentState = "idle" | "processing" | "waiting" | "succeeded" | "failed";
+type EntitlementHistory = { subscriptions: Array<{id:string;ends_at:string;payment_products?:{display_name?:string}}>; movies: Array<{id:string;movie_key:string;purchased_at:string;payment_products?:{display_name?:string}}> };
 const money = (amount: number) => new Intl.NumberFormat("en-TZ", { maximumFractionDigits: 0 }).format(amount);
 export default function PaymentCenter() {
   const [products, setProducts] = useState<Product[]>([]);
@@ -17,6 +18,7 @@ export default function PaymentCenter() {
   const [state, setState] = useState<PaymentState>("idle");
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(true);
+  const [history, setHistory] = useState<EntitlementHistory | null>(null);
   const [movieKey, setMovieKey] = useState<string | null>(null);
   useEffect(() => { setMovieKey(new URLSearchParams(window.location.search).get("movie")); }, []);
   const subscriptions = useMemo(() => products.filter(p => p.product_type === "subscription"), [products]);
@@ -24,6 +26,7 @@ export default function PaymentCenter() {
 
   useEffect(() => {
     let active = true;
+    fetch("/api/payments/entitlements", { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(data => { if (active && data) setHistory(data); }).catch(() => {});
     fetch("/api/payments/products", { cache: "no-store" }).then(r => r.json()).then(data => {
       if (active) setProducts(Array.isArray(data.products) ? data.products : []);
     }).catch(() => { if (active) setMessage("Imeshindikana kupakia vifurushi kwa sasa."); })
@@ -34,12 +37,14 @@ export default function PaymentCenter() {
   useEffect(() => {
     if (!reference || state !== "waiting") return;
     let active = true;
+    let polls = 0;
     const poll = async () => {
       try {
         const response = await fetch("/api/payments/status", {
           method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ reference }),
+          body: JSON.stringify({ reference, refresh: polls >= 3 }),
         });
+        polls += 1;
         const data = await response.json();
         if (!active) return;
         if (data.status === "succeeded") { setState("succeeded"); setMessage("Malipo yamefanikiwa. Unaruhusiwa kutumia bidhaa uliyonunua."); }
@@ -95,6 +100,11 @@ export default function PaymentCenter() {
         <button disabled={state === "processing" || !phone.trim()} onClick={() => void pay(p)} className="mt-4 w-full rounded-xl bg-red-600 px-4 py-3 font-semibold hover:bg-red-500 disabled:opacity-40">PAY NOW</button>
       </article>)}</div> : <p className="rounded-xl border border-white/10 p-4 text-sm text-zinc-400">Hakuna movie yenye bei iliyowekwa. Bei za movie huwekwa na admin mmoja mmoja.</p>}
     </section>
+    {history && (history.subscriptions.length > 0 || history.movies.length > 0) ? <section className="mt-10 rounded-2xl border border-white/10 bg-zinc-900 p-5">
+      <h2 className="text-lg font-bold">My purchases</h2>
+      {history.subscriptions.length ? <div className="mt-4"><h3 className="text-sm font-semibold text-zinc-300">Active subscriptions</h3><ul className="mt-2 space-y-2 text-sm">{history.subscriptions.map(item => <li key={item.id} className="flex justify-between gap-3"><span>{item.payment_products?.display_name ?? "Subscription"}</span><span className="text-zinc-400">Until {new Date(item.ends_at).toLocaleDateString()}</span></li>)}</ul></div> : null}
+      {history.movies.length ? <div className="mt-4"><h3 className="text-sm font-semibold text-zinc-300">Purchased movies</h3><ul className="mt-2 space-y-2 text-sm">{history.movies.map(item => <li key={item.id}>{item.payment_products?.display_name ?? item.movie_key}</li>)}</ul></div> : null}
+    </section> : null}
     {state !== "idle" ? <section aria-live="polite" className="mt-8 rounded-2xl border border-white/10 bg-zinc-900 p-5">
       <p className="font-semibold">{state === "processing" ? "Inaanzisha malipo..." : state === "waiting" ? "Subiri uthibitisho wa malipo" : state === "succeeded" ? "Malipo yamefanikiwa" : "Malipo hayajakamilika"}</p>
       <p className="mt-2 text-sm text-zinc-300">{message}</p>
