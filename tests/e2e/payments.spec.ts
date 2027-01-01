@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
 const subscription = {
   id: "11111111-1111-4111-8111-111111111111",
@@ -19,7 +19,7 @@ const movie = {
   benefits: [],
 };
 
-async function mockPaymentPage(page, products = [subscription, movie], entitlements = () => ({ subscriptions: [], movies: [] })) {
+async function mockPaymentPage(page: Page, products = [subscription, movie], entitlements: () => { subscriptions: unknown[]; movies: unknown[] } = () => ({ subscriptions: [], movies: [] })) {
   await page.route("**/api/payments/entitlements", route =>
     route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(entitlements()) }),
   );
