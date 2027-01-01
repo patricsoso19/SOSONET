@@ -123,8 +123,10 @@ BEGIN
     WHERE id = tx.product_id
     FOR SHARE;
 
-  IF NOT FOUND OR NOT prod.active THEN RAISE EXCEPTION 'PRODUCT_NOT_ACTIVE'; END IF;
-  IF p_amount_tzs <> tx.amount_tzs OR p_amount_tzs <> prod.price_tzs
+  IF NOT FOUND THEN RAISE EXCEPTION 'PAYMENT_PRODUCT_NOT_FOUND'; END IF;
+  -- Validate against the immutable checkout snapshot, not a price an admin may
+  -- have changed while the customer was approving the Mobile Money prompt.
+  IF p_amount_tzs <> tx.amount_tzs
     THEN RAISE EXCEPTION 'PAYMENT_AMOUNT_MISMATCH'; END IF;
   IF p_currency <> 'TZS' OR tx.currency <> p_currency
     THEN RAISE EXCEPTION 'PAYMENT_CURRENCY_MISMATCH'; END IF;
@@ -146,7 +148,7 @@ BEGIN
     INSERT INTO user_subscriptions(
       user_id, product_id, payment_transaction_id, starts_at, ends_at, access_permissions
     ) VALUES (
-      tx.user_id, prod.id, tx.id, NOW(), NOW() + make_interval(days => prod.duration_days), prod.access_permissions
+      tx.user_id, prod.id, tx.id, NOW(), NOW() + make_interval(days => tx.duration_days), tx.access_permissions
     )
     ON CONFLICT (payment_transaction_id) DO NOTHING;
   ELSE
@@ -160,7 +162,8 @@ BEGIN
 
   RETURN 'granted';
 END;
-$$;
+$;
+
 ),
   payment_user_id TEXT NOT NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -263,3 +266,17 @@ REVOKE ALL ON FUNCTION sosonet_grant_paid_entitlement(TEXT, TEXT, BIGINT, TEXT, 
   FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION sosonet_grant_paid_entitlement(TEXT, TEXT, BIGINT, TEXT, TEXT)
   TO service_role;
+
+-- Explicit service-role policies; anon/authenticated have no read/write policy.
+DROP POLICY IF EXISTS sosonet_service_role_payment_products ON payment_products;
+CREATE POLICY sosonet_service_role_payment_products ON payment_products FOR ALL TO service_role USING (true) WITH CHECK (true);
+DROP POLICY IF EXISTS sosonet_service_role_payment_transactions ON payment_transactions;
+CREATE POLICY sosonet_service_role_payment_transactions ON payment_transactions FOR ALL TO service_role USING (true) WITH CHECK (true);
+DROP POLICY IF EXISTS sosonet_service_role_user_subscriptions ON user_subscriptions;
+CREATE POLICY sosonet_service_role_user_subscriptions ON user_subscriptions FOR ALL TO service_role USING (true) WITH CHECK (true);
+DROP POLICY IF EXISTS sosonet_service_role_user_movie_purchases ON user_movie_purchases;
+CREATE POLICY sosonet_service_role_user_movie_purchases ON user_movie_purchases FOR ALL TO service_role USING (true) WITH CHECK (true);
+DROP POLICY IF EXISTS sosonet_service_role_payment_user_identities ON payment_user_identities;
+CREATE POLICY sosonet_service_role_payment_user_identities ON payment_user_identities FOR ALL TO service_role USING (true) WITH CHECK (true);
+DROP POLICY IF EXISTS sosonet_service_role_webhook_events ON sonicpesa_webhook_events;
+CREATE POLICY sosonet_service_role_webhook_events ON sonicpesa_webhook_events FOR ALL TO service_role USING (true) WITH CHECK (true);
