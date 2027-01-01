@@ -37,7 +37,8 @@ The handler validates `X-Siliconie-Signature` against the exact raw body and a f
 After the migrations, sign in to the existing SosoNet admin session and open `/admin/payments`.
 
 - Add each subscription using its real package key, name, TZS price and duration in days.
-- Add each individual movie using its stable movie ID as Product key and its approved TZS price.
+- Add each individual movie using its stable detail-page key as Product key and its approved TZS price: TMDB movies use the numeric TMDB ID, Nollywood YouTube movies use `yt-<YouTube video ID>`, and admin-managed titles use `custom-<managed title ID>`.
+- Subscription `access_permissions` can use `{"all_movies":true}`, `{"all_content":true}`, or `{"movie_keys":["123","yt-videoId"]}`. Only the configured keys are unlocked by that package.
 - Leave a product inactive until its price and terms have been verified.
 - Enable only products that are ready to sell.
 
