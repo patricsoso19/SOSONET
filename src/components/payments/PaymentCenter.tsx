@@ -17,7 +17,8 @@ export default function PaymentCenter() {
   const [state, setState] = useState<PaymentState>("idle");
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(true);
-  const movieKey = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("movie") : null;
+  const [movieKey, setMovieKey] = useState<string | null>(null);
+  useEffect(() => { setMovieKey(new URLSearchParams(window.location.search).get("movie")); }, []);
   const subscriptions = useMemo(() => products.filter(p => p.product_type === "subscription"), [products]);
   const movies = useMemo(() => products.filter(p => p.product_type === "movie" && (!movieKey || p.product_key === movieKey)), [products, movieKey]);
 
@@ -60,7 +61,7 @@ export default function PaymentCenter() {
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Imeshindikana kuanzisha malipo.");
       setReference(data.reference); setState("waiting");
-      setMessage("Ombi limetumwa. Angalia simu yako na uthibitishe kwa PIN kwenye menyu salama ya mtandao wako.");
+      setMessage("Ombi limepokelewa. Angalia simu yako na uthibitishe kwa PIN kwenye menyu salama ya mtandao wako. Ikiwa prompt haijafika, mfumo utaendelea kuthibitisha hali ya muamala.");
     } catch (error) {
       setState("failed"); setMessage(error instanceof Error ? error.message : "Jaribu tena.");
     }
