@@ -14,7 +14,7 @@ describe("SonicPesa Gateway client", () => {
     const result=await collectPayment({reference:"SSN-test-ref",amount:1500,phone:"255712345678",description:"SosoNet plan"});
     expect(result.status).toBe("sent");
     expect(fetchMock).toHaveBeenCalledOnce();
-    const [url,init]=fetchMock.mock.calls[0] as [string,RequestInit];
+    const [url,init]=fetchMock.mock.calls[0] as unknown as [string,RequestInit];
     expect(url).toBe("https://api.sonicpesa.com/api/v1/gateway/gateway.payment.collect");
     expect((init.headers as Record<string,string>).Authorization).toBe("Key test-key");
     expect((init.headers as Record<string,string>)["Siliconie-Container"]).toBe("business-1");
