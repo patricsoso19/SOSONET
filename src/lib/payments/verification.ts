@@ -13,7 +13,7 @@ export function verifyProviderTransaction(
   if (actual.reference !== expected.reference || actual.kind !== "collect") {
     return { result: "mismatch", reason: "reference_or_kind" };
   }
-  if (actual.status === "failed" || actual.status === "expired") return { result: "failed" };
+  if (actual.status === "failed" || actual.status === "expired" || actual.status === "cancelled") return { result: "failed" };
   if (actual.status !== "succeeded") return { result: "pending" };
   const account = actual.account.replace(/^\+/, "");
   const expectedAccount = expected.phone_e164.replace(/^\+/, "");
