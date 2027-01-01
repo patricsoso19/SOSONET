@@ -10,7 +10,7 @@ Set these variables in the existing Netlify site's server environment (never in 
 - `SONICPESA_BUSINESS_ID`
 - `SONICPESA_WEBHOOK_SECRET`
 
-The existing JSON user/session store is not migrated. Checkout resolves the current user through the existing HttpOnly `sosonet_user_session` cookie and records that exact existing user ID as TEXT. If that session cannot resolve to a user, checkout fails closed.
+The existing JSON user/session store is not migrated. Checkout resolves the current user through the existing HttpOnly `sosonet_user_session` cookie. Because local JSON files are not durable on serverless hosting, payment ownership is mapped to a stable pseudonymous UUID using only a verified email and/or verified phone. The raw contact values are not stored in the payment identity table. If the user has no verified contact, the `AUTH_SECRET` is missing, or identity aliases conflict, checkout fails closed. Existing login, registration and sessions remain unchanged.
 
 ## Apply migrations
 
@@ -19,6 +19,7 @@ In the SQL Editor of the existing Supabase project, run these files in order:
 1. `docs/database/migrations/2027-01-01-sonicpesa-payments.sql`
 2. `docs/database/migrations/2027-01-01-sonicpesa-payment-security.sql`
 3. `docs/database/migrations/2027-01-01-sonicpesa-payment-atomicity.sql`
+4. `docs/database/migrations/2027-01-01-sonicpesa-payment-identity.sql`
 
 The application cannot apply SQL migrations through PostgREST. Do not mark these as applied until Supabase confirms both statements ran successfully. The security migration enables RLS and denies browser roles; privileged operations use the server-only service-role key.
 
