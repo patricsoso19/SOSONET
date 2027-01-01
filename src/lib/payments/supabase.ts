@@ -139,3 +139,20 @@ export async function userAlreadyOwnsMovie(userId: string, movieKey: string): Pr
   const rows = await request<{ id: string }[]>(`user_movie_purchases?${q}`);
   return rows.length > 0;
 }
+
+export async function userHasMovieAccess(userId: string, movieKey: string): Promise<boolean> {
+  if (await userAlreadyOwnsMovie(userId, movieKey)) return true;
+  const now = new Date().toISOString();
+  const q = new URLSearchParams({
+    select: "payment_products(access_permissions)",
+    user_id: `eq.${userId}`,
+    status: "eq.active",
+    ends_at: `gt.${now}`,
+  });
+  const subscriptions = await request<{ payment_products: { access_permissions?: Record<string, unknown> } | null }[]>(`user_subscriptions?${q}`);
+  return subscriptions.some(({ payment_products: product }) => {
+    const permissions = product?.access_permissions ?? {};
+    const keys = Array.isArray(permissions.movie_keys) ? permissions.movie_keys : [];
+    return permissions.all_movies === true || permissions.all_content === true || keys.includes(movieKey);
+  });
+}
