@@ -1,0 +1,23 @@
+import Link from "next/link";
+import type { ReactNode } from "react";
+import { getServerSessionUser } from "@/lib/auth/session";
+import { getActiveMovieProduct, userAlreadyOwnsMovie } from "@/lib/payments/supabase";
+
+export async function MoviePurchaseGate({ movieKey, children }: { movieKey: string; children: ReactNode }) {
+  if (!process.env.SUPABASE_URL?.trim() || !process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()) return <>{children}</>;
+  try {
+    const product = await getActiveMovieProduct(movieKey);
+    if (!product) return <>{children}</>;
+    const user = await getServerSessionUser();
+    if (user?.id && await userAlreadyOwnsMovie(user.id, movieKey)) return <>{children}</>;
+    return <section className="rounded-2xl border border-red-500/30 bg-zinc-950 p-6 text-white">
+      <p className="text-xs font-bold uppercase tracking-[0.18em] text-red-400">PAY PER MOVIE</p>
+      <h2 className="mt-2 text-xl font-bold">Movie purchase required</h2>
+      <p className="mt-2 text-sm text-zinc-300">This movie is available after an individual purchase. Price: TSh {new Intl.NumberFormat("en-TZ").format(product.price_tzs)}.</p>
+      <Link href={`/account/payments?movie=${encodeURIComponent(movieKey)}`} className="mt-4 inline-flex rounded-xl bg-red-600 px-5 py-3 text-sm font-semibold hover:bg-red-500">Buy this movie</Link>
+      {!user ? <p className="mt-3 text-xs text-zinc-500">Sign in is required before checkout.</p> : null}
+    </section>;
+  } catch {
+    return <section className="rounded-2xl border border-amber-500/30 bg-zinc-950 p-5 text-sm text-zinc-300">Movie access could not be verified right now. Please try again later.</section>;
+  }
+}
