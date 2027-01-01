@@ -62,7 +62,7 @@ test.describe("SosoNet payment UI E2E (mocked API; not a live provider transacti
     await page.goto("/account/payments?movie=movie-77");
     await expect(page.getByText("The Return of Love")).toBeVisible();
     await page.getByLabel("Namba ya simu ya Mobile Money").fill("0712345678");
-    await page.getByRole("button", { name: "PAY NOW" }).click();
+    await page.locator("article").filter({ hasText: movie.display_name }).getByRole("button", { name: "PAY NOW" }).click();
     await expect(page.getByText("Malipo yamefanikiwa")).toBeVisible();
     expect(checkoutBody).toMatchObject({ productId: movie.id, phone: "0712345678" });
   });
