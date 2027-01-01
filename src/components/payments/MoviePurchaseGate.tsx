@@ -7,7 +7,7 @@ import { resolvePaymentUserId } from "@/lib/payments/identity";
 export async function MoviePurchaseGate({ movieKey, children }: { movieKey: string; children: ReactNode }) {
   if (!process.env.SUPABASE_URL?.trim() || !process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()) return <>{children}</>;
 
-  let product = null;
+  let product: Awaited<ReturnType<typeof getActiveMovieProduct>> = null;
   let subscriptionProducts: Awaited<ReturnType<typeof listActiveProducts>> = [];
   let databaseError: Error | null = null;
   try {
