@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - feature/translated-movies-preview19-integration-20261231
+      - feature/sonicpesa-payments-20270101
   pull_request:
     branches:
       - main
