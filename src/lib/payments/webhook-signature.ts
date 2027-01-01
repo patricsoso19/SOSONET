@@ -1,5 +1,9 @@
 import "server-only";
 import { createHmac, timingSafeEqual } from "node:crypto";
+export function isValidSonicPesaEventHeader(event: string | undefined, header: string | null): boolean {
+  return Boolean(event && header && ["payment.succeeded", "payment.failed"].includes(event) && header.trim() === event);
+}
+
 export function verifySonicPesaSignature(rawBody: string, header: string | null, nowSeconds = Math.floor(Date.now() / 1000)): boolean {
   const secret = process.env.SONICPESA_WEBHOOK_SECRET?.trim();
   if (!secret || !header) return false;
