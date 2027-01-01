@@ -11,7 +11,7 @@ test("translated movies supports mobile search, genre filtering, details and inf
   await expect.poll(() => firstPoster.evaluate((image) => (image as HTMLImageElement).naturalWidth), { timeout: 15000 }).toBeGreaterThan(0);
   await expect(firstPoster).toHaveCSS("object-fit", "contain");
   await page.screenshot({ path: testInfo.outputPath("translated-movies-mobile.png"), fullPage: false });
-  await expect(page.locator('a[href="/translated-movies"]').last()).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Chagua genre" })).toBeVisible();
 
   const grid = page.locator("section .grid.grid-cols-2").first();
   expect(await grid.evaluate((element) => getComputedStyle(element).gridTemplateColumns.split(" ").length)).toBe(2);
