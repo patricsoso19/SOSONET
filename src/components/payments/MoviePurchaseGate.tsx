@@ -1,15 +1,15 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { getServerSessionUser } from "@/lib/auth/session";
-import { getActiveMovieProduct, userAlreadyOwnsMovie } from "@/lib/payments/supabase";
+import { getActiveMovieProduct, userHasMovieAccess } from "@/lib/payments/supabase";
 
 export async function MoviePurchaseGate({ movieKey, children }: { movieKey: string; children: ReactNode }) {
   if (!process.env.SUPABASE_URL?.trim() || !process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()) return <>{children}</>;
   try {
     const product = await getActiveMovieProduct(movieKey);
-    if (!product) return <>{children}</>;
     const user = await getServerSessionUser();
-    if (user?.id && await userAlreadyOwnsMovie(user.id, movieKey)) return <>{children}</>;
+    if (user?.id && await userHasMovieAccess(user.id, movieKey)) return <>{children}</>;
+    if (!product) return <>{children}</>;
     return <section className="rounded-2xl border border-red-500/30 bg-zinc-950 p-6 text-white">
       <p className="text-xs font-bold uppercase tracking-[0.18em] text-red-400">PAY PER MOVIE</p>
       <h2 className="mt-2 text-xl font-bold">Movie purchase required</h2>
