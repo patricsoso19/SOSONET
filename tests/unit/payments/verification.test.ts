@@ -21,5 +21,6 @@ describe("SonicPesa transaction verification", () => {
     expect(verifyProviderTransaction(expected,provider({status:"succeeded",currency:"USD"}) as never)).toEqual({result:"mismatch",reason:"currency"});
     expect(verifyProviderTransaction(expected,provider({status:"succeeded",account:"255712345679"}) as never)).toEqual({result:"mismatch",reason:"phone"});
     expect(verifyProviderTransaction(expected,provider({status:"succeeded",reference:"another"}) as never)).toEqual({result:"mismatch",reason:"reference_or_kind"});
+    expect(verifyProviderTransaction(expected,provider({status:"succeeded",kind:"pay_out"}) as never)).toEqual({result:"mismatch",reason:"reference_or_kind"});
   });
 });
