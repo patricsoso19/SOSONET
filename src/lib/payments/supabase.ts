@@ -94,7 +94,7 @@ export async function recordWebhookEvent(input: {
     body: json({ event_id: input.id, event_type: input.event, payment_reference: input.reference, payload_sha256: input.payloadSha256 }),
   });
   if (rows.length > 0) return true;
-  const q = new URLSearchParams({ select: "processed_at", event_id: `eq.${input.id}`, limit: "1" });
+  const q = new URLSearchParams({ select: "processed_at,payload_sha256", event_id: `eq.${input.id}`, limit: "1" });
   const existing = await request<{ processed_at: string | null; payload_sha256: string }[]>(`sonicpesa_webhook_events?${q}`);
   // Only the exact same unprocessed event can retry after a transient failure.
   return existing.length > 0 && !existing[0]?.processed_at && existing[0]?.payload_sha256 === input.payloadSha256;
