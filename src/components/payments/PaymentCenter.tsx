@@ -47,7 +47,7 @@ export default function PaymentCenter() {
         polls += 1;
         const data = await response.json();
         if (!active) return;
-        if (data.status === "succeeded") { setState("succeeded"); setMessage("Malipo yamefanikiwa. Unaruhusiwa kutumia bidhaa uliyonunua."); }
+        if (data.status === "succeeded") { setState("succeeded"); setMessage("Malipo yamefanikiwa. Unaruhusiwa kutumia bidhaa uliyonunua."); fetch("/api/payments/entitlements", { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(history => { if (history) setHistory(history); }).catch(() => {}); }
         else if (data.status === "failed" || data.status === "expired") { setState("failed"); setMessage("Malipo hayakukamilika. Unaweza kujaribu tena."); }
       } catch { /* Retry on the next interval; never infer payment success in the browser. */ }
     };
