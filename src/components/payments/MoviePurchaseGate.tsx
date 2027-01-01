@@ -17,7 +17,10 @@ export async function MoviePurchaseGate({ movieKey, children }: { movieKey: stri
       <Link href={`/account/payments?movie=${encodeURIComponent(movieKey)}`} className="mt-4 inline-flex rounded-xl bg-red-600 px-5 py-3 text-sm font-semibold hover:bg-red-500">Buy this movie</Link>
       {!user ? <p className="mt-3 text-xs text-zinc-500">Sign in is required before checkout.</p> : null}
     </section>;
-  } catch {
+  } catch (error) {
+    // Before the payment migrations are applied, the table-not-found response
+    // means no paywalled catalog has been configured yet; preserve legacy movie pages.
+    if (error instanceof Error && (error.message.includes("PAYMENTS_DATABASE_HTTP_404") || error.message.includes("PGRST205"))) return <>{children}</>;
     return <section className="rounded-2xl border border-amber-500/30 bg-zinc-950 p-5 text-sm text-zinc-300">Movie access could not be verified right now. Please try again later.</section>;
   }
 }
