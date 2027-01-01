@@ -36,7 +36,7 @@ export async function sonicRequest(operation: "gateway.payment.collect" | "gatew
 }
 export const collectPayment = (input: { reference: string; amount: number; phone: string; description: string }) =>
   sonicRequest("gateway.payment.collect", {
-    reference: input.reference, amount: String(input.amount), phone: input.phone,
+    reference: input.reference, amount: String(input.amount), phone: input.phone.replace(/^\\+/, ""),
     method: "mobile_money", description: input.description.slice(0, 180),
   }, input.reference);
 export const showPayment = (reference: string) => sonicRequest("gateway.payment.show", { reference });
