@@ -34,16 +34,17 @@ export async function MoviePurchaseGate({ movieKey, children }: { movieKey: stri
   });
 
   const user = await getServerSessionUser();
+  let hasAccess = false;
   if (user?.id) {
     try {
       const paymentUserId = await resolvePaymentUserId(user);
-      if (await userHasMovieAccess(paymentUserId, movieKey)) return <>{children}</>;
+      hasAccess = await userHasMovieAccess(paymentUserId, movieKey);
     } catch {
       // Unverified identities do not receive paid access.
     }
   }
 
-  if (!product && !subscriptionGate) return <>{children}</>;
+  if (hasAccess || (!product && !subscriptionGate)) return <>{children}</>;
   return <section className="rounded-2xl border border-red-500/30 bg-zinc-950 p-6 text-white">
     <p className="text-xs font-bold uppercase tracking-[0.18em] text-red-400">SOSONET PREMIUM ACCESS</p>
     <h2 className="mt-2 text-xl font-bold">Access required</h2>
