@@ -19,9 +19,9 @@ const movie = {
   benefits: [],
 };
 
-async function mockPaymentPage(page, products = [subscription, movie]) {
+async function mockPaymentPage(page, products = [subscription, movie], entitlements = () => ({ subscriptions: [], movies: [] })) {
   await page.route("**/api/payments/entitlements", route =>
-    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ subscriptions: [], movies: [] }) }),
+    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(entitlements()) }),
   );
   await page.route("**/api/payments/products", route =>
     route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ products }) }),
@@ -30,40 +30,46 @@ async function mockPaymentPage(page, products = [subscription, movie]) {
 
 test.describe("SosoNet payment UI E2E (mocked API; not a live provider transaction)", () => {
   test("subscription checkout initiates Mobile Money Push and activates access after succeeded status", async ({ page }) => {
-    await mockPaymentPage(page);
+    let paid = false;
+    await mockPaymentPage(page, [subscription, movie], () => paid ? { subscriptions: [{ id: "sub-e2e", ends_at: "2027-02-01T00:00:00Z", payment_products: { display_name: "Monthly Access" } }], movies: [] } : { subscriptions: [], movies: [] });
     let checkoutBody: Record<string, unknown> | null = null;
     await page.route("**/api/payments/checkout", async route => {
       checkoutBody = route.request().postDataJSON();
       await route.fulfill({ status: 202, contentType: "application/json", body: JSON.stringify({ reference: "SSN-e2e-subscription", status: "sent" }) });
     });
-    await page.route("**/api/payments/status", route =>
-      route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ status: "succeeded" }) }),
-    );
+    await page.route("**/api/payments/status", route => {
+      paid = true;
+      return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ status: "succeeded" }) });
+    });
 
     await page.goto("/account/payments");
     await expect(page.getByText("Monthly Access")).toBeVisible();
     await page.getByLabel("Namba ya simu ya Mobile Money").fill("0712345678");
     await page.getByRole("button", { name: "PAY NOW" }).first().click();
     await expect(page.getByText("Malipo yamefanikiwa", { exact: true })).toBeVisible();
+    await expect(page.getByText("Active subscriptions")).toBeVisible();
     expect(checkoutBody).toMatchObject({ productId: subscription.id, phone: "0712345678" });
   });
 
-  test("individual movie checkout is scoped to the selected movie and unlocks after success", async ({ page }) => {
-    await mockPaymentPage(page);
+  test("individual movie checkout sends the selected product and reflects the confirmed entitlement", async ({ page }) => {
+    let paid = false;
+    await mockPaymentPage(page, [subscription, movie], () => paid ? { subscriptions: [], movies: [{ id: "movie-e2e", movie_key: "movie-77", purchased_at: "2027-01-01T00:00:00Z", payment_products: { display_name: "The Return of Love" } }] } : { subscriptions: [], movies: [] });
     let checkoutBody: Record<string, unknown> | null = null;
     await page.route("**/api/payments/checkout", async route => {
       checkoutBody = route.request().postDataJSON();
       await route.fulfill({ status: 202, contentType: "application/json", body: JSON.stringify({ reference: "SSN-e2e-movie", status: "sent" }) });
     });
-    await page.route("**/api/payments/status", route =>
-      route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ status: "succeeded" }) }),
-    );
+    await page.route("**/api/payments/status", route => {
+      paid = true;
+      return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ status: "succeeded" }) });
+    });
 
     await page.goto("/account/payments?movie=movie-77");
     await expect(page.getByText("The Return of Love")).toBeVisible();
     await page.getByLabel("Namba ya simu ya Mobile Money").fill("0712345678");
     await page.locator("article").filter({ hasText: movie.display_name }).getByRole("button", { name: "PAY NOW" }).click();
-    await expect(page.getByText("Malipo yamefanikiwa")).toBeVisible();
+    await expect(page.getByText("Malipo yamefanikiwa", { exact: true })).toBeVisible();
+    await expect(page.getByText("Purchased movies")).toBeVisible();
     expect(checkoutBody).toMatchObject({ productId: movie.id, phone: "0712345678" });
   });
 
@@ -112,8 +118,8 @@ test.describe("SosoNet payment UI E2E (mocked API; not a live provider transacti
 
     await page.goto("/account/payments?movie=movie-77");
     await page.getByLabel("Namba ya simu ya Mobile Money").fill("0712345678");
-    await page.getByRole("button", { name: "PAY NOW" }).click();
-    await expect(page.getByText("Malipo yamefanikiwa")).toBeVisible();
+    await page.locator("article").filter({ hasText: movie.display_name }).getByRole("button", { name: "PAY NOW" }).click();
+    await expect(page.getByText("Malipo yamefanikiwa", { exact: true })).toBeVisible();
     expect(statusChecks).toBeGreaterThanOrEqual(1);
     await expect(page.getByRole("link", { name: "Endelea" })).toBeVisible();
   });
