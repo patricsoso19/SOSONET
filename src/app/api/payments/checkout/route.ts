@@ -4,7 +4,7 @@ import { z } from "zod";
 import { getRequestUser } from "@/lib/auth/session";
 import { checkRateLimit, getClientIdentifier } from "@/lib/security";
 import { normalizeTanzanianMobile } from "@/lib/payments/phone";
-import { createPaymentTransaction, getActiveProduct, getActiveMovieProduct, updatePaymentStatus } from "@/lib/payments/supabase";
+import { createPaymentTransaction, getActiveProduct, getActiveMovieProduct, updatePaymentStatus, userAlreadyOwnsMovie } from "@/lib/payments/supabase";
 import { collectPayment } from "@/lib/payments/sonicpesa";
 export const dynamic = "force-dynamic";
 const schema = z.object({ productId: z.string().uuid().optional(), movieKey: z.string().trim().min(1).max(160).optional(), phone: z.string().min(7).max(24) }).refine(v => Boolean(v.productId) !== Boolean(v.movieKey));
@@ -24,6 +24,7 @@ export async function POST(request: NextRequest) {
       ? await getActiveProduct(parsed.data.productId)
       : await getActiveMovieProduct(parsed.data.movieKey!);
     if (!product) return NextResponse.json({ error: "This product is unavailable or has no configured price." }, { status: 404 });
+    if (product.product_type === "movie" && await userAlreadyOwnsMovie(user.id, product.product_key)) return NextResponse.json({ error: "You already own this movie." }, { status: 409 });
     const reference = `SSN-${Date.now().toString(36)}-${randomUUID().replace(/-/g, "").slice(0, 12)}`;
     const transaction = await createPaymentTransaction({ reference, user_id: user.id, product, phone_e164: phone });
     try {
