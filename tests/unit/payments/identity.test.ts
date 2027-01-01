@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
-const resolvePaymentOwnerId = vi.fn(async (authUserId: string) => `owner-for:${authUserId}`);
+const { resolvePaymentOwnerId } = vi.hoisted(() => ({
+  resolvePaymentOwnerId: vi.fn(async (authUserId: string) => `owner-for:${authUserId}`),
+}));
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/payments/supabase", () => ({ resolvePaymentOwnerId }));
 import { resolvePaymentUserId } from "@/lib/payments/identity";
