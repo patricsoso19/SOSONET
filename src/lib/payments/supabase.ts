@@ -161,23 +161,23 @@ export async function userHasMovieAccess(userId: string, movieKey: string): Prom
   });
 }
 
-export async function resolvePaymentOwnerId(identityHashes: string[]): Promise<string> {
-  const hashes = [...new Set(identityHashes)].filter(hash => /^[a-f0-9]{64}$/.test(hash));
-  if (hashes.length === 0) throw new Error("PAYMENT_IDENTITY_NOT_VERIFIED");
-  const readOwners = async () => {
-    const q = new URLSearchParams({ select: "payment_user_id", identity_hash: `in.(${hashes.join(",")})` });
+export async function resolvePaymentOwnerId(authUserId: string): Promise<string> {
+  const stableId = authUserId.trim();
+  if (!stableId || stableId.length > 160) throw new Error("PAYMENT_AUTH_USER_ID_INVALID");
+  const readOwner = async () => {
+    const q = new URLSearchParams({ select: "payment_user_id", auth_user_id: `eq.${stableId}`, limit: "1" });
     const rows = await request<{ payment_user_id: string }[]>(`payment_user_identities?${q}`);
-    return [...new Set(rows.map(row => row.payment_user_id))];
+    return rows[0]?.payment_user_id ?? null;
   };
-  const before = await readOwners();
-  if (before.length > 1) throw new Error("PAYMENT_IDENTITY_CONFLICT");
-  const proposedOwner = before[0] ?? randomUUID();
-  await request("payment_user_identities?on_conflict=identity_hash", {
+  const before = await readOwner();
+  if (before) return before;
+  const proposedOwner = randomUUID();
+  await request("payment_user_identities?on_conflict=auth_user_id", {
     method: "POST",
     headers: { Prefer: "resolution=ignore-duplicates,return=minimal" },
-    body: json(hashes.map(identity_hash => ({ identity_hash, payment_user_id: proposedOwner }))),
+    body: json({ auth_user_id: stableId, payment_user_id: proposedOwner }),
   });
-  const after = await readOwners();
-  if (after.length !== 1) throw new Error("PAYMENT_IDENTITY_CONFLICT");
-  return after[0]!;
+  const after = await readOwner();
+  if (!after) throw new Error("PAYMENT_IDENTITY_RESOLUTION_FAILED");
+  return after;
 }
