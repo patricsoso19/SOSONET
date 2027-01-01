@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Play } from "lucide-react";
 import { useI18n } from "@/features/i18n/I18nContext";
 import type { MediaSummary } from "@/lib/media-provider/types";
-import { buildImageUrl, formatCompactNumber, formatYear } from "@/lib/format";
+import { buildImageUrl, formatCompactNumber, formatYear, getCountryName } from "@/lib/format";
 import { RatingBadge } from "./RatingBadge";
 import { LibraryActionButtons } from "./LibraryActionButtons";
 import { PosterArtwork } from "./PosterArtwork";
@@ -44,8 +44,8 @@ export function MediaCard({
             src={posterUrl}
             alt={media.title}
             isLandscape={usesExpandedArtwork}
-            fit={isNollywoodMovie ? "cover" : "contain"}
-            coverZoom={isNollywoodMovie}
+            fit={usesExpandedArtwork ? "cover" : "contain"}
+            coverZoom={isNollywoodMovie && usesExpandedArtwork}
             priority={priority}
             sizes="(max-width: 640px) 46vw, (max-width: 1024px) 22vw, (max-width: 1440px) 16vw, 14vw"
           />
@@ -54,7 +54,10 @@ export function MediaCard({
           <h3 className="line-clamp-1 text-[13px] font-semibold leading-snug text-text transition-colors group-hover:text-accent sm:text-sm">
             {media.title}
           </h3>
-          <p className="flex items-center gap-1.5 text-xs text-text-muted"><span>{formatYear(media.releaseDate) || media.releaseYear || ""}</span></p>
+          <p className="flex items-center gap-1.5 text-xs text-text-muted">
+            <span>{formatYear(media.releaseDate) || media.releaseYear || ""}</span>
+            {media.originCountry?.length ? <span aria-label="Country">{media.originCountry.map(getCountryName).join(", ")}</span> : null}
+          </p>
         </Link>
       </article>
     );
@@ -73,8 +76,8 @@ export function MediaCard({
             src={posterUrl}
             alt={media.title}
             isLandscape={usesExpandedArtwork}
-            fit={isNollywoodMovie ? "cover" : "contain"}
-            coverZoom={isNollywoodMovie}
+            fit={usesExpandedArtwork ? "cover" : "contain"}
+            coverZoom={isNollywoodMovie && usesExpandedArtwork}
             priority={priority}
             sizes="(max-width: 640px) 46vw, (max-width: 1024px) 22vw, (max-width: 1440px) 16vw, 14vw"
           />
