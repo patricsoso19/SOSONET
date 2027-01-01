@@ -22,12 +22,12 @@ const youtubeDetail: NollywoodYouTubeDetail = {
     posterPath: "https://i.ytimg.com/vi/AAAAAAAAAAA/hqdefault.jpg",
     backdropPath: "https://i.ytimg.com/vi/AAAAAAAAAAA/hqdefault.jpg",
     releaseDate: null,
+    releaseYear: null,
     rating: 0,
     voteCount: 0,
     popularity: 1_000_000,
     originalLanguage: "und",
-    originCountry: ["NG"],
-    genreIds: [],
+    genreIds: [18, 10751],
     adult: false,
     href: "/movie/yt-AAAAAAAAAAA",
     badgeLabel: "Nollywood",
@@ -99,6 +99,40 @@ describe("Nollywood source normalization", () => {
     expect(result.videos[0]?.key).toBe("BBBBBBBBBBB");
   });
 
+  it("keeps a verified portrait poster and genres when the TMDB detail request fails", async () => {
+    const provider = {
+      isConfigured: () => true,
+      searchByType: vi.fn().mockResolvedValue({
+        results: [{
+          id: 12345,
+          mediaType: "movie",
+          title: "MONICA",
+          overview: "A verified synopsis from the exact Nigerian TMDB match.",
+          posterPath: "/monica-summary-poster.jpg",
+          backdropPath: "/monica-summary-backdrop.jpg",
+          releaseDate: "2026-03-07",
+          rating: 7.8,
+          voteCount: 120,
+          popularity: 80,
+          originalLanguage: "en",
+          originCountry: ["NG"],
+          genreIds: [18, 10749],
+        }],
+      }),
+      getMovieDetail: vi.fn().mockRejectedValue(new Error("detail endpoint unavailable")),
+      discover: vi.fn().mockResolvedValue({ page: 1, totalPages: 1, totalResults: 0, results: [] }),
+    } as unknown as MediaProvider;
+
+    const result = await normalizeNollywoodYouTubeMovie(youtubeDetail, provider, "en-US");
+
+    expect(result.posterPath).toBe("/monica-summary-poster.jpg");
+    expect(result.artworkType).toBe("portrait_poster");
+    expect(result.genres).toEqual([{ id: 18, name: "Drama" }, { id: 10749, name: "Romance" }]);
+    expect(result.overview).toContain("verified synopsis");
+    expect(result.rating).toBe(7.8);
+    expect(result.voteCount).toBe(120);
+  });
+
   it("enriches homepage cards with a verified portrait poster and genuine TMDB synopsis", async () => {
     const provider = {
       isConfigured: () => true,
@@ -124,6 +158,7 @@ describe("Nollywood source normalization", () => {
     expect(result.backdropPath).toBe("/monica-backdrop.jpg");
     expect(result.artworkType).toBe("portrait_poster");
     expect(result.releaseDate).toBe("2026-03-07");
+    expect(result.releaseYear).toBe("2026");
     expect(result.sourcePublishedAt).toBe("2026-03-07T00:00:00Z");
     expect(result.overview).toBe("Verified TMDB movie synopsis.");
     expect(result.metadataEnrichmentStatus).toBe("verified");
@@ -141,17 +176,23 @@ describe("Nollywood source normalization", () => {
 
     expect(result.title).toBe("MONICA");
     expect(result.releaseDate).toBeNull();
+    expect(result.releaseYear).toBeNull();
+    expect(result.status).toBe("Unknown");
     expect(result.sourcePublishedAt).toBe("2026-03-07T00:00:00Z");
     expect(result.artworkType).toBe("landscape_thumbnail");
     expect(result.posterPath).toBe(youtubeDetail.media.posterPath);
     expect(result.backdropPath).toBe(youtubeDetail.media.backdropPath);
     expect(result.overview).toBe("");
     expect(result.metadataEnrichmentStatus).toBe("needs_synopsis");
+    expect(result.genreIds).toEqual([18, 10751]);
+    expect(result.genres).toEqual([{ id: 18, name: "Drama" }, { id: 10751, name: "Family" }]);
     expect(result.videos).toEqual([]);
     expect(result.cast).toEqual([]);
     expect(result.crew).toEqual([]);
     expect(result.watchProviders).toBeNull();
     expect(result.id).toBe(-123);
+    expect(result.originCountry).toBeUndefined();
+    expect(result.productionCountries).toEqual([]);
     expect(result).not.toHaveProperty("channelTitle");
     expect(result).not.toHaveProperty("watchUrl");
     expect(provider.getMovieDetail).not.toHaveBeenCalled();
@@ -183,7 +224,7 @@ describe("Nollywood source normalization", () => {
     expect(result.synopsisSourceUrl).toBe(verifiedMedia.synopsisSourceUrl);
   });
 
-  it("rejects TMDB candidates outside 2026 or outside Nigeria", async () => {
+  it("rejects TMDB candidates outside the verified year or outside Nigeria", async () => {
     const provider = {
       isConfigured: () => true,
       searchByType: vi.fn().mockResolvedValue({
@@ -196,7 +237,11 @@ describe("Nollywood source normalization", () => {
       discover: vi.fn().mockResolvedValue({ page: 1, totalPages: 1, totalResults: 0, results: [] }),
     } as unknown as MediaProvider;
 
-    const result = await normalizeNollywoodYouTubeMovie(youtubeDetail, provider, "en-US");
+    const result = await normalizeNollywoodYouTubeMovie(
+      { ...youtubeDetail, media: { ...youtubeDetail.media, releaseYear: "2026" } },
+      provider,
+      "en-US",
+    );
 
     expect(result.posterPath).toBe(youtubeDetail.media.posterPath);
     expect(provider.getMovieDetail).not.toHaveBeenCalled();

@@ -2,9 +2,13 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches:
+      - main
+      - feature/translated-movies-preview19-integration-20261231
   pull_request:
-    branches: [main]
+    branches:
+      - main
+      - fix/nollywood-shared-poster-and-release-year-20261228
 
 permissions:
   contents: read
@@ -46,3 +50,22 @@ jobs:
           NEXT_PUBLIC_SITE_URL: http://localhost:3000
           NEXT_PUBLIC_DEFAULT_REGION: US
           NEXT_PUBLIC_DEFAULT_LANGUAGE: en-US
+
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: End-to-end browser tests
+        run: npm run test:e2e
+        env:
+          TMDB_API_KEY: ci-placeholder-invalid-key
+          NEXT_PUBLIC_SITE_URL: http://localhost:3000
+          NEXT_PUBLIC_DEFAULT_REGION: US
+          NEXT_PUBLIC_DEFAULT_LANGUAGE: en-US
+
+      - name: Upload browser QA screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sosonet-browser-qa
+          path: test-results/
+          if-no-files-found: ignore
