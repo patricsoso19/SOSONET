@@ -1,4 +1,4 @@
-name: CI # Includes SonicPesa payment integration tests and stable identity and webhook replay and subscription access tests
+name: CI # Includes SonicPesa payment integration tests and stable identity and webhook replay and subscription access tests after lint fixes
 
 on:
   push:
