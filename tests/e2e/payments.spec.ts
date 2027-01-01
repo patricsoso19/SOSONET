@@ -44,7 +44,7 @@ test.describe("SosoNet payment UI E2E (mocked API; not a live provider transacti
     await expect(page.getByText("Monthly Access")).toBeVisible();
     await page.getByLabel("Namba ya simu ya Mobile Money").fill("0712345678");
     await page.getByRole("button", { name: "PAY NOW" }).first().click();
-    await expect(page.getByText("Malipo yamefanikiwa")).toBeVisible();
+    await expect(page.getByText("Malipo yamefanikiwa", { exact: true })).toBeVisible();
     expect(checkoutBody).toMatchObject({ productId: subscription.id, phone: "0712345678" });
   });
 
@@ -95,11 +95,11 @@ test.describe("SosoNet payment UI E2E (mocked API; not a live provider transacti
     await page.goto("/account/payments");
     await page.getByLabel("Namba ya simu ya Mobile Money").fill("0712345678");
     await page.getByRole("button", { name: "PAY NOW" }).click();
-    await expect(page.getByText("Malipo hayajakamilika")).toBeVisible();
+    await expect(page.getByText("Malipo hayajakamilika", { exact: true })).toBeVisible();
     await expect(page.getByText("Malipo yamefanikiwa")).toHaveCount(0);
   });
 
-  test("repeated succeeded status notifications remain safe and keep entitlement history refreshable", async ({ page }) => {
+  test("a succeeded payment status presents the continuation action after confirmation", async ({ page }) => {
     await mockPaymentPage(page, [movie]);
     let statusChecks = 0;
     await page.route("**/api/payments/checkout", route =>
