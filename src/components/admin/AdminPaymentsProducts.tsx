@@ -7,17 +7,21 @@ export default function AdminPaymentsProducts() {
   const [price,setPrice]=useState("");
   const [days,setDays]=useState("30");
   const [benefits,setBenefits]=useState("");
+  const [permissions,setPermissions]=useState("{}");
   const [active,setActive]=useState(false);
   const [message,setMessage]=useState("");
   const [busy,setBusy]=useState(false);
   async function save(e: React.FormEvent) {
     e.preventDefault(); setBusy(true); setMessage("");
     try {
+      let accessPermissions: Record<string, unknown>;
+      try { accessPermissions = JSON.parse(permissions) as Record<string, unknown>; }
+      catch { throw new Error("Access permissions lazima ziwe JSON sahihi."); }
       const response=await fetch("/api/admin/payments/products",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({
         product_type:type,product_key:key,display_name:name,price_tzs:Number(price),
         duration_days:type==="subscription"?Number(days):null,
         benefits:benefits.split("\n").map(x=>x.trim()).filter(Boolean),
-        access_permissions:{},active
+        access_permissions:accessPermissions,active
       })});
       const data=await response.json();
       if(!response.ok) throw new Error(data.error||"Imeshindikana kuhifadhi.");
@@ -36,6 +40,7 @@ export default function AdminPaymentsProducts() {
       <label className="block text-sm">Bei (TZS)<input required type="number" min="1" step="1" value={price} onChange={e=>setPrice(e.target.value)} className="mt-2 w-full rounded-lg border border-white/10 bg-black p-3"/></label>
       {type==="subscription"?<label className="block text-sm">Muda (siku)<input required type="number" min="1" max="3650" value={days} onChange={e=>setDays(e.target.value)} className="mt-2 w-full rounded-lg border border-white/10 bg-black p-3"/></label>:null}
       {type==="subscription"?<label className="block text-sm">Faida za kifurushi (mstari mmoja kwa kila faida)<textarea value={benefits} onChange={e=>setBenefits(e.target.value)} rows={4} className="mt-2 w-full rounded-lg border border-white/10 bg-black p-3"/></label>:null}
+      <label className="block text-sm">Access permissions (JSON)<textarea value={permissions} onChange={e=>setPermissions(e.target.value)} rows={4} className="mt-2 w-full rounded-lg border border-white/10 bg-black p-3 font-mono text-xs"/><span className="mt-1 block text-xs text-zinc-500">Mfano wa kuruhusu movie zote: {"{\"all_movies\":true}"}. Au movie maalum: {"{\"movie_keys\":[\"123\"]}"}.</span></label>
       <label className="flex items-center gap-3 text-sm"><input type="checkbox" checked={active} onChange={e=>setActive(e.target.checked)}/> Washa na ionekane kwa wateja</label>
       <button disabled={busy} className="rounded-xl bg-red-600 px-5 py-3 font-semibold disabled:opacity-50">{busy?"Inahifadhi...":"Hifadhi bidhaa"}</button>
       {message?<p role="status" className="text-sm text-zinc-300">{message}</p>:null}
