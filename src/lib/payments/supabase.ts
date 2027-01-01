@@ -1,4 +1,5 @@
 import "server-only";
+import { randomUUID } from "node:crypto";
 
 type Row = Record<string, unknown>;
 function config() {
@@ -155,4 +156,25 @@ export async function userHasMovieAccess(userId: string, movieKey: string): Prom
     const keys = Array.isArray(permissions.movie_keys) ? permissions.movie_keys : [];
     return permissions.all_movies === true || permissions.all_content === true || keys.includes(movieKey);
   });
+}
+
+export async function resolvePaymentOwnerId(identityHashes: string[]): Promise<string> {
+  const hashes = [...new Set(identityHashes)].filter(hash => /^[a-f0-9]{64}$/.test(hash));
+  if (hashes.length === 0) throw new Error("PAYMENT_IDENTITY_NOT_VERIFIED");
+  const readOwners = async () => {
+    const q = new URLSearchParams({ select: "payment_user_id", identity_hash: `in.(${hashes.join(",")})` });
+    const rows = await request<{ payment_user_id: string }[]>(`payment_user_identities?${q}`);
+    return [...new Set(rows.map(row => row.payment_user_id))];
+  };
+  const before = await readOwners();
+  if (before.length > 1) throw new Error("PAYMENT_IDENTITY_CONFLICT");
+  const proposedOwner = before[0] ?? randomUUID();
+  await request("payment_user_identities?on_conflict=identity_hash", {
+    method: "POST",
+    headers: { Prefer: "resolution=ignore-duplicates,return=minimal" },
+    body: json(hashes.map(identity_hash => ({ identity_hash, payment_user_id: proposedOwner }))),
+  });
+  const after = await readOwners();
+  if (after.length !== 1) throw new Error("PAYMENT_IDENTITY_CONFLICT");
+  return after[0]!;
 }
