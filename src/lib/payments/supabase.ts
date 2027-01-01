@@ -74,9 +74,10 @@ export async function getPaymentByReference(reference: string): Promise<PaymentT
 }
 export async function updatePaymentStatus(reference: string, status: string, detail?: string | null): Promise<void> {
   const q = new URLSearchParams({ reference: `eq.${reference}`, state: "eq.pending" });
+  const terminal = status === "failed" ? "failed" : status === "expired" ? "expired" : "pending";
   await request(`payment_transactions?${q}`, {
     method: "PATCH", headers: { Prefer: "return=minimal" },
-    body: json({ provider_status: status, ...(detail ? { failure_detail: detail.slice(0, 300) } : {}), updated_at: new Date().toISOString() }),
+    body: json({ provider_status: status, state: terminal, ...(detail ? { failure_detail: detail.slice(0, 300) } : {}), updated_at: new Date().toISOString() }),
   });
 }
 export async function recordWebhookEvent(input: {
@@ -87,7 +88,11 @@ export async function recordWebhookEvent(input: {
     headers: { Prefer: "resolution=ignore-duplicates,return=representation" },
     body: json({ event_id: input.id, event_type: input.event, payment_reference: input.reference, payload_sha256: input.payloadSha256 }),
   });
-  return rows.length > 0;
+  if (rows.length > 0) return true;
+  const q = new URLSearchParams({ select: "processed_at", event_id: `eq.${input.id}`, limit: "1" });
+  const existing = await request<{ processed_at: string | null }[]>(`sonicpesa_webhook_events?${q}`);
+  // Unprocessed events are deliberately retryable after a transient provider/database failure.
+  return existing.length > 0 && !existing[0]?.processed_at;
 }
 export async function markWebhookProcessed(eventId: string): Promise<void> {
   const q = new URLSearchParams({ event_id: `eq.${eventId}` });
@@ -113,4 +118,18 @@ export async function listUserEntitlements(userId: string): Promise<{ subscripti
     request<Row[]>(`user_movie_purchases?select=*,payment_products(display_name)&user_id=eq.${encodeURIComponent(userId)}&order=purchased_at.desc`),
   ]);
   return { subscriptions, movies };
+}
+
+export async function upsertPaymentProduct(input: {
+  product_type: "subscription" | "movie"; product_key: string; display_name: string;
+  price_tzs: number; duration_days: number | null; benefits: unknown[];
+  access_permissions: Record<string, unknown>; active: boolean;
+}): Promise<PaymentProduct> {
+  const rows = await request<PaymentProduct[]>("payment_products?on_conflict=product_type,product_key", {
+    method: "POST",
+    headers: { Prefer: "resolution=merge-duplicates,return=representation" },
+    body: json(input),
+  });
+  if (!rows[0]) throw new Error("PAYMENT_PRODUCT_SAVE_FAILED");
+  return rows[0];
 }
