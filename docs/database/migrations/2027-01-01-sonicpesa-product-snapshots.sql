@@ -1,4 +1,10 @@
 -- Snapshot subscription terms at checkout so admin edits cannot alter an in-flight purchase.
+-- Keep a paid movie transaction unique as well as a pending one, closing the race
+-- between the final ownership check and the atomic entitlement grant.
+DROP INDEX IF EXISTS idx_sosonet_one_pending_movie_per_user;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_sosonet_one_movie_charge_per_user
+  ON payment_transactions(user_id, product_key)
+  WHERE product_type = 'movie' AND state IN ('pending', 'paid');
 ALTER TABLE payment_transactions
   ADD COLUMN IF NOT EXISTS duration_days INTEGER,
   ADD COLUMN IF NOT EXISTS benefits JSONB NOT NULL DEFAULT '[]'::jsonb,
