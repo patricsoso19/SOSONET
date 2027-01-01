@@ -28,11 +28,6 @@ async function mockPaymentPage(page, products = [subscription, movie]) {
   );
 }
 
-async function enterPhoneAndStart(page, productName: string) {
-  await page.getByLabel("Namba ya simu ya Mobile Money").fill("0712345678");
-  await page.getByRole("button", { name: "PAY NOW" }).filter({ has: page.locator("text=" + productName) }).click();
-}
-
 test.describe("SosoNet payment UI E2E (mocked API; not a live provider transaction)", () => {
   test("subscription checkout initiates Mobile Money Push and activates access after succeeded status", async ({ page }) => {
     await mockPaymentPage(page);
