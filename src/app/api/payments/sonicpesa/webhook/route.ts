@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
-import { verifySonicPesaSignature } from "@/lib/payments/webhook-signature";
+import { isValidSonicPesaEventHeader, verifySonicPesaSignature } from "@/lib/payments/webhook-signature";
 import {
   getPaymentByReference,
   grantPaidEntitlement,
@@ -28,6 +28,10 @@ export async function POST(request: NextRequest) {
     event = JSON.parse(raw);
   } catch {
     return NextResponse.json({ error: "Invalid JSON." }, { status: 400 });
+  }
+
+  if (!isValidSonicPesaEventHeader(event.event, request.headers.get("x-siliconie-event"))) {
+    return NextResponse.json({ error: "Invalid event header." }, { status: 400 });
   }
 
   const id = event.id?.trim();
