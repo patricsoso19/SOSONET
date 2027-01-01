@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { verifySonicPesaSignature } from "@/lib/payments/webhook-signature";
 import { getPaymentByReference, grantPaidEntitlement, markWebhookProcessed, recordWebhookEvent, updatePaymentStatus } from "@/lib/payments/supabase";
 import { showPayment } from "@/lib/payments/sonicpesa";
+import { verifyProviderTransaction } from "@/lib/payments/verification";
 export const dynamic = "force-dynamic";
 export async function POST(request: NextRequest) {
   const raw = await request.text();
@@ -18,11 +19,18 @@ export async function POST(request: NextRequest) {
     const tx = await getPaymentByReference(reference);
     if (!tx) return NextResponse.json({ error: "Unknown payment reference." }, { status: 404 });
     const verified = await showPayment(reference);
-    if (verified.reference !== reference || verified.kind !== "collect") return NextResponse.json({ error: "Provider transaction mismatch." }, { status: 409 });
-    if (verified.status === "succeeded") {
-      if (Number(verified.amount) !== Number(tx.amount_tzs) || verified.currency !== "TZS" || verified.account.replace(/^\+/, "") !== tx.phone_e164.replace(/^\+/, "")) {
-        await updatePaymentStatus(reference, "failed", "Provider amount, currency or phone mismatch.");
-        await markWebhookProcessed(id);
+    const verification = verifyProviderTransaction(tx, verified);
+    if (verification.result === "mismatch") {
+      await updatePaymentStatus(reference, "failed", `Provider verification mismatch: ${verification.reason}`);
+      await markWebhookProcessed(id);
+      return NextResponse.json({ received: true, rejected: "payment_mismatch" });
+    }
+    if (verification.result === "success") {
+      await grantPaidEntitlement({ reference, providerPaymentId: verified.id, amountTzs: tx.amount_tzs, currency: verified.currency, phoneE164: tx.phone_e164 });
+    } else {
+      await updatePaymentStatus(reference, verified.status, verified.detail);
+    }
+    await markWebhookProcessed(id);
         return NextResponse.json({ received: true, rejected: "payment_mismatch" });
       }
       await grantPaidEntitlement({ reference, providerPaymentId: verified.id, amountTzs: tx.amount_tzs, currency: verified.currency, phoneE164: tx.phone_e164 });
