@@ -10,7 +10,7 @@ type Product = {
 type PaymentState = "idle" | "processing" | "waiting" | "succeeded" | "failed";
 type EntitlementHistory = { subscriptions: Array<{id:string;ends_at:string;payment_products?:{display_name?:string}}>; movies: Array<{id:string;movie_key:string;purchased_at:string;payment_products?:{display_name?:string}}> };
 const money = (amount: number) => new Intl.NumberFormat("en-TZ", { maximumFractionDigits: 0 }).format(amount);
-export default function PaymentCenter() {
+export default function PaymentCenter({ movieKey }: { movieKey?: string | null }) {
   const [products, setProducts] = useState<Product[]>([]);
   const [phone, setPhone] = useState("");
   const [selected, setSelected] = useState<Product | null>(null);
@@ -19,8 +19,6 @@ export default function PaymentCenter() {
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(true);
   const [history, setHistory] = useState<EntitlementHistory | null>(null);
-  const [movieKey, setMovieKey] = useState<string | null>(null);
-  useEffect(() => { setMovieKey(new URLSearchParams(window.location.search).get("movie")); }, []);
   const subscriptions = useMemo(() => products.filter(p => p.product_type === "subscription"), [products]);
   const movies = useMemo(() => products.filter(p => p.product_type === "movie" && (!movieKey || p.product_key === movieKey)), [products, movieKey]);
 
