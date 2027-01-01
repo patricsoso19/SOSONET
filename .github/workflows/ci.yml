@@ -1,4 +1,4 @@
-name: CI # Includes SonicPesa payment integration tests
+name: CI # Includes SonicPesa payment integration tests and stable identity tests
 
 on:
   push:
