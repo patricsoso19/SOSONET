@@ -78,10 +78,11 @@ export async function getPaymentByReference(reference: string): Promise<PaymentT
 }
 export async function updatePaymentStatus(reference: string, status: string, detail?: string | null): Promise<void> {
   const q = new URLSearchParams({ reference: `eq.${reference}`, state: "eq.pending" });
-  const terminal = status === "failed" ? "failed" : status === "expired" ? "expired" : "pending";
+  const normalizedStatus = status === "cancelled" ? "expired" : status;
+  const terminal = normalizedStatus === "failed" ? "failed" : normalizedStatus === "expired" ? "expired" : "pending";
   await request(`payment_transactions?${q}`, {
     method: "PATCH", headers: { Prefer: "return=minimal" },
-    body: json({ provider_status: status, state: terminal, ...(detail ? { failure_detail: detail.slice(0, 300) } : {}), updated_at: new Date().toISOString() }),
+    body: json({ provider_status: normalizedStatus, state: terminal, ...(detail ? { failure_detail: detail.slice(0, 300) } : {}), updated_at: new Date().toISOString() }),
   });
 }
 export async function recordWebhookEvent(input: {
@@ -94,9 +95,9 @@ export async function recordWebhookEvent(input: {
   });
   if (rows.length > 0) return true;
   const q = new URLSearchParams({ select: "processed_at", event_id: `eq.${input.id}`, limit: "1" });
-  const existing = await request<{ processed_at: string | null }[]>(`sonicpesa_webhook_events?${q}`);
-  // Unprocessed events are deliberately retryable after a transient provider/database failure.
-  return existing.length > 0 && !existing[0]?.processed_at;
+  const existing = await request<{ processed_at: string | null; payload_sha256: string }[]>(`sonicpesa_webhook_events?${q}`);
+  // Only the exact same unprocessed event can retry after a transient failure.
+  return existing.length > 0 && !existing[0]?.processed_at && existing[0]?.payload_sha256 === input.payloadSha256;
 }
 export async function markWebhookProcessed(eventId: string): Promise<void> {
   const q = new URLSearchParams({ event_id: `eq.${eventId}` });
