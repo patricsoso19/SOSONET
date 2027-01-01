@@ -18,6 +18,7 @@ In the SQL Editor of the existing Supabase project, run these files in order:
 
 1. `docs/database/migrations/2027-01-01-sonicpesa-payments.sql`
 2. `docs/database/migrations/2027-01-01-sonicpesa-payment-security.sql`
+3. `docs/database/migrations/2027-01-01-sonicpesa-payment-atomicity.sql`
 
 The application cannot apply SQL migrations through PostgREST. Do not mark these as applied until Supabase confirms both statements ran successfully. The security migration enables RLS and denies browser roles; privileged operations use the server-only service-role key.
 
