@@ -35,7 +35,7 @@ describe("SonicPesa webhook event idempotency", () => {
     process.env.SUPABASE_SERVICE_ROLE_KEY="server-only-test-key";
     const fetchMock=vi.fn()
       .mockResolvedValueOnce(response([]))
-      .mockResolvedValueOnce(response([{processed_at:null}]));
+      .mockResolvedValueOnce(response([{processed_at:null,payload_sha256:"a".repeat(64)}]));
     vi.stubGlobal("fetch",fetchMock);
     expect(await recordWebhookEvent({id:"evt-1",event:"payment.succeeded",reference:"SSN-1",payloadSha256:"a".repeat(64)})).toBe(true);
   });
