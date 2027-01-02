@@ -6,6 +6,7 @@ on:
       - main
       - feature/translated-movies-preview19-integration-20261231
       - feature/sonicpesa-payments-20270101
+      - feature/sosonet-master-completion-20270102
   pull_request:
     branches:
       - main
