@@ -12,17 +12,26 @@ Set these variables in the existing Netlify site's server environment (never in 
 
 The existing JSON user/session store is not migrated. Checkout resolves the current user through the existing HttpOnly `sosonet_user_session` cookie. Because local JSON files are not durable on serverless hosting, payment ownership is mapped to a stable pseudonymous UUID using only a verified email and/or verified phone. The raw contact values are not stored in the payment identity table. If the user has no verified contact, the `AUTH_SECRET` is missing, or identity aliases conflict, checkout fails closed. Existing login, registration and sessions remain unchanged.
 
-## Apply migrations
+## Apply migrations — NOT APPROVED FOR PRODUCTION
 
-In the SQL Editor of the existing Supabase project, run these files in order:
+The five historical migration files are **not** a safe sequential deployment set. Do not run them one after another.
 
-1. `docs/database/migrations/2027-01-01-sonicpesa-payments.sql`
-2. `docs/database/migrations/2027-01-01-sonicpesa-payment-security.sql`
-3. `docs/database/migrations/2027-01-01-sonicpesa-payment-atomicity.sql`
-4. `docs/database/migrations/2027-01-01-sonicpesa-payment-identity.sql`
-5. `docs/database/migrations/2027-01-01-sonicpesa-product-snapshots.sql`
+The only candidate first-install script is:
 
-The application cannot apply SQL migrations through PostgREST. Do not mark these as applied until Supabase confirms all five migrations ran successfully. The security migration enables RLS and denies browser roles; privileged operations use the server-only service-role key.
+`docs/database/migrations/2027-01-01-sonicpesa-payments-canonical.sql`
+
+It is a draft for an isolated development database only. Before any database change:
+
+1. Create or obtain an isolated Supabase development database with no production customer data.
+2. Review the canonical SQL and verify table types, RLS, grants, indexes, function behavior and rollback.
+3. Apply the canonical migration only to that isolated database.
+4. Test duplicate callbacks, idempotency, amount/currency/phone mismatches, subscription snapshots, movie entitlements, expiration and rollback.
+5. Export and verify a recoverable Production backup before any proposed Production migration.
+6. Obtain separate explicit owner approval before any Production database change.
+
+The current connected Supabase project is `sosonet-production`. Do not apply the canonical migration or any legacy payment migration to it as part of this development work. If Supabase Preview Branching is unavailable under the current plan, document that blocker rather than using Production as a test database.
+
+The application cannot apply SQL migrations through PostgREST. Do not mark these migrations as applied until the database confirms the exact migration ran successfully.
 
 ## SonicPesa webhook
 
@@ -34,7 +43,7 @@ The handler validates `X-Siliconie-Signature` against the exact raw body and a f
 
 ## Configure products
 
-After the migrations, sign in to the existing SosoNet admin session and open `/admin/payments`.
+After the canonical migration has been validated in an isolated database, sign in to the existing SosoNet admin session and open `/admin/payments`.
 
 - Add each subscription using its real package key, name, TZS price and duration in days.
 - Add each individual movie using its stable detail-page key as Product key and its approved TZS price: TMDB movies use the numeric TMDB ID, Nollywood YouTube movies use `yt-<YouTube video ID>`, and admin-managed titles use `custom-<managed title ID>`.
@@ -49,6 +58,6 @@ No price or duration is pre-filled or invented. The customer interface is at `/a
 - `sent` and `pending` are not payment success.
 - A timeout or provider 5xx is kept pending because SonicPesa may have accepted the request; the status endpoint can reconcile it with `gateway.payment.show`.
 - A failed or expired provider status never grants access.
-- Test webhook signatures and phone normalization with `npm test -- tests/unit/payments`.
+- The current E2E and unit payment tests use mocked APIs; they do not prove a live SonicPesa payment.
 - Run `npm run typecheck`, `npm run lint`, `npm test` and `npm run build` before enabling customer payments.
-- Do not test against a live key with real customer payments. SonicPesa documentation describes test keys, but confirm the correct test-key workflow with SonicPesa before using it; no real payment has been initiated by this code change.
+- Do not test against a live key with real customer payments. Confirm the correct test-key workflow with SonicPesa before using it; no real payment has been initiated by this code change.

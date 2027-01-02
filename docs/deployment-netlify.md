@@ -1,6 +1,6 @@
-# SosoNet — Netlify Production Configuration Checklist
+# SosoNet — Netlify Deployment Configuration Checklist
 
-## Required Environment Variables (Set in Netlify Dashboard → Site settings → Environment variables)
+## Required Environment Variables (Set in Netlify Dashboard → Site configuration → Environment variables)
 
 ### Core Catalog (Required)
 - `TMDB_READ_ACCESS_TOKEN` (recommended v4 token) or `TMDB_API_KEY` (v3 key)
@@ -14,6 +14,14 @@
 - `DATABASE_URL` is not used by the current Reels/Nollywood REST storage adapter.
 
 > Note: Without the Supabase variables, the application falls back to local JSON where supported. On Netlify serverless functions, local filesystem writes are **ephemeral** and must not be relied on for durable catalog or user data.
+
+### SonicPesa Payments (Optional; server-only)
+- `SONICPESA_API_KEY` — private SonicPesa gateway API key.
+- `SONICPESA_BUSINESS_ID` — business/container identifier issued by SonicPesa.
+- `SONICPESA_WEBHOOK_SECRET` — webhook signing secret used to verify the raw callback body.
+- Keep all three values server-side. Never prefix them with `NEXT_PUBLIC_`, commit them, or expose them to browser code.
+- Payment endpoints also require `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`.
+- Do not configure live credentials or enable customer payments until the canonical payment migration has passed isolated-database validation and the SonicPesa provider contract has been confirmed.
 
 ### SosoNet AI Assistant (Optional — falls back to honest catalog assistant mode if unset)
 - `GEMINI_API_KEY` (and optional `GEMINI_MODEL=gemini-2.5-flash`)
@@ -44,7 +52,8 @@
 - `FACEBOOK_PAGE_ACCESS_TOKEN` / `FACEBOOK_PAGE_ID` — authorized Facebook Pages
 
 ### Scheduled Discovery Setup (External Cron / Netlify Scheduled Function / GitHub Actions)
-Automated discovery is **NOT** executed on visitor requests and is **NOT** active until `CRON_SECRET`, source credentials, and durable storage (`DATABASE_URL` + driver) are configured:
+Automated discovery is **NOT** executed on visitor requests and is **NOT** active until `CRON_SECRET`, source credentials, and durable storage (`SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY`) are configured:
+
 ```bash
 curl -X POST https://your-sosonet-domain.netlify.app/api/admin/reels/discover \
   -H "Authorization: Bearer $CRON_SECRET" \
@@ -56,3 +65,9 @@ curl -X POST https://your-sosonet-domain.netlify.app/api/admin/reels/discover \
 - Build command: `npm run build`
 - Node version: `22` (matches `.github/workflows/ci.yml`)
 - Framework preset: Next.js (handled automatically by Netlify OpenNext / Next.js Runtime)
+
+## Deploy Preview
+- Pull request Deploy Previews must be enabled in the Netlify site settings and permitted by the current Netlify plan.
+- A successful GitHub Actions build does not prove that Netlify created a Deploy Preview.
+- Verify the Deploy Preview URL and its deployed commit SHA in Netlify before reporting the preview as available.
+- Do not use Cloudflare as a substitute for the requested Netlify preview.
