@@ -3,7 +3,7 @@ import { EmptyState, SetupNotice } from "@/components/ui/States";
 import { BrowseFilters } from "@/features/browse/BrowseFilters";
 import { InfiniteCatalogGrid } from "@/features/browse/InfiniteCatalogGrid";
 import { getCountryName, MIN_HOMEPAGE_MOVIE_DATE } from "@/lib/format";
-import { getTrendingNollywoodVideos } from "@/lib/nollywood/youtube-discovery";
+import { getNollywoodCatalogSnapshot } from "@/lib/nollywood/youtube-discovery";
 import { getServerI18n } from "@/lib/i18n/server";
 import { getMediaProvider, type DiscoverFilters, type MediaType, type SortOption } from "@/lib/media-provider";
 import { discoverQuerySchema } from "@/lib/security";
@@ -25,7 +25,15 @@ export async function BrowseCatalogPage({
 }) {
   const { t, tmdbLanguage } = await getServerI18n();
   const provider = getMediaProvider();
-  if (!provider.isConfigured()) {
+  const pick = (key: string) => {
+    const val = searchParams[key];
+    return Array.isArray(val) ? val[0] : val;
+  };
+  // The Nollywood archive has an independent YouTube/persisted catalogue and
+  // must remain usable when TMDB credentials are missing or temporarily invalid.
+  const isNollywoodArchive = type === "movie" && pick("originCountry") === "NG";
+  const providerConfigured = provider.isConfigured();
+  if (!providerConfigured && !isNollywoodArchive) {
     return (
       <div className="py-10">
         <SetupNotice />
@@ -33,16 +41,10 @@ export async function BrowseCatalogPage({
     );
   }
 
-  const pick = (key: string) => {
-    const val = searchParams[key];
-    return Array.isArray(val) ? val[0] : val;
-  };
-
   const defaultSortBy: SortOption = "popularity.desc";
 
   const todayIso = new Date().toISOString().slice(0, 10);
   // Nollywood is a full historical catalogue, not a 2026-only homepage shelf.
-  const isNollywoodArchive = type === "movie" && pick("originCountry") === "NG";
   const parsed = discoverQuerySchema.safeParse({
     type,
     page: pick("page") ?? 1,
@@ -75,8 +77,8 @@ export async function BrowseCatalogPage({
         : filters.voteCountGte,
   };
   const [genresResult, catalogResult] = await Promise.allSettled([
-    provider.getGenres(type, tmdbLanguage),
-    (async () => {
+    providerConfigured ? provider.getGenres(type, tmdbLanguage) : Promise.resolve([]),
+    providerConfigured ? (async () => {
       const requestedPage = filters.page ?? 1;
       const [firstPage, trendingPage] = await Promise.all([
         provider.discover({ ...discoverFilters, page: requestedPage }),
@@ -124,7 +126,7 @@ export async function BrowseCatalogPage({
         page: secondPage?.page ?? firstPage.page,
         results,
       };
-    })(),
+    })() : Promise.resolve(null),
   ]);
 
   if (genresResult.status === "rejected") {
@@ -136,24 +138,26 @@ export async function BrowseCatalogPage({
     console.error(`[browse] Failed to load ${type} catalog (${tmdbLanguage}):`, catalogResult.reason instanceof Error ? catalogResult.reason.message : "unknown error");
   }
   let catalog =
-    catalogResult.status === "fulfilled"
+    catalogResult.status === "fulfilled" && catalogResult.value
       ? catalogResult.value
       : { page: filters.page ?? 1, totalPages: 1, totalResults: 0, results: [] };
 
-  if (isNollywoodArchive && catalogResult.status === "fulfilled" && (filters.page ?? 1) === 1) {
+  // Load the independent Nollywood catalogue regardless of TMDB success.
+  // This includes curated, persisted and freshly validated YouTube records.
+  if (isNollywoodArchive && (filters.page ?? 1) === 1) {
     try {
-      const youtubeMovies = await getTrendingNollywoodVideos(200);
+      const nollywoodMovies = await getNollywoodCatalogSnapshot();
       const seen = new Set(catalog.results.map((item) => `${item.mediaType}-${item.id}`));
+      const fallbackMovies = nollywoodMovies.filter(
+        (item) => !seen.has(`${item.mediaType}-${item.id}`),
+      );
       catalog = {
         ...catalog,
-        results: [
-          ...youtubeMovies.filter((item) => !seen.has(`${item.mediaType}-${item.id}`)),
-          ...catalogResult.value.results,
-        ],
-        totalResults: catalog.totalResults + youtubeMovies.length,
+        results: [...fallbackMovies, ...catalog.results],
+        totalResults: catalog.totalResults + fallbackMovies.length,
       };
     } catch (error) {
-      console.error("[browse] YouTube Nollywood catalogue enrichment failed:", error);
+      console.error("[browse] Independent Nollywood catalogue load failed:", error);
     }
   }
 
