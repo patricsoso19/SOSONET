@@ -3,7 +3,7 @@
 
 SET ROLE service_role;
 
-DO $
+DO $payment_test$
 DECLARE
   v_user UUID := gen_random_uuid();
   v_second_user UUID := gen_random_uuid();
@@ -232,6 +232,6 @@ BEGIN
   SELECT state INTO v_state FROM public.payment_transactions WHERE id = v_collision_tx;
   IF v_state <> 'pending' THEN RAISE EXCEPTION 'PROVIDER_ID_COLLISION_CHANGED_STATE: %', v_state; END IF;
 END;
-$;
+$payment_test$;
 
 RESET ROLE;
