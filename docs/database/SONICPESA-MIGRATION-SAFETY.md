@@ -54,3 +54,19 @@ See `docs/database/rollback/2027-01-01-sonicpesa-payments-rollback.sql`. It is p
 The Supabase organization is on the Free plan. Supabase's current backup documentation says automated daily backups are provided for Pro, Team and Enterprise projects; Free projects are advised to export backups with the CLI and keep them off-site. No downloadable backup, CLI dump, backup timestamp, or successful restore test was available through the connected tools during this review. Therefore no recoverable backup is verified.
 
 Official documentation: https://supabase.com/docs/guides/platform/backups
+
+
+## Read-only Production access audit — 2027-01-02
+
+The connected `sosonet-production` database was inspected using read-only catalog queries. No rows or schema objects were changed.
+
+- RLS is enabled on all 17 existing application tables.
+- `anon` and `authenticated` have no direct SELECT privilege on the inspected application tables.
+- `service_role` currently has SELECT only on `reel_storage_documents` and `reel_videos`; the inspected auth tables (`users`, `sessions`, `verification_tokens`, `phone_otps`, `user_preferences`, `user_media_library`, `user_search_history`, `user_linked_providers`) have no service-role table privileges.
+- The existing service-role grants also do not include INSERT/UPDATE/DELETE on `reel_storage_documents` or `reel_videos`.
+
+This means the server-only Supabase adapters cannot currently persist authenticated account data or write durable Reels/catalog records through the connected Production project. The new idempotent privilege-only candidate is:
+
+`docs/database/migrations/2027-01-02-server-role-access.sql`
+
+It enables RLS and grants SELECT/INSERT/UPDATE/DELETE only to `service_role`, while explicitly revoking direct table privileges from `PUBLIC`, `anon` and `authenticated`. It does not alter or delete rows. It has not been applied to Production and requires separate owner approval.

@@ -16,7 +16,9 @@ Account records, sessions, verification tokens, phone OTPs, preferences and acco
 
 The five historical migration files are **not** a safe sequential deployment set. Do not run them one after another.
 
-The only candidate first-install script is:
+For an existing database that already has the application tables, the separate privilege-only candidate is `docs/database/migrations/2027-01-02-server-role-access.sql`. It must be reviewed and approved before use; it is not a payment migration.
+
+The only candidate first-install payment script is:
 
 `docs/database/migrations/2027-01-01-sonicpesa-payments-canonical.sql`
 
@@ -24,7 +26,7 @@ It is a draft for an isolated development database only. Before any database cha
 
 1. Create or obtain an isolated Supabase development database with no production customer data.
 2. Review the canonical SQL and verify table types, RLS, grants, indexes, function behavior and rollback.
-3. Apply the canonical migration only to that isolated database.
+3. Apply the application schema and server-role access migration to that isolated database, then apply the canonical payment migration only to that isolated database.
 4. Test duplicate callbacks, idempotency, amount/currency/phone mismatches, subscription snapshots, movie entitlements, expiration and rollback.
 5. Export and verify a recoverable Production backup before any proposed Production migration.
 6. Obtain separate explicit owner approval before any Production database change.

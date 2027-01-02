@@ -116,6 +116,11 @@ jobs:
       - name: Apply application schema to ephemeral PostgreSQL
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f docs/database/schema.sql
 
+      - name: Verify existing-database server-role grants migration
+        run: |
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f docs/database/migrations/2027-01-02-server-role-access.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f tests/db/server-role-access.sql
+
       - name: Apply canonical SonicPesa migration to ephemeral PostgreSQL
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f docs/database/migrations/2027-01-01-sonicpesa-payments-canonical.sql
 
