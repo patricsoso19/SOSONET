@@ -29,6 +29,11 @@ describe("server Supabase environment isolation", () => {
     expect(getSupabaseServerConfig()?.key).toBe("production-secret");
   });
 
+  it("recognizes Deploy Preview from CONTEXT even if NETLIFY is absent", () => {
+    vi.stubEnv("CONTEXT", "deploy-preview");
+    expect(isNetlifyNonProductionContext()).toBe(true);
+  });
+
   it("never falls back to Production credentials in Deploy Preview", () => {
     vi.stubEnv("NETLIFY", "true");
     vi.stubEnv("CONTEXT", "deploy-preview");

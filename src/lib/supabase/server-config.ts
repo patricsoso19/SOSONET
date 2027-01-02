@@ -7,8 +7,13 @@ export interface SupabaseServerConfig {
 
 /** Netlify Deploy Preview and branch deploys must never inherit Production DB credentials. */
 export function isNetlifyNonProductionContext(): boolean {
-  if (process.env.NETLIFY?.trim().toLowerCase() !== "true") return false;
-  return process.env.CONTEXT?.trim().toLowerCase() !== "production";
+  const context = process.env.CONTEXT?.trim().toLowerCase();
+  const netlify =
+    process.env.NETLIFY?.trim().toLowerCase() === "true" ||
+    context === "deploy-preview" ||
+    context === "branch-deploy" ||
+    context === "dev";
+  return netlify && context !== "production";
 }
 
 export function getSupabaseServerConfig(): SupabaseServerConfig | null {
