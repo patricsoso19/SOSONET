@@ -10,11 +10,13 @@ export function TitleActions({
   mediaType,
   watchNowUrl,
   downloadUrl,
+  youtubeVideoId = null,
 }: {
   title: string;
   mediaType: "movie" | "tv";
   watchNowUrl: string | null;
   downloadUrl: string | null;
+  youtubeVideoId?: string | null;
 }) {
   const { t } = useI18n();
   const [downloadNotice, setDownloadNotice] = useState(false);
@@ -40,6 +42,8 @@ export function TitleActions({
   }, []);
 
   const safeWatch = watchNowUrl && isSafeMovieActionUrl(watchNowUrl) ? watchNowUrl : null;
+  const safeYouTubeId = youtubeVideoId && /^[A-Za-z0-9_-]{11}$/.test(youtubeVideoId) ? youtubeVideoId : null;
+  const hasEmbeddedPlayer = Boolean(safeYouTubeId);
   const safeDownload = downloadUrl && isSafeMovieActionUrl(downloadUrl) ? downloadUrl : null;
   const downloadLabel = mediaType === "movie" ? t.downloadMovie : t.downloadSeries;
 
@@ -58,16 +62,16 @@ export function TitleActions({
             {t.watchAndDownload}
           </h2>
           <p className="text-xs text-text-muted sm:text-sm">
-            {safeWatch || safeDownload ? t.verifiedLinksDesc : t.noVerifiedLinksDesc}
+            {safeWatch || hasEmbeddedPlayer || safeDownload ? t.verifiedLinksDesc : t.noVerifiedLinksDesc}
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          {safeWatch ? (
+          {safeWatch || hasEmbeddedPlayer ? (
             <a
-              href={safeWatch}
-              target="_blank"
-              rel="noopener noreferrer"
+              href={hasEmbeddedPlayer ? "#sosonet-full-movie-player" : safeWatch!}
+              target={hasEmbeddedPlayer ? undefined : "_blank"}
+              rel={hasEmbeddedPlayer ? undefined : "noopener noreferrer"}
               className="inline-flex h-12 items-center gap-2 rounded-xl bg-accent px-6 text-sm font-bold uppercase tracking-wide text-accent-contrast shadow-md transition-colors hover:bg-accent-hover"
             >
               <PlayCircle className="h-5 w-5" aria-hidden="true" />
@@ -108,6 +112,26 @@ export function TitleActions({
           )}
         </div>
       </div>
+
+      {safeYouTubeId ? (
+        <div id="sosonet-full-movie-player" className="mt-6 scroll-mt-24 overflow-hidden rounded-2xl border border-border bg-black">
+          <div className="flex items-center justify-between gap-3 px-4 py-3 text-sm text-white">
+            <span className="font-semibold">{title}</span>
+            <span className="text-xs text-white/65">Official YouTube player</span>
+          </div>
+          <div className="aspect-video w-full">
+            <iframe
+              src={`https://www.youtube-nocookie.com/embed/${safeYouTubeId}?rel=0&playsinline=1`}
+              title={`Watch ${title}`}
+              className="h-full w-full"
+              loading="lazy"
+              referrerPolicy="strict-origin-when-cross-origin"
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+              allowFullScreen
+            />
+          </div>
+        </div>
+      ) : null}
 
       {downloadNotice ? (
         <div

@@ -27,7 +27,7 @@ const source: NollywoodYouTubeDetail = {
     popularity: 2_500_000,
     originalLanguage: "und",
     originCountry: ["NG"],
-    genreIds: [],
+    genreIds: [18],
     adult: false,
     href: "/movie/yt-AAAAAAAAAAA",
     badgeLabel: "Nollywood",
@@ -115,6 +115,8 @@ describe("universal Nollywood movie normalization", () => {
     expect(result.posterPath).toBe(source.media.posterPath);
     expect(result.backdropPath).toBe(source.media.backdropPath);
     expect(result.overview).toBe("");
+    expect(result.genreIds).toEqual([18]);
+    expect(result.genres).toEqual([{ id: 18, name: "Drama" }]);
     expect(result.videos).toEqual([]);
     expect(result.cast).toEqual([]);
     expect(result.crew).toEqual([]);

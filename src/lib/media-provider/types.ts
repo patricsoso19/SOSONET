@@ -31,7 +31,17 @@ export interface MediaSummary {
   metadataEnrichmentStatus?: "verified" | "needs_synopsis";
   /** Canonical source for a verified non-TMDB synopsis, when applicable. */
   synopsisSourceUrl?: string;
+  /** Primary source confirming the movie release date/year. */
+  releaseDateSourceUrl?: string | null;
+  /** Primary source confirming a year-only movie release record. */
+  releaseYearSourceUrl?: string | null;
+  /** Source for a verified full-length movie runtime, never a trailer duration. */
+  runtimeSourceUrl?: string | null;
+  /** Runtime in minutes when verified from a full-length movie source. */
+  runtime?: number | null;
   releaseDate: string | null;
+  /** Independently verified year when a full ISO release date is unavailable. */
+  releaseYear?: string | null;
   rating: number;
   voteCount: number;
   popularity: number;

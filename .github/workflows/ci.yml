@@ -1,10 +1,16 @@
-name: CI
+name: CI # Includes SonicPesa payment integration tests and stable identity and webhook replay and subscription access tests after lint fixes
 
 on:
   push:
-    branches: [main]
+    branches:
+      - main
+      - feature/translated-movies-preview19-integration-20261231
+      - feature/sonicpesa-payments-20270101
+      - feature/sosonet-master-completion-20270102
   pull_request:
-    branches: [main]
+    branches:
+      - main
+      - fix/nollywood-shared-poster-and-release-year-20261228
 
 permissions:
   contents: read
@@ -41,8 +47,82 @@ jobs:
         run: npm run test
 
       - name: Production build
+        if: always()
         run: npm run build
         env:
           NEXT_PUBLIC_SITE_URL: http://localhost:3000
           NEXT_PUBLIC_DEFAULT_REGION: US
           NEXT_PUBLIC_DEFAULT_LANGUAGE: en-US
+
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: End-to-end browser tests
+        run: npm run test:e2e
+        env:
+          TMDB_API_KEY: ci-placeholder-invalid-key
+          NEXT_PUBLIC_SITE_URL: http://localhost:3000
+          NEXT_PUBLIC_DEFAULT_REGION: US
+          NEXT_PUBLIC_DEFAULT_LANGUAGE: en-US
+
+      - name: Upload browser QA screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sosonet-browser-qa
+          path: test-results/
+          if-no-files-found: ignore
+
+  database:
+    name: Isolated PostgreSQL schema & SonicPesa integrity
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: sosonet_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d sosonet_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/sosonet_test
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+
+      - name: Prepare isolated Supabase-compatible roles
+        run: |
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE ROLE anon NOLOGIN;
+          CREATE ROLE authenticated NOLOGIN;
+          CREATE ROLE service_role NOLOGIN BYPASSRLS;
+          CREATE SCHEMA auth;
+          CREATE FUNCTION auth.uid() RETURNS uuid
+          LANGUAGE sql STABLE
+          AS $$ SELECT NULLIF(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
+          SQL
+
+      - name: Apply application schema to ephemeral PostgreSQL
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f docs/database/schema.sql
+
+      - name: Verify existing-database server-role grants migration
+        run: |
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f docs/database/migrations/2027-01-02-server-role-access.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f tests/db/server-role-access.sql
+
+      - name: Apply canonical SonicPesa migration to ephemeral PostgreSQL
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f docs/database/migrations/2027-01-01-sonicpesa-payments-canonical.sql
+
+      - name: Verify payment grants, snapshots, idempotency and RLS
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f tests/db/sonicpesa-payment-integrity.sql

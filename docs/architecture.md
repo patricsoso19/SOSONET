@@ -13,8 +13,9 @@ SOSONET is a single-deployable **Next.js App Router** application serving SSR/IS
    - Raw TMDB payloads are parsed by Zod schemas (`schemas.ts`) and mapped to domain DTOs (`types.ts`) inside `mappers.ts`.
    - UI components never depend on raw upstream field names.
 3. **Storage Boundary**
-   - Personal Library features (`Watchlist`, `Favorites`, `History`) interact exclusively with `LibraryRepository` (`src/features/library/repository.ts`).
-   - Phase 1 ships a versioned `localStorage` implementation; Phase 2 can plug in a PostgreSQL/Supabase implementation without modifying UI components.
+   - Guest Personal Library features (`Watchlist`, `Favorites`, `History`) use the versioned browser `localStorage` repository.
+   - Authenticated account records, sessions, verification tokens, phone OTP, preferences and account library use the server-only Supabase PostgREST adapter when `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are configured.
+   - Local JSON auth storage remains a local-development fallback only; it is not durable on Netlify serverless hosting.
 4. **URL State**
    - Filters, sort order, pagination, and search queries are persisted in URL query parameters for shareability and server rendering.
 

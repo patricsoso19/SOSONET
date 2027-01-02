@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   Bookmark,
+  CreditCard,
   Heart,
   Library,
   LogIn,
@@ -109,6 +110,15 @@ export function AccountMenu() {
                 >
                   <User className="h-4 w-4 shrink-0 text-accent" aria-hidden="true" />
                   <span>{t.myProfile}</span>
+                </Link>
+                <Link
+                  role="menuitem"
+                  href="/account/payments"
+                  onClick={() => setOpen(false)}
+                  className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium text-text transition-colors hover:bg-surface-elevated"
+                >
+                  <CreditCard className="h-4 w-4 shrink-0 text-accent" aria-hidden="true" />
+                  <span>Payments & Subscriptions</span>
                 </Link>
                 <Link
                   role="menuitem"

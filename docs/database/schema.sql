@@ -2,14 +2,13 @@
 -- SosoNet Production PostgreSQL / Supabase Schema
 -- ============================================================================
 -- IMPORTANT:
--- Local development currently falls back to atomic JSON files under ./data:
---   - data/sosonet-users.json
---   - data/sosonet-catalog.json
---   - data/sosonet-reels-engagement.json
---
+-- Local development may fall back to atomic JSON files under ./data.
 -- Local JSON files are NOT durable across Netlify serverless invocations.
--- Run this migration against PostgreSQL / Supabase / Neon and configure
--- DATABASE_URL in Netlify environment variables when enabling cloud persistence.
+-- The current application cloud adapters use server-only Supabase PostgREST
+-- credentials: SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY. Never expose the
+-- service-role key to the browser or prefix it with NEXT_PUBLIC_.
+-- Apply this schema only to a verified development database before enabling
+-- durable cloud persistence. Do not run it against Production without approval.
 -- ============================================================================
 
 CREATE EXTENSION IF NOT EXISTS "pgcrypto";
@@ -275,16 +274,48 @@ CREATE TABLE IF NOT EXISTS reel_comments (
 CREATE INDEX IF NOT EXISTS idx_reel_comments_reel ON reel_comments(reel_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_reel_comments_user ON reel_comments(user_id);
 
--- 5. Durable JSON documents for the current Reels jobs and engagement repositories.
--- These documents preserve the existing application data shape while moving it off
--- ephemeral Netlify function storage. Access only through server-side service-role calls.
+-- 5. Durable JSON documents for Reels jobs/engagement and the Nollywood source/enriched catalog.
+-- These documents preserve application data shapes while moving them off ephemeral
+-- Netlify function storage. Access only through server-side service-role calls.
 CREATE TABLE IF NOT EXISTS reel_storage_documents (
   document_key TEXT PRIMARY KEY CHECK (char_length(document_key) BETWEEN 1 AND 80),
   document_value JSONB NOT NULL,
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
--- Security reminder:
--- Always access this schema via server-only API routes using parameterized queries.
--- If exposing via Supabase PostgREST, enable Row Level Security (RLS) on all user
--- tables and restrict INSERT/UPDATE/DELETE policies to auth.uid() = user_id.
+-- Server-only access model:
+-- The application accesses these tables only through server-side PostgREST calls
+-- authenticated with SUPABASE_SERVICE_ROLE_KEY. No anon/authenticated client
+-- policies are created. RLS is enabled and direct browser roles are explicitly
+-- denied; service_role is the only application role granted table access.
+ALTER TABLE users ENABLE ROW LEVEL SECURITY;
+ALTER TABLE user_linked_providers ENABLE ROW LEVEL SECURITY;
+ALTER TABLE sessions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE verification_tokens ENABLE ROW LEVEL SECURITY;
+ALTER TABLE phone_otps ENABLE ROW LEVEL SECURITY;
+ALTER TABLE user_preferences ENABLE ROW LEVEL SECURITY;
+ALTER TABLE user_media_library ENABLE ROW LEVEL SECURITY;
+ALTER TABLE user_search_history ENABLE ROW LEVEL SECURITY;
+ALTER TABLE managed_titles ENABLE ROW LEVEL SECURITY;
+ALTER TABLE reel_videos ENABLE ROW LEVEL SECURITY;
+ALTER TABLE reel_discovery_jobs ENABLE ROW LEVEL SECURITY;
+ALTER TABLE reel_admin_decisions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE reel_analytics_events ENABLE ROW LEVEL SECURITY;
+ALTER TABLE reel_likes ENABLE ROW LEVEL SECURITY;
+ALTER TABLE reel_saves ENABLE ROW LEVEL SECURITY;
+ALTER TABLE reel_comments ENABLE ROW LEVEL SECURITY;
+ALTER TABLE reel_storage_documents ENABLE ROW LEVEL SECURITY;
+
+REVOKE ALL ON TABLE users, user_linked_providers, sessions, verification_tokens,
+  phone_otps, user_preferences, user_media_library, user_search_history,
+  managed_titles, reel_videos, reel_discovery_jobs, reel_admin_decisions,
+  reel_analytics_events, reel_likes, reel_saves, reel_comments,
+  reel_storage_documents
+  FROM PUBLIC, anon, authenticated;
+
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE users, user_linked_providers,
+  sessions, verification_tokens, phone_otps, user_preferences,
+  user_media_library, user_search_history, managed_titles, reel_videos,
+  reel_discovery_jobs, reel_admin_decisions, reel_analytics_events,
+  reel_likes, reel_saves, reel_comments, reel_storage_documents
+  TO service_role;
