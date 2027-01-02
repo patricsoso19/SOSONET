@@ -30,7 +30,7 @@ export function classifyTranslatedMovieGenres(description: string, title: string
 const genreOrder=["Action","Adventure","Comedy","Drama","Horror","Thriller","Romance","Crime","Mystery","Sci-Fi","Fantasy","Other"];
 export function getTranslatedMovies():TranslatedMovie[]{return records;}
 export function getTranslatedMovieById(id:string):TranslatedMovie|undefined{return records.find(movie=>movie.id===id);}
-export function getTranslatedMovieGenres():string[]{return genreOrder;}
+export function getTranslatedMovieGenres():string[]{const available=new Set(records.flatMap(movie=>movie.genres));return genreOrder.filter(genre=>available.has(genre));}
 export function getTranslatedMoviePoster(movie:TranslatedMovie):string{return movie.posterUrl||"/images/poster-fallback.svg";}
 function normalizeSearch(value:string):string{return value.normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();}
 function levenshtein(a:string,b:string):number{

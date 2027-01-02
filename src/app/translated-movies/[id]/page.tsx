@@ -106,7 +106,7 @@ export default async function TranslatedMovieDetailPage({
             </p>
           ) : null}
           <div className="mt-5 rounded-xl border border-border bg-surface-elevated px-3.5 py-3 text-xs leading-relaxed text-text-muted">
-            Lugha ya sauti na aina ya tafsiri (dubbing au subtitles)
+            Genre, lugha ya sauti na aina ya tafsiri (dubbing au subtitles)
             hazijathibitishwa na chanzo cha katalogi.
           </div>
           <p className="mt-5 text-xs text-text-muted">

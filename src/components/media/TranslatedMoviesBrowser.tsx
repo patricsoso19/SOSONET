@@ -171,8 +171,8 @@ export function TranslatedMoviesBrowser() {
       </div>
 
       <p className="rounded-xl border border-border bg-surface px-3.5 py-3 text-xs leading-relaxed text-text-muted">
-        Lugha ya sauti na aina ya tafsiri (dubbing au subtitles) hazijaainishwa
-        kwenye rekodi za chanzo. SosoNet haitabashiri lugha au aina ya tafsiri
+        Genre, lugha ya sauti na aina ya tafsiri (dubbing au subtitles)
+        hazijathibitishwa kwenye rekodi za chanzo. SosoNet haitabashiri metadata
         bila ushahidi.
       </p>
 
