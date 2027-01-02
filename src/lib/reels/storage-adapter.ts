@@ -1,5 +1,7 @@
 import "server-only";
 
+import { getSupabaseServerConfig, isNetlifyNonProductionContext } from "@/lib/supabase/server-config";
+
 export type ReelsStorageBackend = "supabase_rest" | "json_local" | "unconfigured";
 
 export interface ReelsStorageStatus {
@@ -10,18 +12,8 @@ export interface ReelsStorageStatus {
   notes: string;
 }
 
-function getSupabaseConfig(): { url: string; key: string } | null {
-  const url = process.env.SUPABASE_URL?.trim();
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
-  if (!url || !key) return null;
-  try {
-    const parsed = new URL(url);
-    if (parsed.protocol !== "https:" && parsed.hostname !== "localhost") return null;
-    return { url: parsed.toString().replace(/\/$/, ""), key };
-  } catch {
-    return null;
-  }
-}
+function getSupabaseConfig() {
+  return getSupabaseServerConfig();
 
 async function supabaseDocumentRequest(pathname: string, init?: RequestInit): Promise<Response> {
   const config = getSupabaseConfig();
@@ -38,7 +30,7 @@ async function supabaseDocumentRequest(pathname: string, init?: RequestInit): Pr
   });
   if (!response.ok) {
     const detail = await response.text().catch(() => "");
-    throw new Error(`SUPABASE_REELS_DOCUMENT_HTTP_${response.status}: ${detail.slice(0, 300)}`);
+    throw new Error(`SUPABASE_REELS_DOCUMENT_HTTP_${response.status}`);
   }
   return response;
 }
@@ -88,10 +80,10 @@ export function getReelsStorageStatus(): ReelsStorageStatus {
   return {
     backend: "json_local",
     durableInServerless: false,
-    databaseUrlConfigured: Boolean(process.env.DATABASE_URL?.trim()),
+    databaseUrlConfigured: false,
     schemaPath: "docs/database/schema.sql",
-    notes:
-      "Using local atomic JSON files under ./data. This is suitable for local development only and is not durable on Netlify serverless hosting. " +
-      "Configure SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY, then apply docs/database/schema.sql.",
+    notes: isNetlifyNonProductionContext()
+      ? "Deploy Preview is isolated from Production Supabase credentials. Configure SUPABASE_PREVIEW_URL and SUPABASE_PREVIEW_SERVICE_ROLE_KEY for a separate development project; without them this preview uses non-durable local JSON."
+      : "Using local atomic JSON files under ./data. This is suitable for local development only and is not durable on Netlify serverless hosting. Configure SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY, then apply docs/database/schema.sql.",
   };
 }

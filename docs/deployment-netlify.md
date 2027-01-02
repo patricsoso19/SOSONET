@@ -71,3 +71,15 @@ curl -X POST https://your-sosonet-domain.netlify.app/api/admin/reels/discover \
 - A successful GitHub Actions build does not prove that Netlify created a Deploy Preview.
 - Verify the Deploy Preview URL and its deployed commit SHA in Netlify before reporting the preview as available.
 - Do not use Cloudflare as a substitute for the requested Netlify preview.
+
+
+## Deploy Preview isolation
+
+Netlify contexts are isolated by the server-side Supabase configuration:
+
+- `production` uses `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`.
+- `deploy-preview`, `branch-deploy` and other non-production Netlify contexts ignore those Production credentials and use only `SUPABASE_PREVIEW_URL` and `SUPABASE_PREVIEW_SERVICE_ROLE_KEY`.
+- The preview database URL must use a different Supabase project host and a different service-role key. If no isolated credentials are configured, the preview falls back to local JSON storage; that storage is not durable.
+- SonicPesa live API calls and signed webhooks are disabled in non-production Netlify contexts. Provider tests use mocked responses until a verified sandbox endpoint and credentials are supplied.
+
+Never assign Production Supabase or SonicPesa credentials to Deploy Preview scopes.

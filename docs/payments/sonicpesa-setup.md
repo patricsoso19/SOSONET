@@ -63,3 +63,8 @@ No price or duration is pre-filled or invented. The customer interface is at `/a
 - The current E2E and unit payment tests use mocked APIs; they do not prove a live SonicPesa payment.
 - Run `npm run typecheck`, `npm run lint`, `npm test` and `npm run build` before enabling customer payments.
 - Do not test against a live key with real customer payments. Confirm the correct test-key workflow with SonicPesa before using it; no real payment has been initiated by this code change.
+
+
+## Deploy Preview payment safety
+
+The live SonicPesa gateway and webhook signature verification are disabled for Netlify Deploy Preview and branch-deploy contexts, even if Production provider credentials are present in the environment. The project has not yet verified a provider sandbox endpoint, so automated tests use mocked provider responses. Do not copy Production SonicPesa credentials into preview scopes.

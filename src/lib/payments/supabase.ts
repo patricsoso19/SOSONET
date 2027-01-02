@@ -1,16 +1,12 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
+import { getSupabaseServerConfig } from "@/lib/supabase/server-config";
 
 type Row = Record<string, unknown>;
 function config() {
-  const url = process.env.SUPABASE_URL?.trim();
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
-  if (!url || !key) throw new Error("PAYMENTS_DATABASE_NOT_CONFIGURED");
-  const parsed = new URL(url);
-  const localHost = ["localhost", "127.0.0.1", "::1"].includes(parsed.hostname);
-  if (parsed.protocol !== "https:" && !localHost) throw new Error("PAYMENTS_DATABASE_URL_INVALID");
-  return { url: parsed.toString().replace(/\/$/, ""), key };
-}
+  const configured = getSupabaseServerConfig();
+  if (!configured) throw new Error("PAYMENTS_DATABASE_NOT_CONFIGURED");
+  return configured;
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const c = config();
   const response = await fetch(`${c.url}/rest/v1/${path}`, {
@@ -24,7 +20,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     cache: "no-store",
   });
   const body = await response.text();
-  if (!response.ok) throw new Error(`PAYMENTS_DATABASE_HTTP_${response.status}: ${body.slice(0, 240)}`);
+  if (!response.ok) throw new Error(`PAYMENTS_DATABASE_HTTP_${response.status}`);
   return (body ? JSON.parse(body) : null) as T;
 }
 const json = (value: unknown) => JSON.stringify(value);

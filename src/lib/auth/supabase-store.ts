@@ -8,6 +8,7 @@ import type {
   UserRecord,
 } from "./types";
 import { generateOpaqueToken, hashPassword, sha256Hex } from "./crypto";
+import { getSupabaseServerConfig } from "@/lib/supabase/server-config";
 
 type DbRow = Record<string, unknown>;
 type AuthBucket = "watchlist" | "favorites" | "history";
@@ -15,11 +16,6 @@ type Provider = "google" | "apple";
 
 const USER_SELECT =
   "*,user_linked_providers(*),user_preferences(*),user_media_library(*),user_search_history(*)";
-
-interface SupabaseConfig {
-  url: string;
-  key: string;
-}
 
 class SupabaseAuthStoreError extends Error {
   constructor(
@@ -31,20 +27,8 @@ class SupabaseAuthStoreError extends Error {
   }
 }
 
-function getConfig(): SupabaseConfig | null {
-  const url = process.env.SUPABASE_URL?.trim();
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
-  if (!url || !key) return null;
-
-  try {
-    const parsed = new URL(url);
-    const localHost = ["localhost", "127.0.0.1", "::1"].includes(parsed.hostname);
-    if (parsed.protocol !== "https:" && !localHost) return null;
-    return { url: parsed.toString().replace(/\/$/, ""), key };
-  } catch {
-    return null;
-  }
-}
+function getConfig() {
+  return getSupabaseServerConfig();
 
 export function isSupabaseAuthStorageConfigured(): boolean {
   return getConfig() !== null;

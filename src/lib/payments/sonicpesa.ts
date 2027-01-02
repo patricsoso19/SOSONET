@@ -1,4 +1,5 @@
 import "server-only";
+import { isNetlifyNonProductionContext } from "@/lib/supabase/server-config";
 
 const BASE = "https://api.sonicpesa.com/api/v1/gateway";
 export type SonicStatus = "pending" | "sent" | "succeeded" | "failed" | "expired";
@@ -8,6 +9,7 @@ export interface SonicTransaction {
   payment?: string | null;
 }
 function credentials() {
+  if (isNetlifyNonProductionContext()) throw new Error("SONICPESA_DISABLED_IN_NON_PRODUCTION_NETLIFY_CONTEXT");
   const key = process.env.SONICPESA_API_KEY?.trim();
   const business = process.env.SONICPESA_BUSINESS_ID?.trim();
   if (!key || !business) throw new Error("SONICPESA_NOT_CONFIGURED");
