@@ -6,7 +6,6 @@ import type {
   UserMediaEntry,
   UserPreferences,
   UserRecord,
-  VerificationTokenRecord,
 } from "./types";
 import { generateOpaqueToken, hashPassword, sha256Hex } from "./crypto";
 
@@ -39,7 +38,8 @@ function getConfig(): SupabaseConfig | null {
 
   try {
     const parsed = new URL(url);
-    if (parsed.protocol !== "https:" && parsed.hostname !== "localhost") return null;
+    const localHost = ["localhost", "127.0.0.1", "::1"].includes(parsed.hostname);
+    if (parsed.protocol !== "https:" && !localHost) return null;
     return { url: parsed.toString().replace(/\/$/, ""), key };
   } catch {
     return null;
@@ -77,7 +77,7 @@ async function tableRequest(
   const raw = await response.text().catch(() => "");
   if (!response.ok) {
     throw new SupabaseAuthStoreError(
-      `SUPABASE_AUTH_${table.toUpperCase()}_HTTP_${response.status}: ${raw.slice(0, 240)}`,
+      `SUPABASE_AUTH_${table.toUpperCase()}_HTTP_${response.status}`,
       response.status,
     );
   }
@@ -237,9 +237,11 @@ async function insertUser(input: {
   avatarUrl: string | null;
 }): Promise<UserRecord> {
   const now = new Date().toISOString();
+  const fullName = input.fullName.trim().slice(0, 120);
+  if (fullName.length < 2) throw new Error("INVALID_FULL_NAME");
   const row = {
     id: input.id ?? randomUUID(),
-    full_name: input.fullName.trim(),
+    full_name: fullName,
     email: input.email,
     email_verified: input.emailVerified,
     phone: input.phone,
@@ -342,8 +344,8 @@ function mediaRow(
     href: entry.href ?? null,
     progress_percent: entry.progressPercent ?? null,
     completed: entry.completed ?? false,
-    last_position_seconds: entry.lastPositionSeconds ?? null,
-    duration_seconds: entry.durationSeconds ?? null,
+    last_position_seconds: entry.lastPositionSeconds == null ? null : Math.floor(entry.lastPositionSeconds),
+    duration_seconds: entry.durationSeconds == null ? null : Math.floor(entry.durationSeconds),
     added_at: new Date(entry.addedAt || Date.now()).toISOString(),
   };
 }

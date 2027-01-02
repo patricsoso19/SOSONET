@@ -31,6 +31,8 @@ describe("Supabase auth persistence adapter", () => {
 
     vi.stubEnv("SUPABASE_URL", "https://example.supabase.co");
     expect(isSupabaseAuthStorageConfigured()).toBe(true);
+    vi.stubEnv("SUPABASE_URL", "http://127.0.0.1:54321");
+    expect(isSupabaseAuthStorageConfigured()).toBe(true);
   });
 
   it("persists email users and preferences through server-only PostgREST", async () => {

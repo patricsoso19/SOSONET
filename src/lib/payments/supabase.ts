@@ -7,7 +7,8 @@ function config() {
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
   if (!url || !key) throw new Error("PAYMENTS_DATABASE_NOT_CONFIGURED");
   const parsed = new URL(url);
-  if (parsed.protocol !== "https:" && parsed.hostname !== "localhost") throw new Error("PAYMENTS_DATABASE_URL_INVALID");
+  const localHost = ["localhost", "127.0.0.1", "::1"].includes(parsed.hostname);
+  if (parsed.protocol !== "https:" && !localHost) throw new Error("PAYMENTS_DATABASE_URL_INVALID");
   return { url: parsed.toString().replace(/\/$/, ""), key };
 }
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
