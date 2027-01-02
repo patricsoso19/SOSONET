@@ -1,5 +1,5 @@
 -- Existing-database server-role access migration.
--- Privilege-only: no table rows, columns, indexes, or data are changed.
+-- Security-access only: enables RLS and adjusts grants; no table rows, columns, indexes, or data are changed.
 -- Review and obtain owner approval before applying to any Production database.
 
 DO $$

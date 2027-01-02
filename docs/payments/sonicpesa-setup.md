@@ -16,7 +16,7 @@ Account records, sessions, verification tokens, phone OTPs, preferences and acco
 
 The five historical migration files are **not** a safe sequential deployment set. Do not run them one after another.
 
-For an existing database that already has the application tables, the separate privilege-only candidate is `docs/database/migrations/2027-01-02-server-role-access.sql`. It must be reviewed and approved before use; it is not a payment migration.
+For an existing database that already has the application tables, the separate server-role access migration is `docs/database/migrations/2027-01-02-server-role-access.sql`. It must be reviewed and approved before use; it is not a payment migration.
 
 The only candidate first-install payment script is:
 

@@ -65,7 +65,7 @@ The connected `sosonet-production` database was inspected using read-only catalo
 - `service_role` currently has SELECT only on `reel_storage_documents` and `reel_videos`; the inspected auth tables (`users`, `sessions`, `verification_tokens`, `phone_otps`, `user_preferences`, `user_media_library`, `user_search_history`, `user_linked_providers`) have no service-role table privileges.
 - The existing service-role grants also do not include INSERT/UPDATE/DELETE on `reel_storage_documents` or `reel_videos`.
 
-This means the server-only Supabase adapters cannot currently persist authenticated account data or write durable Reels/catalog records through the connected Production project. The new idempotent privilege-only candidate is:
+This means the server-only Supabase adapters cannot currently persist authenticated account data or write durable Reels/catalog records through the connected Production project. The new idempotent server-role access candidate is:
 
 `docs/database/migrations/2027-01-02-server-role-access.sql`
 
