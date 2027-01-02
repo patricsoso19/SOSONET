@@ -44,8 +44,8 @@ export function MediaCard({
             src={posterUrl}
             alt={media.title}
             isLandscape={usesExpandedArtwork}
-            fit={usesExpandedArtwork ? "cover" : "contain"}
-            coverZoom={isNollywoodMovie && usesExpandedArtwork}
+            fit={isNollywoodMovie || usesExpandedArtwork ? "cover" : "contain"}
+            coverZoom={isNollywoodMovie}
             priority={priority}
             sizes="(max-width: 640px) 46vw, (max-width: 1024px) 22vw, (max-width: 1440px) 16vw, 14vw"
           />
@@ -76,8 +76,8 @@ export function MediaCard({
             src={posterUrl}
             alt={media.title}
             isLandscape={usesExpandedArtwork}
-            fit={usesExpandedArtwork ? "cover" : "contain"}
-            coverZoom={isNollywoodMovie && usesExpandedArtwork}
+            fit={isNollywoodMovie || usesExpandedArtwork ? "cover" : "contain"}
+            coverZoom={isNollywoodMovie}
             priority={priority}
             sizes="(max-width: 640px) 46vw, (max-width: 1024px) 22vw, (max-width: 1440px) 16vw, 14vw"
           />
