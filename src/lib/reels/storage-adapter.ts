@@ -30,7 +30,6 @@ async function supabaseDocumentRequest(pathname: string, init?: RequestInit): Pr
     cache: "no-store",
   });
   if (!response.ok) {
-    const detail = await response.text().catch(() => "");
     throw new Error(`SUPABASE_REELS_DOCUMENT_HTTP_${response.status}`);
   }
   return response;
