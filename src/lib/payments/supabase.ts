@@ -7,6 +7,7 @@ function config() {
   const configured = getSupabaseServerConfig();
   if (!configured) throw new Error("PAYMENTS_DATABASE_NOT_CONFIGURED");
   return configured;
+}
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const c = config();
   const response = await fetch(`${c.url}/rest/v1/${path}`, {

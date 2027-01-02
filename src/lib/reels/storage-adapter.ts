@@ -14,6 +14,7 @@ export interface ReelsStorageStatus {
 
 function getSupabaseConfig() {
   return getSupabaseServerConfig();
+}
 
 async function supabaseDocumentRequest(pathname: string, init?: RequestInit): Promise<Response> {
   const config = getSupabaseConfig();

@@ -29,6 +29,7 @@ class SupabaseAuthStoreError extends Error {
 
 function getConfig() {
   return getSupabaseServerConfig();
+}
 
 export function isSupabaseAuthStorageConfigured(): boolean {
   return getConfig() !== null;
