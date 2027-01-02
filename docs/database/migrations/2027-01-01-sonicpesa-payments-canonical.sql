@@ -25,9 +25,10 @@ CREATE TABLE payment_products (
   )
 );
 
--- No FK to public.users: SosoNet authentication is JSON-backed. auth_user_id
--- is the stable ID already stored in the authenticated session; payment_user_id
--- is an internal immutable payment owner ID. Email/phone changes cannot reassign it.
+-- No FK to public.users: payment ownership and the immutable payment ledger
+-- remain independent of account-row deletion. auth_user_id is the stable SosoNet
+-- application user ID; payment_user_id is an internal immutable owner UUID.
+-- Email/phone changes or account deletion cannot reassign historical payments.
 CREATE TABLE payment_user_identities (
   auth_user_id TEXT PRIMARY KEY CHECK (char_length(auth_user_id) BETWEEN 1 AND 160),
   payment_user_id UUID NOT NULL UNIQUE DEFAULT gen_random_uuid(),

@@ -10,7 +10,7 @@ Set these variables in the existing Netlify site's server environment (never in 
 - `SONICPESA_BUSINESS_ID`
 - `SONICPESA_WEBHOOK_SECRET`
 
-The existing JSON user/session store is not migrated. Checkout resolves the current user through the existing HttpOnly `sosonet_user_session` cookie. Because local JSON files are not durable on serverless hosting, payment ownership is mapped to a stable pseudonymous UUID using only a verified email and/or verified phone. The raw contact values are not stored in the payment identity table. If the user has no verified contact, the `AUTH_SECRET` is missing, or identity aliases conflict, checkout fails closed. Existing login, registration and sessions remain unchanged.
+Account records, sessions, verification tokens, phone OTPs, preferences and account-library records use the existing Supabase tables through the server-only PostgREST adapter when `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are configured. The local JSON adapter remains for local development only and is not durable on Netlify. Checkout resolves the current user through the existing HttpOnly `sosonet_user_session` cookie. Payment ownership is mapped to a stable pseudonymous UUID using the verified application user ID; verified email or phone is an eligibility check only and is never used as an ownership key. Raw contact values are not stored in the payment identity table. If the user has no verified contact, `AUTH_SECRET` is missing, or identity aliases conflict, checkout fails closed.
 
 ## Apply migrations — NOT APPROVED FOR PRODUCTION
 
