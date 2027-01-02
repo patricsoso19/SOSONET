@@ -283,7 +283,39 @@ CREATE TABLE IF NOT EXISTS reel_storage_documents (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
--- Security reminder:
--- Always access this schema via server-only API routes using parameterized queries.
--- If exposing via Supabase PostgREST, enable Row Level Security (RLS) on all user
--- tables and restrict INSERT/UPDATE/DELETE policies to auth.uid() = user_id.
+-- Server-only access model:
+-- The application accesses these tables only through server-side PostgREST calls
+-- authenticated with SUPABASE_SERVICE_ROLE_KEY. No anon/authenticated client
+-- policies are created. RLS is enabled and direct browser roles are explicitly
+-- denied; service_role is the only application role granted table access.
+ALTER TABLE users ENABLE ROW LEVEL SECURITY;
+ALTER TABLE user_linked_providers ENABLE ROW LEVEL SECURITY;
+ALTER TABLE sessions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE verification_tokens ENABLE ROW LEVEL SECURITY;
+ALTER TABLE phone_otps ENABLE ROW LEVEL SECURITY;
+ALTER TABLE user_preferences ENABLE ROW LEVEL SECURITY;
+ALTER TABLE user_media_library ENABLE ROW LEVEL SECURITY;
+ALTER TABLE user_search_history ENABLE ROW LEVEL SECURITY;
+ALTER TABLE managed_titles ENABLE ROW LEVEL SECURITY;
+ALTER TABLE reel_videos ENABLE ROW LEVEL SECURITY;
+ALTER TABLE reel_discovery_jobs ENABLE ROW LEVEL SECURITY;
+ALTER TABLE reel_admin_decisions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE reel_analytics_events ENABLE ROW LEVEL SECURITY;
+ALTER TABLE reel_likes ENABLE ROW LEVEL SECURITY;
+ALTER TABLE reel_saves ENABLE ROW LEVEL SECURITY;
+ALTER TABLE reel_comments ENABLE ROW LEVEL SECURITY;
+ALTER TABLE reel_storage_documents ENABLE ROW LEVEL SECURITY;
+
+REVOKE ALL ON TABLE users, user_linked_providers, sessions, verification_tokens,
+  phone_otps, user_preferences, user_media_library, user_search_history,
+  managed_titles, reel_videos, reel_discovery_jobs, reel_admin_decisions,
+  reel_analytics_events, reel_likes, reel_saves, reel_comments,
+  reel_storage_documents
+  FROM PUBLIC, anon, authenticated;
+
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE users, user_linked_providers,
+  sessions, verification_tokens, phone_otps, user_preferences,
+  user_media_library, user_search_history, managed_titles, reel_videos,
+  reel_discovery_jobs, reel_admin_decisions, reel_analytics_events,
+  reel_likes, reel_saves, reel_comments, reel_storage_documents
+  TO service_role;

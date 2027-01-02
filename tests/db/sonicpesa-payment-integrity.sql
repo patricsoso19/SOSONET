@@ -1,7 +1,9 @@
 -- Runs only against the disposable PostgreSQL service created by GitHub Actions.
 -- Never point this script at sosonet-production.
 
-DO $$
+SET ROLE service_role;
+
+DO $
 DECLARE
   v_user UUID := gen_random_uuid();
   v_second_user UUID := gen_random_uuid();
@@ -19,6 +21,17 @@ DECLARE
   v_snapshot_permissions JSONB;
   v_state TEXT;
 BEGIN
+  IF NOT (SELECT relrowsecurity FROM pg_class WHERE oid = 'public.users'::regclass) THEN
+    RAISE EXCEPTION 'RLS_NOT_ENABLED_USERS';
+  END IF;
+  IF has_table_privilege('anon', 'public.users', 'SELECT')
+    OR has_table_privilege('authenticated', 'public.users', 'SELECT') THEN
+    RAISE EXCEPTION 'UNTRUSTED_ROLE_HAS_USER_READ_ACCESS';
+  END IF;
+  IF NOT has_table_privilege('service_role', 'public.users', 'SELECT')
+    OR NOT has_table_privilege('service_role', 'public.users', 'INSERT') THEN
+    RAISE EXCEPTION 'SERVICE_ROLE_USER_PRIVILEGES_MISSING';
+  END IF;
   IF NOT (SELECT relrowsecurity FROM pg_class WHERE oid = 'public.payment_products'::regclass) THEN
     RAISE EXCEPTION 'RLS_NOT_ENABLED_PAYMENT_PRODUCTS';
   END IF;
@@ -219,4 +232,6 @@ BEGIN
   SELECT state INTO v_state FROM public.payment_transactions WHERE id = v_collision_tx;
   IF v_state <> 'pending' THEN RAISE EXCEPTION 'PROVIDER_ID_COLLISION_CHANGED_STATE: %', v_state; END IF;
 END;
-$$;
+$;
+
+RESET ROLE;
