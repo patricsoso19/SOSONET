@@ -12,6 +12,7 @@ import type {
   VerificationTokenRecord,
 } from "./types";
 import { generateOpaqueToken, hashPassword, sha256Hex } from "./crypto";
+import * as supabaseAuthStore from "./supabase-store";
 
 const EMPTY_DB: UsersDatabaseFile = {
   version: 1,
@@ -64,23 +65,23 @@ function withWriteLock<T>(fn: () => Promise<T>): Promise<T> {
   return run;
 }
 
-export async function findUserById(userId: string): Promise<UserRecord | null> {
+async function localfindUserById(userId: string): Promise<UserRecord | null> {
   const db = await readDb();
   return db.users.find((u) => u.id === userId) ?? null;
 }
 
-export async function findUserByEmail(email: string): Promise<UserRecord | null> {
+async function localfindUserByEmail(email: string): Promise<UserRecord | null> {
   const normalized = email.trim().toLowerCase();
   const db = await readDb();
   return db.users.find((u) => u.email?.toLowerCase() === normalized) ?? null;
 }
 
-export async function findUserByPhone(phone: string): Promise<UserRecord | null> {
+async function localfindUserByPhone(phone: string): Promise<UserRecord | null> {
   const db = await readDb();
   return db.users.find((u) => u.phone === phone && u.phoneVerified) ?? null;
 }
 
-export async function createEmailUser(input: {
+async function localcreateEmailUser(input: {
   fullName: string;
   email: string;
   password: string;
@@ -125,7 +126,7 @@ export async function createEmailUser(input: {
  * Finds or creates a user strictly by verified OAuth provider ID.
  * Does NOT auto-merge with an existing email/password account solely because emails match.
  */
-export async function upsertOAuthUser(input: {
+async function localupsertOAuthUser(input: {
   provider: "google" | "apple";
   providerAccountId: string;
   email: string | null;
@@ -195,7 +196,7 @@ export async function upsertOAuthUser(input: {
   });
 }
 
-export async function upsertVerifiedPhoneUser(input: {
+async function localupsertVerifiedPhoneUser(input: {
   phone: string;
   fullName?: string | null;
 }): Promise<UserRecord> {
@@ -237,7 +238,7 @@ export async function upsertVerifiedPhoneUser(input: {
   });
 }
 
-export async function createUserSession(
+async function localcreateUserSession(
   userId: string,
   userAgent: string | null = null,
   ttlMs = 30 * 24 * 60 * 60 * 1000,
@@ -259,7 +260,7 @@ export async function createUserSession(
   });
 }
 
-export async function getUserBySessionToken(token: string | undefined): Promise<UserRecord | null> {
+async function localgetUserBySessionToken(token: string | undefined): Promise<UserRecord | null> {
   if (!token) return null;
   const db = await readDb();
   const hash = sha256Hex(token);
@@ -269,7 +270,7 @@ export async function getUserBySessionToken(token: string | undefined): Promise<
   return db.users.find((u) => u.id === session.userId) ?? null;
 }
 
-export async function deleteSessionToken(token: string | undefined): Promise<void> {
+async function localdeleteSessionToken(token: string | undefined): Promise<void> {
   if (!token) return;
   await withWriteLock(async () => {
     const db = await readDb();
@@ -279,7 +280,7 @@ export async function deleteSessionToken(token: string | undefined): Promise<voi
   });
 }
 
-export async function createVerificationToken(
+async function localcreateVerificationToken(
   userId: string,
   purpose: "email_verify" | "password_reset",
   ttlMs: number,
@@ -305,7 +306,7 @@ export async function createVerificationToken(
   });
 }
 
-export async function consumeEmailVerificationToken(rawToken: string): Promise<UserRecord | null> {
+async function localconsumeEmailVerificationToken(rawToken: string): Promise<UserRecord | null> {
   return withWriteLock(async () => {
     const db = await readDb();
     const hash = sha256Hex(rawToken);
@@ -324,7 +325,7 @@ export async function consumeEmailVerificationToken(rawToken: string): Promise<U
   });
 }
 
-export async function consumePasswordResetToken(
+async function localconsumePasswordResetToken(
   rawToken: string,
   newPassword: string,
 ): Promise<UserRecord | null> {
@@ -348,7 +349,7 @@ export async function consumePasswordResetToken(
   });
 }
 
-export async function savePhoneOtp(input: {
+async function localsavePhoneOtp(input: {
   phone: string;
   code: string;
   fullName: string | null;
@@ -373,7 +374,7 @@ export async function savePhoneOtp(input: {
   });
 }
 
-export async function verifyPhoneOtp(
+async function localverifyPhoneOtp(
   phone: string,
   code: string,
 ): Promise<{ ok: true; fullName: string | null } | { ok: false; reason: string }> {
@@ -405,7 +406,7 @@ export async function verifyPhoneOtp(
   });
 }
 
-export async function updateUserProfile(
+async function localupdateUserProfile(
   userId: string,
   patch: { fullName?: string; avatarUrl?: string | null },
 ): Promise<UserRecord | null> {
@@ -421,7 +422,7 @@ export async function updateUserProfile(
   });
 }
 
-export async function updateUserPreferences(
+async function localupdateUserPreferences(
   userId: string,
   preferences: UserPreferences,
 ): Promise<UserRecord | null> {
@@ -436,7 +437,7 @@ export async function updateUserPreferences(
   });
 }
 
-export async function updateUserPassword(
+async function localupdateUserPassword(
   userId: string,
   newPassword: string,
 ): Promise<UserRecord | null> {
@@ -451,7 +452,7 @@ export async function updateUserPassword(
   });
 }
 
-export async function toggleUserLibraryBucket(
+async function localtoggleUserLibraryBucket(
   userId: string,
   bucket: "watchlist" | "favorites",
   entry: UserMediaEntry,
@@ -472,7 +473,7 @@ export async function toggleUserLibraryBucket(
   });
 }
 
-export async function recordUserHistory(
+async function localrecordUserHistory(
   userId: string,
   entry: UserMediaEntry,
 ): Promise<UserMediaEntry[] | null> {
@@ -501,7 +502,7 @@ export async function recordUserHistory(
   });
 }
 
-export async function removeUserBucketItem(
+async function localremoveUserBucketItem(
   userId: string,
   bucket: "watchlist" | "favorites" | "history",
   mediaType: "movie" | "tv",
@@ -518,7 +519,7 @@ export async function removeUserBucketItem(
   });
 }
 
-export async function clearUserBucket(
+async function localclearUserBucket(
   userId: string,
   bucket: "watchlist" | "favorites" | "history",
 ): Promise<boolean> {
@@ -533,7 +534,7 @@ export async function clearUserBucket(
   });
 }
 
-export async function recordUserSearchQuery(userId: string, query: string): Promise<void> {
+async function localrecordUserSearchQuery(userId: string, query: string): Promise<void> {
   const clean = query.trim();
   if (clean.length < 2) return;
   await withWriteLock(async () => {
@@ -549,7 +550,7 @@ export async function recordUserSearchQuery(userId: string, query: string): Prom
   });
 }
 
-export async function deleteUserAccount(userId: string): Promise<boolean> {
+async function localdeleteUserAccount(userId: string): Promise<boolean> {
   return withWriteLock(async () => {
     const db = await readDb();
     const before = db.users.length;
@@ -560,4 +561,82 @@ export async function deleteUserAccount(userId: string): Promise<boolean> {
     await writeDb(db);
     return true;
   });
+}
+
+
+/**
+ * Supabase PostgREST is used for durable account data when server-side
+ * credentials are configured. Atomic local JSON remains the local-dev fallback.
+ */
+export async function findUserById(userId: string): Promise<UserRecord | null> {
+  return supabaseAuthStore.isSupabaseAuthStorageConfigured() ? supabaseAuthStore.findUserById(userId) : localFindUserById(userId);
+}
+export async function findUserByEmail(email: string): Promise<UserRecord | null> {
+  return supabaseAuthStore.isSupabaseAuthStorageConfigured() ? supabaseAuthStore.findUserByEmail(email) : localFindUserByEmail(email);
+}
+export async function findUserByPhone(phone: string): Promise<UserRecord | null> {
+  return supabaseAuthStore.isSupabaseAuthStorageConfigured() ? supabaseAuthStore.findUserByPhone(phone) : localFindUserByPhone(phone);
+}
+export async function createEmailUser(input: { fullName: string; email: string; password: string }): Promise<UserRecord> {
+  return supabaseAuthStore.isSupabaseAuthStorageConfigured() ? supabaseAuthStore.createEmailUser(input) : localCreateEmailUser(input);
+}
+export async function upsertOAuthUser(input: {
+  provider: "google" | "apple"; providerAccountId: string; email: string | null;
+  emailVerified: boolean; fullName: string | null; avatarUrl?: string | null;
+}): Promise<UserRecord> {
+  return supabaseAuthStore.isSupabaseAuthStorageConfigured() ? supabaseAuthStore.upsertOAuthUser(input) : localUpsertOAuthUser(input);
+}
+export async function upsertVerifiedPhoneUser(input: { phone: string; fullName?: string | null }): Promise<UserRecord> {
+  return supabaseAuthStore.isSupabaseAuthStorageConfigured() ? supabaseAuthStore.upsertVerifiedPhoneUser(input) : localUpsertVerifiedPhoneUser(input);
+}
+export async function createUserSession(userId: string, userAgent: string | null = null, ttlMs = 30 * 24 * 60 * 60 * 1000): Promise<{ token: string; expiresAt: number }> {
+  return supabaseAuthStore.isSupabaseAuthStorageConfigured() ? supabaseAuthStore.createUserSession(userId, userAgent, ttlMs) : localCreateUserSession(userId, userAgent, ttlMs);
+}
+export async function getUserBySessionToken(token: string | undefined): Promise<UserRecord | null> {
+  return supabaseAuthStore.isSupabaseAuthStorageConfigured() ? supabaseAuthStore.getUserBySessionToken(token) : localGetUserBySessionToken(token);
+}
+export async function deleteSessionToken(token: string | undefined): Promise<void> {
+  return supabaseAuthStore.isSupabaseAuthStorageConfigured() ? supabaseAuthStore.deleteSessionToken(token) : localDeleteSessionToken(token);
+}
+export async function createVerificationToken(userId: string, purpose: "email_verify" | "password_reset", ttlMs: number): Promise<string> {
+  return supabaseAuthStore.isSupabaseAuthStorageConfigured() ? supabaseAuthStore.createVerificationToken(userId, purpose, ttlMs) : localCreateVerificationToken(userId, purpose, ttlMs);
+}
+export async function consumeEmailVerificationToken(rawToken: string): Promise<UserRecord | null> {
+  return supabaseAuthStore.isSupabaseAuthStorageConfigured() ? supabaseAuthStore.consumeEmailVerificationToken(rawToken) : localConsumeEmailVerificationToken(rawToken);
+}
+export async function consumePasswordResetToken(rawToken: string, newPassword: string): Promise<UserRecord | null> {
+  return supabaseAuthStore.isSupabaseAuthStorageConfigured() ? supabaseAuthStore.consumePasswordResetToken(rawToken, newPassword) : localConsumePasswordResetToken(rawToken, newPassword);
+}
+export async function savePhoneOtp(input: { phone: string; code: string; fullName: string | null; ttlMs?: number }): Promise<PhoneOtpRecord> {
+  return supabaseAuthStore.isSupabaseAuthStorageConfigured() ? supabaseAuthStore.savePhoneOtp(input) : localSavePhoneOtp(input);
+}
+export async function verifyPhoneOtp(phone: string, code: string): Promise<{ ok: true; fullName: string | null } | { ok: false; reason: string }> {
+  return supabaseAuthStore.isSupabaseAuthStorageConfigured() ? supabaseAuthStore.verifyPhoneOtp(phone, code) : localVerifyPhoneOtp(phone, code);
+}
+export async function updateUserProfile(userId: string, patch: { fullName?: string; avatarUrl?: string | null }): Promise<UserRecord | null> {
+  return supabaseAuthStore.isSupabaseAuthStorageConfigured() ? supabaseAuthStore.updateUserProfile(userId, patch) : localUpdateUserProfile(userId, patch);
+}
+export async function updateUserPreferences(userId: string, preferences: UserPreferences): Promise<UserRecord | null> {
+  return supabaseAuthStore.isSupabaseAuthStorageConfigured() ? supabaseAuthStore.updateUserPreferences(userId, preferences) : localUpdateUserPreferences(userId, preferences);
+}
+export async function updateUserPassword(userId: string, newPassword: string): Promise<UserRecord | null> {
+  return supabaseAuthStore.isSupabaseAuthStorageConfigured() ? supabaseAuthStore.updateUserPassword(userId, newPassword) : localUpdateUserPassword(userId, newPassword);
+}
+export async function toggleUserLibraryBucket(userId: string, bucket: "watchlist" | "favorites", entry: UserMediaEntry): Promise<UserMediaEntry[] | null> {
+  return supabaseAuthStore.isSupabaseAuthStorageConfigured() ? supabaseAuthStore.toggleUserLibraryBucket(userId, bucket, entry) : localToggleUserLibraryBucket(userId, bucket, entry);
+}
+export async function recordUserHistory(userId: string, entry: UserMediaEntry): Promise<UserMediaEntry[] | null> {
+  return supabaseAuthStore.isSupabaseAuthStorageConfigured() ? supabaseAuthStore.recordUserHistory(userId, entry) : localRecordUserHistory(userId, entry);
+}
+export async function removeUserBucketItem(userId: string, bucket: "watchlist" | "favorites" | "history", mediaType: "movie" | "tv", id: number): Promise<boolean> {
+  return supabaseAuthStore.isSupabaseAuthStorageConfigured() ? supabaseAuthStore.removeUserBucketItem(userId, bucket, mediaType, id) : localRemoveUserBucketItem(userId, bucket, mediaType, id);
+}
+export async function clearUserBucket(userId: string, bucket: "watchlist" | "favorites" | "history"): Promise<boolean> {
+  return supabaseAuthStore.isSupabaseAuthStorageConfigured() ? supabaseAuthStore.clearUserBucket(userId, bucket) : localClearUserBucket(userId, bucket);
+}
+export async function recordUserSearchQuery(userId: string, query: string): Promise<void> {
+  return supabaseAuthStore.isSupabaseAuthStorageConfigured() ? supabaseAuthStore.recordUserSearchQuery(userId, query) : localRecordUserSearchQuery(userId, query);
+}
+export async function deleteUserAccount(userId: string): Promise<boolean> {
+  return supabaseAuthStore.isSupabaseAuthStorageConfigured() ? supabaseAuthStore.deleteUserAccount(userId) : localDeleteUserAccount(userId);
 }

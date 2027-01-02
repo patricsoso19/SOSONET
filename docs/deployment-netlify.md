@@ -10,10 +10,10 @@
 
 ### Authentication & Durable Serverless Storage
 - `AUTH_SECRET` — strong random secret (32+ characters).
-- `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` — required by the current server-only Supabase PostgREST adapter for durable Reels and Nollywood catalog documents; apply `docs/database/schema.sql`.
+- `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` — required by the server-only Supabase PostgREST adapters for durable user accounts, sessions, verification tokens, phone OTP, preferences, user library, Reels and Nollywood catalog documents; apply `docs/database/schema.sql`.
 - `DATABASE_URL` is not used by the current Reels/Nollywood REST storage adapter.
 
-> Note: Without the Supabase variables, the application falls back to local JSON where supported. On Netlify serverless functions, local filesystem writes are **ephemeral** and must not be relied on for durable catalog or user data.
+> Note: Without the Supabase variables, the application falls back to local JSON where supported. On Netlify serverless functions, local filesystem writes are **ephemeral** and must not be relied on for durable accounts, sessions, library, catalog or user data.
 
 ### SonicPesa Payments (Optional; server-only)
 - `SONICPESA_API_KEY` — private SonicPesa gateway API key.

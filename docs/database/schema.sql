@@ -2,14 +2,13 @@
 -- SosoNet Production PostgreSQL / Supabase Schema
 -- ============================================================================
 -- IMPORTANT:
--- Local development currently falls back to atomic JSON files under ./data:
---   - data/sosonet-users.json
---   - data/sosonet-catalog.json
---   - data/sosonet-reels-engagement.json
---
+-- Local development may fall back to atomic JSON files under ./data.
 -- Local JSON files are NOT durable across Netlify serverless invocations.
--- Run this migration against PostgreSQL / Supabase / Neon and configure
--- DATABASE_URL in Netlify environment variables when enabling cloud persistence.
+-- The current application cloud adapters use server-only Supabase PostgREST
+-- credentials: SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY. Never expose the
+-- service-role key to the browser or prefix it with NEXT_PUBLIC_.
+-- Apply this schema only to a verified development database before enabling
+-- durable cloud persistence. Do not run it against Production without approval.
 -- ============================================================================
 
 CREATE EXTENSION IF NOT EXISTS "pgcrypto";
