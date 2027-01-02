@@ -1,7 +1,25 @@
 import { expect, test } from "@playwright/test";
 
+const TEST_POSTER_SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="600" viewBox="0 0 400 600"><rect width="400" height="600" fill="#182235"/><path d="M0 450 L400 220 V600 H0Z" fill="#dc2626"/><circle cx="200" cy="210" r="82" fill="#f3f5f8"/></svg>';
+
+async function mockRemotePosters(page: import("@playwright/test").Page) {
+  await page.route("**/*", async (route) => {
+    const request = route.request();
+    if (request.resourceType() === "image" && request.url().startsWith("https://")) {
+      await route.fulfill({
+        status: 200,
+        contentType: "image/svg+xml",
+        body: TEST_POSTER_SVG,
+      });
+      return;
+    }
+    await route.continue();
+  });
+}
+
 test("translated movies supports mobile search, genre filtering, source filtering, sorting, details and infinite scrolling", async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 390, height: 844 });
+  await mockRemotePosters(page);
   const response = await page.goto("/translated-movies");
   expect(response?.ok()).toBe(true);
 
@@ -47,6 +65,7 @@ test("translated movies supports mobile search, genre filtering, source filterin
 
 test("translated movies grid remains responsive on large desktop and existing movies route remains available", async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1600, height: 900 });
+  await mockRemotePosters(page);
   const response = await page.goto("/translated-movies");
   expect(response?.ok()).toBe(true);
 

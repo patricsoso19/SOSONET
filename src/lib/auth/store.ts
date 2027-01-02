@@ -65,23 +65,23 @@ function withWriteLock<T>(fn: () => Promise<T>): Promise<T> {
   return run;
 }
 
-async function localfindUserById(userId: string): Promise<UserRecord | null> {
+async function localFindUserById(userId: string): Promise<UserRecord | null> {
   const db = await readDb();
   return db.users.find((u) => u.id === userId) ?? null;
 }
 
-async function localfindUserByEmail(email: string): Promise<UserRecord | null> {
+async function localFindUserByEmail(email: string): Promise<UserRecord | null> {
   const normalized = email.trim().toLowerCase();
   const db = await readDb();
   return db.users.find((u) => u.email?.toLowerCase() === normalized) ?? null;
 }
 
-async function localfindUserByPhone(phone: string): Promise<UserRecord | null> {
+async function localFindUserByPhone(phone: string): Promise<UserRecord | null> {
   const db = await readDb();
   return db.users.find((u) => u.phone === phone && u.phoneVerified) ?? null;
 }
 
-async function localcreateEmailUser(input: {
+async function localCreateEmailUser(input: {
   fullName: string;
   email: string;
   password: string;
@@ -126,7 +126,7 @@ async function localcreateEmailUser(input: {
  * Finds or creates a user strictly by verified OAuth provider ID.
  * Does NOT auto-merge with an existing email/password account solely because emails match.
  */
-async function localupsertOAuthUser(input: {
+async function localUpsertOAuthUser(input: {
   provider: "google" | "apple";
   providerAccountId: string;
   email: string | null;
@@ -196,7 +196,7 @@ async function localupsertOAuthUser(input: {
   });
 }
 
-async function localupsertVerifiedPhoneUser(input: {
+async function localUpsertVerifiedPhoneUser(input: {
   phone: string;
   fullName?: string | null;
 }): Promise<UserRecord> {
@@ -238,7 +238,7 @@ async function localupsertVerifiedPhoneUser(input: {
   });
 }
 
-async function localcreateUserSession(
+async function localCreateUserSession(
   userId: string,
   userAgent: string | null = null,
   ttlMs = 30 * 24 * 60 * 60 * 1000,
@@ -260,7 +260,7 @@ async function localcreateUserSession(
   });
 }
 
-async function localgetUserBySessionToken(token: string | undefined): Promise<UserRecord | null> {
+async function localGetUserBySessionToken(token: string | undefined): Promise<UserRecord | null> {
   if (!token) return null;
   const db = await readDb();
   const hash = sha256Hex(token);
@@ -270,7 +270,7 @@ async function localgetUserBySessionToken(token: string | undefined): Promise<Us
   return db.users.find((u) => u.id === session.userId) ?? null;
 }
 
-async function localdeleteSessionToken(token: string | undefined): Promise<void> {
+async function localDeleteSessionToken(token: string | undefined): Promise<void> {
   if (!token) return;
   await withWriteLock(async () => {
     const db = await readDb();
@@ -280,7 +280,7 @@ async function localdeleteSessionToken(token: string | undefined): Promise<void>
   });
 }
 
-async function localcreateVerificationToken(
+async function localCreateVerificationToken(
   userId: string,
   purpose: "email_verify" | "password_reset",
   ttlMs: number,
@@ -306,7 +306,7 @@ async function localcreateVerificationToken(
   });
 }
 
-async function localconsumeEmailVerificationToken(rawToken: string): Promise<UserRecord | null> {
+async function localConsumeEmailVerificationToken(rawToken: string): Promise<UserRecord | null> {
   return withWriteLock(async () => {
     const db = await readDb();
     const hash = sha256Hex(rawToken);
@@ -325,7 +325,7 @@ async function localconsumeEmailVerificationToken(rawToken: string): Promise<Use
   });
 }
 
-async function localconsumePasswordResetToken(
+async function localConsumePasswordResetToken(
   rawToken: string,
   newPassword: string,
 ): Promise<UserRecord | null> {
@@ -349,7 +349,7 @@ async function localconsumePasswordResetToken(
   });
 }
 
-async function localsavePhoneOtp(input: {
+async function localSavePhoneOtp(input: {
   phone: string;
   code: string;
   fullName: string | null;
@@ -374,7 +374,7 @@ async function localsavePhoneOtp(input: {
   });
 }
 
-async function localverifyPhoneOtp(
+async function localVerifyPhoneOtp(
   phone: string,
   code: string,
 ): Promise<{ ok: true; fullName: string | null } | { ok: false; reason: string }> {
@@ -406,7 +406,7 @@ async function localverifyPhoneOtp(
   });
 }
 
-async function localupdateUserProfile(
+async function localUpdateUserProfile(
   userId: string,
   patch: { fullName?: string; avatarUrl?: string | null },
 ): Promise<UserRecord | null> {
@@ -422,7 +422,7 @@ async function localupdateUserProfile(
   });
 }
 
-async function localupdateUserPreferences(
+async function localUpdateUserPreferences(
   userId: string,
   preferences: UserPreferences,
 ): Promise<UserRecord | null> {
@@ -437,7 +437,7 @@ async function localupdateUserPreferences(
   });
 }
 
-async function localupdateUserPassword(
+async function localUpdateUserPassword(
   userId: string,
   newPassword: string,
 ): Promise<UserRecord | null> {
@@ -452,7 +452,7 @@ async function localupdateUserPassword(
   });
 }
 
-async function localtoggleUserLibraryBucket(
+async function localToggleUserLibraryBucket(
   userId: string,
   bucket: "watchlist" | "favorites",
   entry: UserMediaEntry,
@@ -473,7 +473,7 @@ async function localtoggleUserLibraryBucket(
   });
 }
 
-async function localrecordUserHistory(
+async function localRecordUserHistory(
   userId: string,
   entry: UserMediaEntry,
 ): Promise<UserMediaEntry[] | null> {
@@ -502,7 +502,7 @@ async function localrecordUserHistory(
   });
 }
 
-async function localremoveUserBucketItem(
+async function localRemoveUserBucketItem(
   userId: string,
   bucket: "watchlist" | "favorites" | "history",
   mediaType: "movie" | "tv",
@@ -519,7 +519,7 @@ async function localremoveUserBucketItem(
   });
 }
 
-async function localclearUserBucket(
+async function localClearUserBucket(
   userId: string,
   bucket: "watchlist" | "favorites" | "history",
 ): Promise<boolean> {
@@ -534,7 +534,7 @@ async function localclearUserBucket(
   });
 }
 
-async function localrecordUserSearchQuery(userId: string, query: string): Promise<void> {
+async function localRecordUserSearchQuery(userId: string, query: string): Promise<void> {
   const clean = query.trim();
   if (clean.length < 2) return;
   await withWriteLock(async () => {
@@ -550,7 +550,7 @@ async function localrecordUserSearchQuery(userId: string, query: string): Promis
   });
 }
 
-async function localdeleteUserAccount(userId: string): Promise<boolean> {
+async function localDeleteUserAccount(userId: string): Promise<boolean> {
   return withWriteLock(async () => {
     const db = await readDb();
     const before = db.users.length;

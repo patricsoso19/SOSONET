@@ -116,3 +116,15 @@ test("OKOSISI uses synopsis-supported genres and a 16:9 Nollywood artwork frame"
     expect(horizontalOverflow).toBeLessThanOrEqual(1);
   }
 });
+
+
+test("dedicated Nollywood archive route renders and remains responsive", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const response = await page.goto("/nollywood");
+  expect(response?.status()).toBe(200);
+  await expect(page.getByRole("heading", { name: /Nollywood/i }).first()).toBeVisible();
+  const overflow = await page.evaluate(() =>
+    document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  expect(overflow).toBeLessThanOrEqual(1);
+});

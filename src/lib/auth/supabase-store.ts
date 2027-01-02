@@ -777,6 +777,7 @@ export async function updateUserPreferences(
   userId: string,
   preferences: UserPreferences,
 ): Promise<UserRecord | null> {
+  if (!(await findUserById(userId))) return null;
   await savePreferences(userId, preferences);
   await tableRequest(
     "users",
